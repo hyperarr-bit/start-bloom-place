@@ -1354,9 +1354,35 @@
         })();
       }
     </script>
+    <script>
+      // 30/11 (dono: "página pra black, a que mais converte, só a barra do topo com promoção Black Friday"): BLACK FRIDAY no /organizar.
+      // Só quem chega com ?bf=1 (o link do anúncio da Black) vê a faixa preta; quem entra no /organizar sem isso vê a página de hoje,
+      // IDÊNTICA. Fica na aba (sessionStorage) pra voltar do banco com a mesma faixa. Preço, checkout e eventos não mudam.
+      // Rollback: BLACK_FRIDAY = "off" (todo mundo na faixa de hoje, mesmo com ?bf=1).
+      (function () {
+        var BLACK_FRIDAY = "on";
+        if (BLACK_FRIDAY !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        var bf = false;
+        try { bf = new URLSearchParams(location.search).get("bf") === "1"; if (bf) sessionStorage.setItem("lp-bf", "1"); else bf = sessionStorage.getItem("lp-bf") === "1"; } catch (e) {}
+        if (bf) document.documentElement.setAttribute("data-bf", "on");
+      })();
+    </script>
+    <style>
+      [data-so-bf] { display: none !important; }
+      html[data-bf="on"] [data-so-bf] { display: revert !important; }
+      html[data-bf="on"] .lp-promo[data-so-bf] { display: flex !important; }
+      html[data-bf="on"] [data-nao-bf] { display: none !important; }
+      html[data-bf="on"] .lp-promo { height: auto; padding: 9px 12px 10px; flex-direction: column; gap: 1px; background: #0b0b0c; letter-spacing: 0; }
+      .lp-bf-1 { font-size: 15px; font-weight: 900; letter-spacing: .16em; }
+      .lp-bf-1 i { font-style: normal; color: #f6b8d6; }
+      .lp-bf-2 { font-size: 12.5px; font-weight: 600; opacity: .95; }
+      .lp-bf-2 s { opacity: .6; margin-right: 3px; }
+      .lp-bf-2 b { color: #f6b8d6; font-weight: 800; }
+    </style>
     <main class="lp" id="lp">
       <!-- ═════════ 1. TOPO ═════════ -->
-      <div class="lp-promo" role="note" data-so-lp="atual"><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
+      <div class="lp-promo" role="note" data-so-lp="atual" data-so-bf><span class="lp-bf-1">BLACK <i>FRIDAY</i> 🤍</span><span class="lp-bf-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 19,90</b> · só hoje<b id="lp-bf-data"></b></span><script>try { document.getElementById("lp-bf-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
+      <div class="lp-promo" role="note" data-so-lp="atual" data-nao-bf><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
       <!-- 30/10 (v2): a faixa sem "só hoje, DD/MM" (a data mudava sozinha todo dia = promoção eterna; risco CDC art. 37 e política da Meta). Só o que é verdade. -->
       <div class="lp-promo" role="note" data-so-lp="v2"><!-- 30/10 noite (dono, testando no iPhone): "o cabeçalho fica melhor como tá hoje no ar, com a copy do dia" — a mesma faixa do braço atual (🔥 ACESSO VITALÍCIO · só hoje, DD/MM), decisão dele --><b>🔥 ACESSO VITALÍCIO</b> <span>· só hoje<b id="lp2-promo-data"></b></span><script>try { document.getElementById("lp2-promo-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
       <script>
@@ -1640,7 +1666,7 @@
       <!-- ═════════ 6–8. OFERTA + PIX + DEPOIS DE PAGAR ═════════ -->
       <section class="lp-oferta" id="oferta" data-bloco="oferta">
         <div class="lp-card" id="lp-card" data-fase="oferta">
-          <div class="lp-card-faixa"><span data-so-lp="atual">Oferta especial · hoje</span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
+          <div class="lp-card-faixa"><span data-so-lp="atual" data-nao-bf>Oferta especial · hoje</span><span data-so-lp="atual" data-so-bf>Black Friday 🤍 · hoje</span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
           <!-- r1: a faixa do v2 sem "sem renovação" (repetia o "Nada é cobrado depois" 3 linhas abaixo). r2 (oferta 2): "Acesso vitalício" repetia o "Vitalício por" 3 linhas abaixo —
                a faixa diz o que o cartão não diz: "CORE · as 16 áreas da vida" (o "16" do anúncio, que o título A não tem) -->
           <div class="lp-card-corpo">

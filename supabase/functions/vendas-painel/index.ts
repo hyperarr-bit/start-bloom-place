@@ -7,6 +7,11 @@
  *        "turmas" passa a mostrar todas desde 28/10)
  *   POST { aba: "campanhas", periodo: "hoje" | "ontem" | "7d" }
  *
+ * 01/12 (dono: "sim"): Apple e Play saem do diário do RevenueCat (`revenuecat_events`, ver _shared/lojas-caixa.ts) —
+ * valor pago de verdade, 1 vez por transação, no dia da cobrança (BRT), reembolso zerando a transação. Antes era marcador da
+ * Meta + aviso de renovação a preço de tabela (contava reembolso e cobrança atrasada 2x: nov +R$ 3,3 mil na Apple).
+ * Voltar à conta antiga sem deploy: secret PAINEL_LOJAS_FONTE=marcadores.
+ *
  * Secrets: META_ADS_TOKEN (ads_read nas 2 contas — o mesmo do meta-insights), REVENUECAT_SECRET_KEY (já existe).
  * Opcionais: VENDAS_CONTAS_META ("act_…,act_…"), VENDAS_CAMPANHAS_SITE (ids extras tratados como campanha de site).
  * Cache de 60 s por aba/período (a Graph API e o RevenueCat têm limite); o estado do RevenueCat que já não muda
@@ -19,6 +24,7 @@ import {
   desfecho, funilLanding, iphoneDoDia, gastoPorDia, INICIO_DIAS, linhaCampanha, montarTurmasDesde, normalizarLoja, resumoDoDia, roiWeb, vendasDoDia,
   vidaPorBraco, funilOferta, type VendaStripe, type EstadoRC, type EventoLanding, type EventoVida, type InfoCampanha, type InsightMeta,
 } from "../_shared/vendas-painel.ts";
+import { cobrancasDasLojas, contasDoEvento, itensLojaDoDia, TIPOS_COBRANCA, TIPOS_REEMBOLSO, type CobrancaLoja, type EventoLojaRC } from "../_shared/lojas-caixa.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -110,11 +116,35 @@ async function todas<T>(consulta: (de: number, ate: number) => PromiseLike<{ dat
 }
 
 /* ---------------------------------------------------------------- abas */
-/** O que alimenta o "Vendas de hoje", de `desde` até agora (Pix, marcadores das lojas, renovações avisadas). */
+/** 01/12: a fonte das lojas no painel. "rc" (padrão) = diário do RevenueCat; "marcadores" = a conta antiga (rollback). */
+const LOJAS_PELO_RC = (Deno.env.get("PAINEL_LOJAS_FONTE") ?? "rc").trim().toLowerCase() !== "marcadores";
+const COLS_RC = "id,type,environment,store,product_id,purchased_at,event_at,price,price_in_purchased_currency,currency,transaction_id,motivo,is_trial_conversion,origem,user_id,app_user_id,original_app_user_id";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 01/12: as cobranças das lojas com a cobrança (purchased_at) desde `ini` — os reembolsos delas vêm junto (mesmo purchased_at). */
+async function cobrancasLoja(admin: Admin, ini: string): Promise<CobrancaLoja[]> {
+  const eventos = await todas<EventoLojaRC>((a, b) => admin.from("revenuecat_events").select(COLS_RC)
+    .in("type", [...TIPOS_COBRANCA, ...TIPOS_REEMBOLSO]).gte("purchased_at", ini).neq("price_in_purchased_currency", 0)
+    .order("event_at", { ascending: true }).range(a, b));
+  // conta interna: admin ou e-mail de teste (a mesma régua do resto do painel)
+  const { data: papeis } = await admin.from("user_roles").select("user_id").eq("role", "admin");
+  const internos = new Set(((papeis ?? []) as Array<{ user_id: string }>).map((p) => p.user_id));
+  const uids = [...new Set(eventos.flatMap(contasDoEvento))].filter((u) => UUID.test(u) && !internos.has(u));
+  for (let i = 0; i < uids.length; i += 100) {
+    const { data } = await admin.from("subscriptions").select("user_id,customer_email").in("user_id", uids.slice(i, i + 100));
+    for (const r of (data ?? []) as Array<{ user_id: string; customer_email: string | null }>) if (ehEmailTeste(r.customer_email)) internos.add(r.user_id);
+  }
+  return cobrancasDasLojas(eventos, (e) => contasDoEvento(e).some((u) => internos.has(u)));
+}
+
+/** O que alimenta o "Vendas de hoje", de `desde` até agora (Pix + lojas pelo diário do RevenueCat; ou, no rollback,
+ *  marcadores das lojas + renovações avisadas). */
 async function fontesDeVenda(admin: Admin, desde: string) {
   const ini = inicioDiaBRT(desde);
   const pix = await todas<LinhaSub>((a, b) => admin.from("subscriptions").select(COLS).in("payment_method", PAGAMENTOS_SITE as string[]).gte("created_at", ini).range(a, b)); // 04/11: + "hotmart" (/vida)
-  const marcadores = await todas<{ event_name: string; event_data: { tx?: string; valor?: number } | null; created_at: string }>((a, b) =>
+  // se o diário falhar, o painel não cai: volta pra conta antiga naquela chamada (a resposta diz fonteLojas: "marcadores")
+  const cobrancas = LOJAS_PELO_RC ? await cobrancasLoja(admin, ini).catch((e) => { log(`diario_rc_falhou ${String(e).slice(0, 120)}`); return null; }) : null;
+  const marcadores = cobrancas ? [] : await todas<{ event_name: string; event_data: { tx?: string; valor?: number } | null; created_at: string }>((a, b) =>
     admin.from("analytics_events").select("event_name,event_data,created_at").eq("event_name", "meta_capi_app_enviado").gte("created_at", ini).range(a, b));
   const txs = [...new Set(marcadores.map((m) => String(m.event_data?.tx ?? "")).filter(Boolean))];
   const linhaPorTx = new Map<string, LinhaSub>();
@@ -122,17 +152,20 @@ async function fontesDeVenda(admin: Admin, desde: string) {
     const { data } = await admin.from("subscriptions").select(COLS).in("revenuecat_subscription_id", txs.slice(i, i + 100));
     for (const l of (data ?? []) as LinhaSub[]) if (l.revenuecat_subscription_id) linhaPorTx.set(l.revenuecat_subscription_id, l);
   }
-  const { data: renov } = await admin.from("venda_avisada").select("chave,origem,valor_cents,plano,criado_em").eq("renovacao", true).gte("criado_em", ini);
+  const { data: renov } = cobrancas ? { data: [] } : await admin.from("venda_avisada").select("chave,origem,valor_cents,plano,criado_em").eq("renovacao", true).gte("criado_em", ini);
   // 04/11 (Stripe): o método de cada PI (stripe_venda) — a taxa do Pix da Stripe é outra
   const { data: stv } = await admin.from("analytics_events").select("pi:event_data->>pi,metodo:event_data->>metodo").eq("event_name", "stripe_venda").gte("created_at", ini).limit(5000);
   const metodoStripe = new Map<string, "pix" | "card">();
   for (const r of (stv ?? []) as Array<{ pi: string | null; metodo: string | null }>) if (r.pi && (r.metodo === "pix" || r.metodo === "card")) metodoStripe.set(r.pi, r.metodo);
-  return { pix, marcadores, linhaPorTx, metodoStripe, renov: (renov ?? []) as Array<{ chave: string; origem: Origem; valor_cents: number; plano: string; criado_em: string }> };
+  const renovacoes = (renov ?? []) as Array<{ chave: string; origem: Origem; valor_cents: number; plano: string; criado_em: string }>;
+  /** as vendas de um dia (o mesmo cálculo nas abas Vendas e Dias) */
+  const doDia = (dia: string) => vendasDoDia(pix, marcadores, linhaPorTx, renovacoes, dia, metodoStripe, cobrancas ? itensLojaDoDia(cobrancas, dia) : null);
+  return { pix, marcadores, linhaPorTx, metodoStripe, renov: renovacoes, cobrancas, doDia };
 }
 
 async function abaVendas(admin: Admin, hoje: string) {
   const f = await fontesDeVenda(admin, hoje);
-  return { dia: hoje, ...vendasDoDia(f.pix, f.marcadores, f.linhaPorTx, f.renov, hoje, f.metodoStripe) };
+  return { dia: hoje, ...f.doDia(hoje), fonteLojas: f.cobrancas ? "revenuecat" : "marcadores" };
 }
 
 /** As turmas do iPhone de `desde` até hoje + o gasto de app/site por dia (uma ida só ao RevenueCat e à Meta). */
@@ -154,14 +187,14 @@ async function abaDias(admin: Admin, hoje: string) {
   // As linhas da loja começam 3 dias antes de 28/10 pra pegar o teste que cobrou em 28–30/10.
   const [f, t] = await Promise.all([fontesDeVenda(admin, INICIO_DIAS), turmasDesde(admin, hoje, somaDias(INICIO_DIAS, -3))]);
   const dias = t.turmas.filter((tu) => tu.dia >= INICIO_DIAS).map((tu) => {
-    const v = vendasDoDia(f.pix, f.marcadores, f.linhaPorTx, f.renov, tu.dia, f.metodoStripe);
+    const v = f.doDia(tu.dia);
     return resumoDoDia(v, tu.dia, t.gastoSite[tu.dia] ?? 0, iphoneDoDia(v.itens, t.linhas, t.gastoApp, tu.dia, hoje));
   });
   const soma = (g: (d: (typeof dias)[number]) => number) => Math.round(dias.reduce((s, d) => s + g(d), 0) * 100) / 100;
   return {
     dia: hoje, desde: INICIO_DIAS, dias,
     total: { vendido: soma((d) => d.vendido), vendas: soma((d) => d.vendas), lucro: soma((d) => d.lucro), lucroSite: soma((d) => d.site.lucro), lucroIphone: soma((d) => d.iphone.lucro), lucroAndroid: soma((d) => d.android.lucro) },
-    semEstadoRC: t.semEstadoRC, errosMeta: t.errosMeta,
+    semEstadoRC: t.semEstadoRC, errosMeta: t.errosMeta, fonteLojas: f.cobrancas ? "revenuecat" : "marcadores",
   };
 }
 

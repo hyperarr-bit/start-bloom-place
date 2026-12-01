@@ -134,6 +134,7 @@ export function montarTurmas(linhas: LinhaLoja[], rc: Map<string, EstadoRC>, gas
  * com o anúncio de app do MESMO dia. Renovação fica fora (só dinheiro novo). "fecha_hoje" = hoje, ainda caindo.
  */
 export function iphoneDoDia(itensDoDia: ItemVenda[], linhas: LinhaLoja[], gastoAppPorDia: Record<string, number>, dia: string, hoje: string) {
+  // 01/12: com o diário do RevenueCat (padrão) os itens da Apple são as cobranças do dia pelo valor pago, sem reembolsadas.
   // 18/11 (2ª versão): o caixa vem dos AVISOS de cobrança da Apple do dia (Purchase + "renovação"), 1 por tx, e não do início
   // do período no RevenueCat: a cobrança recuperada (cartão recusado que a Apple cobrou dias depois) mantém o período antigo
   // e caía no dia errado. Inclui a renovação mensal (é dinheiro que entrou no dia).
@@ -353,6 +354,9 @@ export function vendasDoDia(
   hoje: string,
   /** 04/11 (Stripe): o método de cada PI (stripe_venda) — a taxa do Pix é outra; sem o método conta como cartão (a maior) */
   metodoStripe: Map<string, "pix" | "card"> = new Map(),
+  /** 01/12: as cobranças de Apple/Play do dia já prontas (diário do RevenueCat, _shared/lojas-caixa.ts → itensLojaDoDia).
+   *  Quando vem, marcadores e avisos de renovação são ignorados; null = a conta antiga (marcador + aviso). */
+  itensLoja: ItemVenda[] | null = null,
 ): { itens: ItemVenda[]; total_cents: number; porOrigem: Record<Origem, { n: number; cents: number }> } {
   const vistas = new Set<string>();
   const itens: ItemVenda[] = [];
@@ -365,9 +369,10 @@ export function vendasDoDia(
     const met = v.gateway === "stripe" ? metodoStripe.get(String(s.abacatepay_billing_id ?? "")) : undefined;
     itens.push({ hora: hora(v.quando), valor_cents: v.valor_cents, origem: "pix", plano: v.plano, renovacao: false, ...(v.gateway ? { gateway: v.gateway } : {}), ...(met ? { metodo: met } : {}) });
   }
+  if (itensLoja) itens.push(...itensLoja);
   // 18/11: a mesma cobrança da loja pode vir pelo marcador (Purchase) E pelo aviso de "renovação" no mesmo dia → conta 1 vez por tx
   const txVistos = new Set<string>();
-  for (const m of marcadores) {
+  for (const m of itensLoja ? [] : marcadores) {
     if (diaBRT(m.created_at) !== hoje) continue;
     const v = vendaLoja(m, linhaPorTx.get(String(m.event_data?.tx ?? "")) ?? null);
     if (!v || vistas.has(v.chave)) continue;
@@ -375,7 +380,7 @@ export function vendasDoDia(
     txVistos.add(String(m.event_data?.tx ?? ""));
     itens.push({ hora: hora(v.quando), valor_cents: v.valor_cents, origem: v.origem, plano: v.plano, renovacao: false });
   }
-  for (const r of renovacoes) {
+  for (const r of itensLoja ? [] : renovacoes) {
     if (diaBRT(r.criado_em) !== hoje || vistas.has(r.chave)) continue;
     const tx = txDaChave(r.chave);
     if (tx && txVistos.has(tx)) continue;

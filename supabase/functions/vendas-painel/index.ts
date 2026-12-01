@@ -125,13 +125,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function cobrancasLoja(admin: Admin, ini: string): Promise<CobrancaLoja[]> {
   const eventos = await todas<EventoLojaRC>((a, b) => admin.from("revenuecat_events").select(COLS_RC)
     .in("type", [...TIPOS_COBRANCA, ...TIPOS_REEMBOLSO]).gte("purchased_at", ini).neq("price_in_purchased_currency", 0)
-    .order("event_at", { ascending: true }).range(a, b));
-  // conta interna: admin ou e-mail de teste (a mesma régua do resto do painel)
-  const { data: papeis } = await admin.from("user_roles").select("user_id").eq("role", "admin");
+    .order("event_at", { ascending: true }).order("id", { ascending: true }).range(a, b));
+  // conta interna: admin ou e-mail de teste (a mesma régua do resto do painel) — erro aqui é erro do painel, não "ninguém é interno"
+  const { data: papeis, error: erroPapeis } = await admin.from("user_roles").select("user_id").eq("role", "admin");
+  if (erroPapeis) throw new Error(`user_roles: ${erroPapeis.message}`);
   const internos = new Set(((papeis ?? []) as Array<{ user_id: string }>).map((p) => p.user_id));
   const uids = [...new Set(eventos.flatMap(contasDoEvento))].filter((u) => UUID.test(u) && !internos.has(u));
   for (let i = 0; i < uids.length; i += 100) {
-    const { data } = await admin.from("subscriptions").select("user_id,customer_email").in("user_id", uids.slice(i, i + 100));
+    const { data, error } = await admin.from("subscriptions").select("user_id,customer_email").in("user_id", uids.slice(i, i + 100));
+    if (error) throw new Error(`subscriptions (internos): ${error.message}`);
     for (const r of (data ?? []) as Array<{ user_id: string; customer_email: string | null }>) if (ehEmailTeste(r.customer_email)) internos.add(r.user_id);
   }
   return cobrancasDasLojas(eventos, (e) => contasDoEvento(e).some((u) => internos.has(u)));
@@ -142,8 +144,9 @@ async function cobrancasLoja(admin: Admin, ini: string): Promise<CobrancaLoja[]>
 async function fontesDeVenda(admin: Admin, desde: string) {
   const ini = inicioDiaBRT(desde);
   const pix = await todas<LinhaSub>((a, b) => admin.from("subscriptions").select(COLS).in("payment_method", PAGAMENTOS_SITE as string[]).gte("created_at", ini).range(a, b)); // 04/11: + "hotmart" (/vida)
-  // se o diário falhar, o painel não cai: volta pra conta antiga naquela chamada (a resposta diz fonteLojas: "marcadores")
-  const cobrancas = LOJAS_PELO_RC ? await cobrancasLoja(admin, ini).catch((e) => { log(`diario_rc_falhou ${String(e).slice(0, 120)}`); return null; }) : null;
+  // 01/12 (revisão): se o diário falhar, o painel dá ERRO em vez de voltar calado pra conta antiga (que inflava a Apple ~R$ 3,3 mil
+  // em nov). Voltar à conta antiga é decisão explícita: secret PAINEL_LOJAS_FONTE=marcadores.
+  const cobrancas = LOJAS_PELO_RC ? await cobrancasLoja(admin, ini).catch((e) => { log(`diario_rc_falhou ${String(e).slice(0, 120)}`); throw e; }) : null;
   const marcadores = cobrancas ? [] : await todas<{ event_name: string; event_data: { tx?: string; valor?: number } | null; created_at: string }>((a, b) =>
     admin.from("analytics_events").select("event_name,event_data,created_at").eq("event_name", "meta_capi_app_enviado").gte("created_at", ini).range(a, b));
   const txs = [...new Set(marcadores.map((m) => String(m.event_data?.tx ?? "")).filter(Boolean))];

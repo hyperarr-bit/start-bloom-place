@@ -80,7 +80,8 @@ export function planoDoProduto(produto: string, tipo: string): string {
 export const ehReposicao = (e: Pick<EventoLojaRC, "origem">): boolean => !!e.origem && e.origem !== "webhook";
 
 const ehReembolso = (e: EventoLojaRC) =>
-  (e.type === "CANCELLATION" && e.motivo === "CUSTOMER_SUPPORT" && centsDoEvento(e) < 0) || (e.type === "REFUND_REVERSED" && centsDoEvento(e) > 0);
+  // revisão 01/12: qualquer CANCELLATION com valor negativo é reembolso (não só motivo CUSTOMER_SUPPORT); UNSUBSCRIBE/BILLING_ERROR vêm com 0
+  (e.type === "CANCELLATION" && centsDoEvento(e) < 0) || (e.type === "REFUND_REVERSED" && centsDoEvento(e) > 0);
 
 /**
  * Eventos → cobranças, 1 por transação. `interno(e)` = true tira a conta interna. Linha de reposição (origem "backfill") já

@@ -365,14 +365,14 @@ describe("/vendas com a Stripe", () => {
     expect(v).toMatchObject({ origem: "pix", gateway: "stripe", valor_cents: 6790 });
     expect(tituloVenda(v)).toBe("💰 Venda · R$ 67,90 · Stripe do site (vitalício)");
   });
-  it("taxas (conferir): cartão 3,99% + R$ 0,39; Pix 1,19%; sem método = cartão", () => {
-    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe", metodo: "card" })).toBe(310);
-    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe", metodo: "pix" })).toBe(81);
-    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe" })).toBe(310);
+  it("taxa do site na conta do lucro: média real da Stripe, 4,4% em qualquer método (09/12)", () => {
+    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe", metodo: "card" })).toBe(299);
+    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe", metodo: "pix" })).toBe(299);
+    expect(taxaSiteCents({ valor_cents: 6790, gateway: "stripe" })).toBe(299);
     const vd = vendasDoDia([linha, { ...linha, id: "s2", abacatepay_billing_id: "pi_2" }], [], new Map(), [], "2026-11-04", new Map([["pi_2", "pix" as const]]));
     expect(vd.itens.map((i) => i.metodo).sort()).toEqual(["pix", undefined].sort());
     const r = resumoDoDia(vd, "2026-11-04", 0, { testes: 0, pagaram: 0, situacao: "aberta", liquido: 0, gasto: 0 });
-    expect(r.site.liquido).toBe(Math.round(((6790 - 310) + (6790 - 81))) / 100);
+    expect(r.site.liquido).toBe(Math.round(((6790 - 299) + (6790 - 299))) / 100);
   });
   it("funil /oferta: visitas, abriram o checkout, pagaram (só PI ativo), R$ por visita, Pix × cartão", () => {
     const ev = [
@@ -824,7 +824,7 @@ describe("22/11 preço de 3 braços: webhook", () => {
     const vd = vendasDoDia([linha, { ...linha, id: "s2", amount_cents: 4790, abacatepay_billing_id: "pi_2" }], [], new Map(), [], "2026-11-04", new Map([["pi_1", "pix" as const], ["pi_2", "card" as const]]));
     expect(vd.itens.map((i) => i.valor_cents).sort()).toEqual([2790, 4790]);
     expect(vd.total_cents).toBe(2790 + 4790);
-    expect(taxaSiteCents({ valor_cents: 2790, gateway: "stripe", metodo: "pix" })).toBe(Math.round(2790 * 0.0119));
+    expect(taxaSiteCents({ valor_cents: 2790, gateway: "stripe", metodo: "pix" })).toBe(Math.round(2790 * 0.044));
     expect(tituloVenda(vendaPix(linha)!)).toContain("R$ 27,90");
   });
 });

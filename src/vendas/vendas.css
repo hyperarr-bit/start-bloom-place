@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* abas */
 .v-abas, .v-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: color-mix(in srgb, var(--linha) 70%, transparent); border-radius: 12px; margin: 4px 0 12px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 4px); z-index: 2; backdrop-filter: blur(10px); }
 .v-seg { grid-template-columns: repeat(3, 1fr); position: static; }
+.v-abas { grid-template-columns: repeat(3, 1fr); } /* 09/12: 6 abas = 2 linhas de 3 */
 .v-abas button, .v-seg button { border: 0; background: none; border-radius: 9px; padding: 8px 2px; font-size: 13.5px; font-weight: 600; color: var(--tinta-2); }
 .v-abas button.ativa, .v-seg button.ativa { background: var(--cartao); color: var(--tinta); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
 .v-abas button.ativa { color: var(--magenta); }
@@ -169,3 +170,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .v-lista-dia li { grid-template-columns: auto 1fr auto; padding: 8px 4px; }
 .v-lista-dia .v-plano { font-size: 13px; }
 .v-dia-detalhe { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--linha); }
+
+/* aba Mês (09/12) */
+.v-seg-meses { margin-top: 0; }
+.v-conta { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; }
+.v-conta li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--tinta-2); }
+.v-conta li b { color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-conta .v-conta-total { border-top: 1px solid var(--linha); color: var(--tinta); font-weight: 700; padding-top: 7px; }
+.v-conta-media { margin-top: 10px; }
+.v-mes-tabela { padding: 6px 8px; overflow-x: auto; }
+.v-mes-tabela table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.v-mes-tabela th { font-size: 11px; font-weight: 600; color: var(--tinta-2); text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--linha); }
+.v-mes-tabela td { text-align: right; padding: 7px 4px; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+.v-mes-tabela th:first-child, .v-mes-tabela td:first-child { text-align: left; }
+.v-mes-tabela td:first-child .v-sub { font-size: 11px; }
+.v-mes-tabela tfoot td { font-weight: 700; border-bottom: 0; border-top: 2px solid var(--linha); }

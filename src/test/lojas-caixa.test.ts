@@ -125,6 +125,12 @@ describe("vendasDoDia com as lojas do diário", () => {
     const r = resumoDoDia(v, dia, 0, painel.iphoneDoDia(v.itens, [], {}, dia, "2026-11-20"));
     expect(r.iphone.liquido).toBe(80.3);
     expect(r.android.liquido).toBeCloseTo(21.17, 2);
+    // 09/12 (aba Mês): imposto 17,5% sobre o que a pessoa pagou (97,90 + 24,90), não sobre o líquido; a conta fecha
+    expect(r.iphone.imposto).toBeCloseTo(97.9 * 0.175, 2);
+    expect(r.android.imposto).toBeCloseTo(24.9 * 0.175, 2);
+    expect(r.conta).toMatchObject({ faturou: 122.8, taxaSite: 0, anuncio: 0 });
+    expect(r.conta.taxaLojas).toBeCloseTo(97.9 - 80.3 + 24.9 - 21.17, 1);
+    expect(r.conta.faturou - r.conta.taxaSite - r.conta.taxaLojas - r.conta.imposto - r.conta.anuncio).toBeCloseTo(r.conta.lucro, 1);
   });
 });
 

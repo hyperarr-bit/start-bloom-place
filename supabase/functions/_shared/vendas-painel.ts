@@ -398,10 +398,12 @@ export function vendasDoDia(
 
 /** O 1º dia da aba Dias: o dia em que a campanha bid da /organizar foi criada (28/10). Antes disso é outra história. */
 export const INICIO_DIAS = "2026-10-28";
-/** A Meta cobra +12,15% de imposto na fatura (PIS/Cofins 9,25% + ISS 2,9%, desde 01/01/2026); o `spend` da API vem sem. */
-export const IMPOSTO_META = 0.1215;
-/** Imposto da empresa sobre o faturamento (dono 02/11: "15,5% de imposto"). Base: bruto do Pix + o que as lojas repassam. */
-export const IMPOSTO_EMPRESA = 0.155;
+/** O que a fatura da Meta cobra além do `spend` da API (impostos). 09/12 (dono: "concerta o lucro no /vendas"): régua real
+ *  ×1,15 (antes 12,15%, que deixava o lucro otimista). */
+export const IMPOSTO_META = 0.15;
+/** Imposto da empresa: 17,5% sobre o BRUTO de tudo (Pix do site + o que a pessoa pagou na Apple/Play). 09/12: régua real
+ *  (antes 15,5% e, nas lojas, sobre o líquido — os dois deixavam o lucro otimista). */
+export const IMPOSTO_EMPRESA = 0.175;
 /** Taxa do Asaas por Pix (27,90 → 25,91 líquido, dono 01/11). */
 export const TAXA_PIX_CENTS = 199;
 /** 04/11: taxa da HOTMART por venda (/vida): 9,9% + R$ 1,00 sobre o valor real — CONFERIR COM O CONTRATO (o webhook também
@@ -414,10 +416,13 @@ export const TAXA_HOTMART_FIXA_CENTS = 100;
 export const TAXA_STRIPE_CARTAO_PCT = 0.0399;
 export const TAXA_STRIPE_CARTAO_FIXA_CENTS = 39;
 export const TAXA_STRIPE_PIX_PCT = 0.0119;
+/** 09/12: taxa MÉDIA real do site na Stripe em nov (taxas + perdas ÷ bruto = 4,4%) — é a que vai na conta do lucro. As tabelas
+ *  acima ficam só de referência (a Stripe cobra mais que a tabela no total: estorno, disputa, cartão). */
+export const TAXA_STRIPE_MEDIA_PCT = 0.044;
 /** A taxa de UMA venda do site, pelo gateway (Asaas no Pix próprio; Hotmart na /vida; Stripe na /oferta). */
 export function taxaSiteCents(i: Pick<ItemVenda, "valor_cents" | "gateway"> & { metodo?: ItemVenda["metodo"] }): number {
   if (i.gateway === "hotmart") return Math.round(i.valor_cents * TAXA_HOTMART_PCT) + TAXA_HOTMART_FIXA_CENTS;
-  if (i.gateway === "stripe") return i.metodo === "pix" ? Math.round(i.valor_cents * TAXA_STRIPE_PIX_PCT) : Math.round(i.valor_cents * TAXA_STRIPE_CARTAO_PCT) + TAXA_STRIPE_CARTAO_FIXA_CENTS;
+  if (i.gateway === "stripe") return Math.round(i.valor_cents * TAXA_STRIPE_MEDIA_PCT);
   return TAXA_PIX_CENTS;
 }
 
@@ -441,6 +446,8 @@ export type DiaResumo = {
   site: { vendas: number; bruto: number; liquido: number; gasto: number; gastoComImposto: number; imposto: number; lucro: number; retorno: number | null; cor: Cor };
   iphone: { turma: string | null; testes: number; pagaram: number; situacao: string; liquido: number; gasto: number; gastoComImposto: number; imposto: number; lucro: number; parcial: boolean };
   android: { vendas: number; liquido: number; imposto: number; lucro: number };
+  /** 09/12 (aba Mês): a conta do dia inteira, em reais — faturou − taxas − imposto − anúncio = lucro */
+  conta: { faturou: number; taxaSite: number; taxaLojas: number; imposto: number; anuncio: number; lucro: number };
   lucro: number;
 };
 
@@ -466,12 +473,17 @@ export function resumoDoDia(
   const lucroSite = liqPix - gCom - impSite;
 
   const iGCom = turma.gasto * (1 + IMPOSTO_META);
-  const impIph = turma.liquido * IMPOSTO_EMPRESA;
+  // 09/12: imposto sobre o que a pessoa PAGOU na Apple (bruto), não sobre o líquido
+  // (sem as cobranças nos itens — conta antiga por turma — estima o bruto pelo líquido ÷ 0,82)
+  const itensApple = vendas.itens.filter((i) => i.origem === "apple");
+  const brutoApple = itensApple.length ? itensApple.reduce((s, i) => s + i.valor_cents, 0) / 100 : turma.liquido / 0.82;
+  const impIph = brutoApple * IMPOSTO_EMPRESA;
   const lucroIph = turma.liquido - iGCom - impIph;
 
   const playItens = vendas.itens.filter((i) => i.origem === "play");
   const liqPlay = playItens.reduce((s, i) => s + liquidoCents(i.valor_cents, "play"), 0) / 100;
-  const impPlay = liqPlay * IMPOSTO_EMPRESA;
+  const brutoPlay = playItens.reduce((s, i) => s + i.valor_cents, 0) / 100;
+  const impPlay = brutoPlay * IMPOSTO_EMPRESA;
 
   const porOrigem = Object.fromEntries((Object.keys(vendas.porOrigem) as Origem[]).map((o) => [o, { n: vendas.porOrigem[o].n, valor: vendas.porOrigem[o].cents / 100 }])) as DiaResumo["porOrigem"];
   const ret = div(liqPix, gCom);
@@ -484,6 +496,14 @@ export function resumoDoDia(
     // "fecha_hoje" = a cobrança ainda está caindo hoje → parcial até o fim do dia
     iphone: { turma: turma.dia ?? null, testes: turma.testes, pagaram: turma.pagaram, situacao: turma.situacao, liquido: arred(turma.liquido), gasto: arred(turma.gasto), gastoComImposto: arred(iGCom), imposto: arred(impIph), lucro: arred(lucroIph), parcial: turma.situacao !== "fechada" },
     android: { vendas: playItens.length, liquido: arred(liqPlay), imposto: arred(impPlay), lucro: arred(liqPlay - impPlay) },
+    conta: {
+      faturou: arred(bruto + brutoApple + brutoPlay),
+      taxaSite: arred(bruto - liqPix),
+      taxaLojas: arred(brutoApple - turma.liquido + brutoPlay - liqPlay),
+      imposto: arred(impSite + impIph + impPlay),
+      anuncio: arred(gCom + iGCom),
+      lucro: arred(lucroSite + lucroIph + liqPlay - impPlay),
+    },
     lucro: arred(lucroSite + lucroIph + liqPlay - impPlay),
   };
 }

@@ -2,7 +2,7 @@
 /**
  * PAINEL /vendas · aba Dias (02/11, dono: "uma aba pra eu ver o total de cada dia, a partir do dia que a campanha bid foi
  * criada, e no iOS desde o mesmo período"). Contas: vendido = o mesmo do "Hoje"; lucro do site = Pix − 1,99 − anúncio
- * × 1,1215 (imposto da Meta) − 15,5% do bruto; iPhone = a TURMA do dia (nunca o caixa da Apple do dia) − anúncio de app
+ * × 1,15 (impostos da Meta) − 17,5% do bruto (régua 09/12); iPhone = a TURMA do dia (nunca o caixa da Apple do dia) − anúncio de app
  * × 1,1215 − 15,5%; turmas de 28/10 até hoje com situação fechada / fecha hoje / aberta.
  */
 import { describe, expect, it } from "vitest";
@@ -32,20 +32,25 @@ describe("aba Dias", () => {
     expect(d28).toMatchObject({ testes: 1, pagaram: 1, liquido: 80.3, gasto: 100, retorno: 0.8 });
   });
 
-  it("lucro do dia: site com taxa do Pix, imposto da Meta e 15,5%; iPhone pela turma; Android pelo que vendeu", () => {
+  it("lucro do dia (régua 09/12): taxa do site, anúncio ×1,15 e 17,5% sobre o BRUTO; iPhone pela turma; Android pelo que vendeu", () => {
     const dia = "2026-11-02";
     const pix = Array.from({ length: 10 }, (_, i) => sub({ payment_method: "pix", amount_cents: 2790, billing_period: "lifetime", revenuecat_subscription_id: null, abacatepay_billing_id: `NATALIAD${i}`, created_at: brt(dia, "10:00") }));
     const v = vendasDoDia(pix, [], new Map(), [], dia);
     expect(v.total_cents).toBe(27900);
     const r = resumoDoDia(v, dia, 100, { testes: 30, pagaram: 6, situacao: "aberta", liquido: 481.8, gasto: 120 });
-    // site: 10 × 25,91 = 259,10 − 112,15 − 15,5% × 279 (43,245) = 103,705
-    expect(r.site).toMatchObject({ vendas: 10, bruto: 279, liquido: 259.1, gastoComImposto: 112.15, imposto: 43.25 });
-    expect(r.site.lucro).toBeCloseTo(103.7, 1);
-    // iPhone: 481,80 − 134,58 − 74,68 = 272,54 (parcial: a turma ainda cobra)
-    expect(r.iphone.lucro).toBeCloseTo(272.54, 1);
+    // site: 10 × 25,91 = 259,10 − 115,00 (100 × 1,15) − 17,5% × 279 (48,825) = 95,275
+    expect(r.site).toMatchObject({ vendas: 10, bruto: 279, liquido: 259.1, gastoComImposto: 115 });
+    expect(r.site.imposto).toBeCloseTo(48.83, 1);
+    expect(r.site.lucro).toBeCloseTo(95.28, 1);
+    // iPhone sem as cobranças nos itens: bruto estimado 481,80 ÷ 0,82 = 587,56 → imposto 102,82; 481,80 − 138,00 − 102,82 = 240,98
+    expect(r.iphone.lucro).toBeCloseTo(240.98, 1);
     expect(r.iphone.parcial).toBe(true);
     expect(r.vendido).toBe(279);
-    expect(r.lucro).toBeCloseTo(103.7 + 272.54, 0);
+    expect(r.lucro).toBeCloseTo(95.28 + 240.98, 0);
+    // a conta do dia (aba Mês) fecha: faturou − taxas − imposto − anúncio = lucro
+    const c = r.conta;
+    expect(c.faturou - c.taxaSite - c.taxaLojas - c.imposto - c.anuncio).toBeCloseTo(c.lucro, 1);
+    expect(c.anuncio).toBeCloseTo(115 + 138, 1);
   });
 
   it("dia sem anúncio nem venda não vira prejuízo nem cor", () => {

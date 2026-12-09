@@ -37,13 +37,14 @@ type DiaResumo = {
   site: { vendas: number; bruto: number; liquido: number; gasto: number; gastoComImposto: number; imposto: number; lucro: number; retorno: number | null; cor: Cor };
   iphone: { turma: string | null; testes: number; pagaram: number; situacao: string; liquido: number; gasto: number; gastoComImposto: number; imposto: number; lucro: number; parcial: boolean };
   android: { vendas: number; liquido: number; imposto: number; lucro: number };
+  conta?: { faturou: number; taxaSite: number; taxaLojas: number; imposto: number; anuncio: number; lucro: number };
   lucro: number;
 };
 type RespDias = { dia: string; desde: string; dias: DiaResumo[]; total: { vendido: number; vendas: number; lucro: number; lucroSite: number; lucroIphone: number; lucroAndroid: number }; semEstadoRC: number; errosMeta: string[] };
 
-type Aba = "vendas" | "dias" | "turmas" | "campanhas" | "web";
+type Aba = "vendas" | "mes" | "dias" | "turmas" | "campanhas" | "web";
 const ABAS: Array<{ id: Aba; nome: string }> = [
-  { id: "vendas", nome: "Hoje" }, { id: "dias", nome: "Dias" }, { id: "turmas", nome: "Turmas" }, { id: "campanhas", nome: "Campanhas" }, { id: "web", nome: "Web" },
+  { id: "vendas", nome: "Hoje" }, { id: "mes", nome: "Mês" }, { id: "dias", nome: "Dias" }, { id: "turmas", nome: "Turmas" }, { id: "campanhas", nome: "Campanhas" }, { id: "web", nome: "Web" },
 ];
 
 /* ------------------------------------------------------------ formato */
@@ -148,13 +149,15 @@ function Painel() {
   const [dados, setDados] = useState<Record<string, { at: number; d: unknown }>>({});
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const chave = aba === "campanhas" ? `campanhas|${periodo}` : aba;
+  // 09/12: a aba Mês é a aba Dias somada por mês — mesma resposta do servidor, mesmo cache
+  const abaServidor = aba === "mes" ? "dias" : aba;
+  const chave = aba === "campanhas" ? `campanhas|${periodo}` : abaServidor;
   const atual = dados[chave];
 
   const carregar = useCallback(async (forcar = false) => {
     setCarregando(true); setErro(null);
     try {
-      const d = await chamar<Record<string, unknown>>("vendas-painel", { aba, periodo, forcar });
+      const d = await chamar<Record<string, unknown>>("vendas-painel", { aba: abaServidor, periodo, forcar });
       if ((d as { error?: string }).error) throw new Error(String((d as { error?: string }).error));
       setDados((x) => ({ ...x, [chave]: { at: Date.now(), d } }));
     } catch {
@@ -162,7 +165,7 @@ function Painel() {
     } finally {
       setCarregando(false);
     }
-  }, [aba, periodo, chave]);
+  }, [abaServidor, periodo, chave]);
 
   // ao abrir a aba (se não tem ou passou 60 s) e ao voltar pro app
   const atualRef = useRef(atual);
@@ -197,6 +200,7 @@ function Painel() {
       {erro && <p className="v-erro v-erro-bloco">{erro}</p>}
       {!atual && carregando && <div className="v-centro v-altura"><div className="v-giro" /></div>}
       {atual && aba === "vendas" && <AbaVendas d={atual.d as RespVendas} />}
+      {atual && aba === "mes" && <AbaMes d={atual.d as RespDias} />}
       {atual && aba === "dias" && <AbaDias d={atual.d as RespDias} />}
       {atual && aba === "turmas" && <AbaTurmas d={atual.d as RespTurmas} />}
       {aba === "campanhas" && (
@@ -400,13 +404,98 @@ function AbaDias({ d }: { d: RespDias }) {
                 <Dado n={vezes(x.site.retorno)} r="site · retorno líquido" cor={x.site.cor} />
                 <Dado n={brl(x.iphone.liquido, 0)} r="iPhone · cobrado no dia" />
                 <Dado n={brl(x.iphone.gasto, 0)} r="iPhone · anúncio do dia" />
-                <Dado n={brl(x.site.imposto + x.iphone.imposto + x.android.imposto, 0)} r="imposto 15,5%" />
+                <Dado n={brl(x.site.imposto + x.iphone.imposto + x.android.imposto, 0)} r="imposto 17,5%" />
               </div>
             )}
           </article>
         );
       })}
-      <p className="v-nota">Vendido = tudo que entrou no dia (Pix do site + Apple + Google Play, como no “Hoje”). Lucro = líquido − anúncio com o imposto da Meta (+12,15%) − 15,5% de imposto. Site = vendas e anúncio do próprio dia. iPhone = o que a Apple cobrou NO dia (teste que virou pago entra no dia da cobrança; compra direta, no dia da compra), com o anúncio de app do mesmo dia — sem turma. Renovação fica fora. “parcial” = hoje, ainda entrando. Toque num dia pra ver os detalhes.{d.semEstadoRC ? ` ${d.semEstadoRC} sem resposta do RevenueCat.` : ""}</p>
+      <p className="v-nota">Vendido = tudo que entrou no dia (Pix do site + Apple + Google Play, como no “Hoje”). Lucro = líquido (sem a taxa do site e a parte da Apple/Google) − anúncio com os impostos da Meta (+15%) − 17,5% de imposto sobre o bruto. Site = vendas e anúncio do próprio dia. iPhone = o que a Apple cobrou NO dia (teste que virou pago entra no dia da cobrança; compra direta, no dia da compra), com o anúncio de app do mesmo dia — sem turma. Renovação fica fora. “parcial” = hoje, ainda entrando. Toque num dia pra ver os detalhes.{d.semEstadoRC ? ` ${d.semEstadoRC} sem resposta do RevenueCat.` : ""}</p>
+      <Erros e={d.errosMeta} />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------ Mês (09/12) */
+/** Custo fixo da empresa (dono, régua de 12/2026): R$ 3.300 por mês. */
+const CUSTO_FIXO_MES = 3300;
+const NOME_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const nomeMes = (m: string) => `${NOME_MES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+const diasNoMes = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+/** A conta de um dia (com a resposta antiga do servidor, sem `conta`, monta a mesma coisa pelos blocos). */
+function contaDoDia(x: DiaResumo) {
+  if (x.conta) return x.conta;
+  const faturou = x.site.bruto + x.porOrigem.apple.valor + x.porOrigem.play.valor;
+  const imposto = x.site.imposto + x.iphone.imposto + x.android.imposto;
+  const anuncio = x.site.gastoComImposto + x.iphone.gastoComImposto;
+  const taxaSite = x.site.bruto - x.site.liquido;
+  return { faturou, taxaSite, taxaLojas: faturou - x.site.bruto - x.iphone.liquido - x.android.liquido, imposto, anuncio, lucro: x.lucro };
+}
+
+function AbaMes({ d }: { d: RespDias }) {
+  const meses = [...new Set(d.dias.map((x) => x.dia.slice(0, 7)))].sort().reverse();
+  const [mes, setMes] = useState(meses[0] ?? d.dia.slice(0, 7));
+  const dias = d.dias.filter((x) => x.dia.startsWith(mes)).sort((a, b) => a.dia.localeCompare(b.dia));
+  const linhas = dias.map((x) => ({ x, c: contaDoDia(x), hoje: x.dia === d.dia }));
+  const soma = (f: (c: ReturnType<typeof contaDoDia>) => number) => linhas.reduce((s, l) => s + f(l.c), 0);
+  const t = { faturou: soma((c) => c.faturou), taxas: soma((c) => c.taxaSite + c.taxaLojas), imposto: soma((c) => c.imposto), anuncio: soma((c) => c.anuncio), lucro: soma((c) => c.lucro) };
+  const total = diasNoMes(mes);
+  const mesCorrente = mes === d.dia.slice(0, 7);
+  const fixo = mesCorrente ? (CUSTO_FIXO_MES * linhas.length) / total : CUSTO_FIXO_MES;
+  // média e projeção só com os dias FECHADOS (hoje ainda está entrando)
+  const fechados = linhas.filter((l) => !l.hoje);
+  const media = fechados.length ? fechados.reduce((s, l) => s + l.c.lucro, 0) / fechados.length : null;
+  const projecao = mesCorrente && media !== null ? media * total - CUSTO_FIXO_MES : null;
+  return (
+    <section>
+      {meses.length > 1 && (
+        <div className="v-seg v-seg-meses" role="tablist">
+          {meses.slice(0, 3).map((m) => (
+            <button key={m} role="tab" aria-selected={mes === m} className={mes === m ? "ativa" : ""} onClick={() => setMes(m)}>{NOME_MES[Number(m.slice(5, 7)) - 1]}</button>
+          ))}
+        </div>
+      )}
+      <div className="v-cartao v-total">
+        <div className="v-rotulo">Lucro de {nomeMes(mes)}{mesCorrente ? ` · ${linhas.length} de ${total} dias` : ""}</div>
+        <div className={`v-numero-grande v-cor-${corLucro(t.lucro)}`}>{sinal(t.lucro)}</div>
+        <ul className="v-conta">
+          <li><span>Faturou</span><b>{brl(t.faturou, 0)}</b></li>
+          <li><span>− Taxas (site 4,4% + Apple/Google)</span><b>{brl(t.taxas, 0)}</b></li>
+          <li><span>− Imposto 17,5%</span><b>{brl(t.imposto, 0)}</b></li>
+          <li><span>− Anúncio (com os impostos da Meta)</span><b>{brl(t.anuncio, 0)}</b></li>
+          <li className="v-conta-total"><span>= Lucro</span><b className={`v-cor-${corLucro(t.lucro)}`}>{sinal(t.lucro)}</b></li>
+          <li><span>− Custo fixo{mesCorrente ? ` (R$ 110 × ${linhas.length} dias)` : ""}</span><b>{brl(fixo, 0)}</b></li>
+          <li className="v-conta-total"><span>= Sobra</span><b className={`v-cor-${corLucro(t.lucro - fixo)}`}>{sinal(t.lucro - fixo)}</b></li>
+        </ul>
+        {media !== null && (
+          <div className="v-sub v-conta-media">
+            Média {sinal(media)} por dia{projecao !== null ? <> · nesse ritmo o mês fecha em <b className={`v-cor-${corLucro(projecao)}`}>{sinal(projecao)}</b> já sem o fixo</> : null}
+          </div>
+        )}
+      </div>
+      <div className="v-cartao v-mes-tabela">
+        <table>
+          <thead>
+            <tr><th>Dia</th><th>Faturou</th><th>Taxas</th><th>Imposto</th><th>Anúncio</th><th>Lucro</th></tr>
+          </thead>
+          <tbody>
+            {linhas.map(({ x, c, hoje }) => (
+              <tr key={x.dia}>
+                <td>{ddmm(x.dia)}<span className="v-sub"> {hoje ? "hoje" : diaSemana(x.dia)}</span></td>
+                <td>{num(c.faturou)}</td>
+                <td>{num(c.taxaSite + c.taxaLojas)}</td>
+                <td>{num(c.imposto)}</td>
+                <td>{num(c.anuncio)}</td>
+                <td className={`v-valor v-cor-${corLucro(c.lucro, hoje)}`}>{sinal(c.lucro).replace("R$ ", "")}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><td>Total</td><td>{num(t.faturou)}</td><td>{num(t.taxas)}</td><td>{num(t.imposto)}</td><td>{num(t.anuncio)}</td><td className={`v-valor v-cor-${corLucro(t.lucro)}`}>{sinal(t.lucro).replace("R$ ", "")}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="v-nota">Em reais. Faturou = Pix do site + o que a pessoa pagou na Apple e no Google Play (reembolso já descontado). Taxas = 4,4% do site (média real da Stripe) + a parte que a Apple (18%) e o Google (15%) ficam. Imposto = 17,5% sobre o que faturou. Anúncio = gasto da Meta × 1,15 (os impostos da fatura). Custo fixo = R$ 3.300 por mês. “hoje” ainda está entrando.</p>
       <Erros e={d.errosMeta} />
     </section>
   );

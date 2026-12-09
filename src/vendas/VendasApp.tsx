@@ -433,14 +433,15 @@ function contaDoDia(x: DiaResumo) {
 }
 
 function AbaMes({ d }: { d: RespDias }) {
-  const meses = [...new Set(d.dias.map((x) => x.dia.slice(0, 7)))].sort().reverse();
-  const [mes, setMes] = useState(meses[0] ?? d.dia.slice(0, 7));
-  const dias = d.dias.filter((x) => x.dia.startsWith(mes)).sort((a, b) => a.dia.localeCompare(b.dia));
+  const todos = d.dias ?? [];
+  const meses = [...new Set(todos.map((x) => x.dia.slice(0, 7)))].sort().reverse();
+  const [mes, setMes] = useState(meses[0] ?? String(d.dia ?? "").slice(0, 7));
+  const dias = todos.filter((x) => x.dia.startsWith(mes)).sort((a, b) => a.dia.localeCompare(b.dia));
   const linhas = dias.map((x) => ({ x, c: contaDoDia(x), hoje: x.dia === d.dia }));
   const soma = (f: (c: ReturnType<typeof contaDoDia>) => number) => linhas.reduce((s, l) => s + f(l.c), 0);
   const t = { faturou: soma((c) => c.faturou), taxas: soma((c) => c.taxaSite + c.taxaLojas), imposto: soma((c) => c.imposto), anuncio: soma((c) => c.anuncio), lucro: soma((c) => c.lucro) };
   const total = diasNoMes(mes);
-  const mesCorrente = mes === d.dia.slice(0, 7);
+  const mesCorrente = mes === String(d.dia ?? "").slice(0, 7);
   const fixo = mesCorrente ? (CUSTO_FIXO_MES * linhas.length) / total : CUSTO_FIXO_MES;
   // média e projeção só com os dias FECHADOS (hoje ainda está entrando)
   const fechados = linhas.filter((l) => !l.hoje);
@@ -464,7 +465,7 @@ function AbaMes({ d }: { d: RespDias }) {
           <li><span>− Imposto 17,5%</span><b>{brl(t.imposto, 0)}</b></li>
           <li><span>− Anúncio (com os impostos da Meta)</span><b>{brl(t.anuncio, 0)}</b></li>
           <li className="v-conta-total"><span>= Lucro</span><b className={`v-cor-${corLucro(t.lucro)}`}>{sinal(t.lucro)}</b></li>
-          <li><span>− Custo fixo{mesCorrente ? ` (R$ 110 × ${linhas.length} dias)` : ""}</span><b>{brl(fixo, 0)}</b></li>
+          <li><span>− Custo fixo{mesCorrente ? ` (R$ 110 × ${linhas.length} ${linhas.length === 1 ? "dia" : "dias"})` : ""}</span><b>{brl(fixo, 0)}</b></li>
           <li className="v-conta-total"><span>= Sobra</span><b className={`v-cor-${corLucro(t.lucro - fixo)}`}>{sinal(t.lucro - fixo)}</b></li>
         </ul>
         {media !== null && (

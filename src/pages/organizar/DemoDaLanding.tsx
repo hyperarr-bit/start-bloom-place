@@ -23,9 +23,12 @@ import { financasNoNumeroDaLanding } from "@/lib/preview-seeds-financas-landing"
  *   → landing:mexeu {modulo}       1º toque da pessoa em cada módulo
  * Os 16 módulos sob demanda (o mesmo lazy do /preview). Sempre no tema claro (a página é clara).
  * 30/10 (landing v2, &lp=v2 na URL do iframe): Finanças com os gastos do mês acompanhando o dia — o "quanto posso gastar hoje"
- * fecha nos R$ 146 que a página promete em qualquer dia do mês (lib/preview-seeds-financas-landing). Sem o parâmetro (o braço
- * atual), as sementes de sempre. 31/10 (r1): com &lp=v2 a seta ← do cabeçalho do módulo some (a página tem o "← Voltar") e o
- * overscroll fica contido.
+ * fecha nos R$ 146 que a página promete em qualquer dia do mês (lib/preview-seeds-financas-landing). 31/10 (r1): com &lp=v2 a seta
+ * ← do cabeçalho do módulo some (a página tem o "← Voltar") e o overscroll fica contido.
+ * 09/12 (crítica r1 da conversão, SINTESE-LP §4.2): as sementes da landing valem em TODA página que embute a demo (os 2 braços do
+ * /organizar e as páginas que usam a mesma demo). O print de reserva (a imagem do celular até a demo pintar) é um recorte DESTA demo
+ * com estas sementes, então o número do print é o do app em qualquer dia do mês. Antes, sem &lp=v2, as sementes de sempre davam
+ * "R$ 108" num dia e "R$ 1.241 por dia" no fim do mês. A seta ← e o overscroll continuam só no v2 (a tela cheia).
  */
 const lazyModulo = (carregar: () => Promise<{ default?: unknown }>) =>
   lazy(async () => {
@@ -76,8 +79,8 @@ export default function DemoDaLanding() {
   const [params] = useSearchParams();
   const [modulo, setModulo] = useState<ModuloLanding>(() => moduloDaLanding(params.get("m")));
   const naLanding = useMemo(dentroDaLanding, []);
-  // &lp=v2 na URL; ou a página de cima é o braço v2 (a guarda de rota volta pra /organizar/demo SEM a busca — o número não pode mudar)
-  const numeroDaLanding = useMemo(() => params.get("lp") === "v2" || paginaDeCimaEhV2(), [params]);
+  // a tela cheia do v2: &lp=v2 na URL; ou a página de cima é o braço v2 (a guarda de rota volta pra /organizar/demo SEM a busca)
+  const telaCheiaV2 = useMemo(() => params.get("lp") === "v2" || paginaDeCimaEhV2(), [params]);
   const mexeu = useRef(new Set<string>());
 
   useLayoutEffect(() => {
@@ -91,7 +94,7 @@ export default function DemoDaLanding() {
   // header fixo de cada um dos 16 módulos: o 1º botão do header.sticky; só existe um por módulo). E o puxar-pra-baixo no topo do
   // app não passa pra página (Android: recarga; iOS: elástico). Sem &lp=v2 (o braço atual), nada muda.
   useLayoutEffect(() => {
-    if (!numeroDaLanding) return;
+    if (!telaCheiaV2) return;
     const raiz = document.documentElement;
     raiz.setAttribute("data-landing-demo-v2", "");
     raiz.style.overscrollBehavior = "contain";
@@ -101,7 +104,7 @@ export default function DemoDaLanding() {
     estilo.textContent = `html[data-landing-demo-v2] [data-testid="landing-demo"] header.sticky > div > :first-child:is([aria-label="Voltar"], [aria-label="Todos os módulos"]) { display: none !important; }`;
     document.head.appendChild(estilo);
     return () => { estilo.remove(); raiz.removeAttribute("data-landing-demo-v2"); raiz.style.overscrollBehavior = ""; document.body.style.overscrollBehavior = ""; };
-  }, [numeroDaLanding]);
+  }, [telaCheiaV2]);
 
   useEffect(() => {
     const ouvir = (e: MessageEvent) => {
@@ -147,7 +150,7 @@ export default function DemoDaLanding() {
     <VoltaDaDemoProvider value={volta}>
       <div className="min-h-[100dvh] bg-background [overflow-x:clip]" data-testid="landing-demo" data-modulo={modulo}>
         <DemoDoFunilProvider value={demoDoFunil}>
-          <PreviewUserDataProvider key={modulo} moduleKey={modulo} aoGravar={aoGravar} semente={numeroDaLanding ? financasNoNumeroDaLanding : undefined}>
+          <PreviewUserDataProvider key={modulo} moduleKey={modulo} aoGravar={aoGravar} semente={financasNoNumeroDaLanding}>
             <NavegacaoDaDemo desviar={desviar}>
               <RouteErrorBoundary routeName={`landing-demo-${modulo}`}>
                 <Suspense fallback={<CarregandoModulo />}>

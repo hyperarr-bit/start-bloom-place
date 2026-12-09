@@ -115,6 +115,51 @@ export function lerPixVivo(agora: number = Date.now()): PixNoCookie | null {
   } catch { return null; }
 }
 
+/* ── 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix da STRIPE gerado no /organizar também fica no aparelho. A ref e o PI do
+ * checkout Stripe moram só no sessionStorage da aba (stripe-checkout.ts): quem pagava no banco e voltava por outro caminho (a aba recriada
+ * pelo Instagram, o anúncio de novo, a recarga com o Pix vivo) caía na página de venda sem sinal da compra — e um "Pagar" de novo abria
+ * outro pedido. Com isto a página pergunta ao stripe-status (pago → "Pronto!"; esperando → "Ver meu Pix", o MESMO; vencido → apaga).
+ *   cookie    core_ln_pix_st = {r: ref, p: pi, t: quando} — SEM e-mail; 24 h (o "pago" se confere com 1 pedido; o "esperando" é o servidor
+ *             quem diz, e o Pix da Stripe vence em 30 min). Sobrevive ao Instagram zerar o localStorage.
+ *   storage   landing-pix-stripe-v1 = o mesmo + o e-mail (pra voltar no campo e no "Pronto!"). ── */
+export const COOKIE_PIX_STRIPE = "core_ln_pix_st";
+export const CHAVE_PIX_STRIPE = "landing-pix-stripe-v1";
+export const VIDA_PIX_STRIPE_MS = 24 * 3600e3;
+export type PixStripe = { ref: string; pi: string; email: string | null; em: number };
+const REF_STRIPE_OK = /^[A-Za-z0-9-]{8,64}$/;
+const PI_STRIPE_OK = /^pi_[A-Za-z0-9]{1,80}$/;
+
+/** Guarda o Pix da Stripe recém-gerado (o e-mail só no localStorage). */
+export function gravarPixStripe(p: { ref: string; pi: string; email?: string | null }, agora: number = Date.now()): void {
+  if (!REF_STRIPE_OK.test(p.ref) || !PI_STRIPE_OK.test(p.pi)) return;
+  const email = p.email && EMAIL_COOKIE_OK.test(p.email.trim().toLowerCase()) ? p.email.trim().toLowerCase() : null;
+  gravarCookie(COOKIE_PIX_STRIPE, JSON.stringify({ r: p.ref, p: p.pi, t: agora }), Math.floor(VIDA_PIX_STRIPE_MS / 1000));
+  gravarLs(CHAVE_PIX_STRIPE, JSON.stringify({ v: 1, ref: p.ref, pi: p.pi, email, em: agora }));
+}
+
+/** O Pix da Stripe deste aparelho (localStorage primeiro — tem o e-mail; senão o cookie). null: não há, passou de 24 h ou estragou. */
+export function lerPixStripe(agora: number = Date.now()): PixStripe | null {
+  const vale = (em: unknown) => typeof em === "number" && agora - em < VIDA_PIX_STRIPE_MS && em - agora < 10 * 60e3;
+  try {
+    const b = JSON.parse(lerLs(CHAVE_PIX_STRIPE) || "null") as { v?: number; ref?: unknown; pi?: unknown; email?: unknown; em?: unknown } | null;
+    if (b && b.v === 1 && typeof b.ref === "string" && REF_STRIPE_OK.test(b.ref) && typeof b.pi === "string" && PI_STRIPE_OK.test(b.pi) && vale(b.em)) {
+      return { ref: b.ref, pi: b.pi, email: typeof b.email === "string" && EMAIL_COOKIE_OK.test(b.email) ? b.email : null, em: b.em as number };
+    }
+  } catch { /* estragado: tenta o cookie */ }
+  try {
+    const c = JSON.parse(lerCookie(COOKIE_PIX_STRIPE) || "null") as { r?: unknown; p?: unknown; t?: unknown } | null;
+    if (c && typeof c.r === "string" && REF_STRIPE_OK.test(c.r) && typeof c.p === "string" && PI_STRIPE_OK.test(c.p) && vale(c.t)) {
+      return { ref: c.r, pi: c.p, email: null, em: c.t as number };
+    }
+  } catch { /* nada guardado */ }
+  return null;
+}
+
+export function esquecerPixStripe(): void {
+  gravarCookie(COOKIE_PIX_STRIPE, "", 0);
+  apagarLs(CHAVE_PIX_STRIPE);
+}
+
 /** A sessão do Supabase mora no localStorage (`sb-<ref>-auth-token`): sem ela, o `check` do Pix nem é chamado (pagamento.ts). */
 export function temSessaoNoStorage(): boolean {
   try {

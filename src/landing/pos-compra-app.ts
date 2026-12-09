@@ -81,6 +81,7 @@ export const CSS_POS = `
 .pc-aviso i{flex:none;font-style:normal;font-size:22px;line-height:1.1}
 .pc-aviso>div>b{display:block;font-size:15.5px;line-height:1.3;font-weight:850}
 .pc-aviso span{display:block;margin-top:3px;font-size:13.5px;line-height:1.45}
+.pc-aviso .pc-nw{font-style:normal;font-size:inherit;line-height:inherit;white-space:nowrap}
 .pc-abas-t{margin:22px 0 8px;font-size:13px;font-weight:700;color:var(--pc-suave);text-align:center}
 .pc-abas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--pc-papel);border:1px solid var(--pc-borda)}
 .pc-aba{min-height:42px;border:0;border-radius:10px;background:transparent;color:var(--pc-suave);font:700 14px Inter,-apple-system,sans-serif;cursor:pointer}
@@ -120,7 +121,8 @@ export const CSS_POS = `
 .pc-faixa{position:sticky;top:0;z-index:2147481000;background:#17111c;color:#fff;padding:10px 14px max(10px,env(safe-area-inset-top));font:600 13.5px/1.35 Inter,-apple-system,sans-serif}
 .pc-faixa-in{max-width:520px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px}
 .pc-faixa b{font-weight:800}
-.pc-faixa button{min-height:40px;border-radius:999px;padding:0 16px;border:0;background:#fff;color:#17111c;font:800 13.5px Inter,-apple-system,sans-serif;cursor:pointer}
+.pc-faixa button{min-height:44px;border-radius:999px;padding:0 16px;border:0;background:#fff;color:#17111c;font:800 13.5px Inter,-apple-system,sans-serif;cursor:pointer}
+.pc-faixa.pc-faixa-pix{position:relative}
 .pc-cheia{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;background:var(--pc-bg);color:var(--pc-tx);height:100vh;height:100dvh}
 .pc-cheia-barra{flex:none;display:flex;align-items:center;justify-content:space-between;height:52px;padding:env(safe-area-inset-top) 8px 0 16px;border-bottom:1px solid var(--pc-borda)}
 .pc-cheia-barra b{font:900 15px Inter,-apple-system,sans-serif;letter-spacing:.14em}
@@ -203,7 +205,7 @@ export function htmlPosCompra(email: string | null, ap: Aparelho): string {
     ${email
       ? `<div class="pc-email" data-testid="pos-email"><small>Seu e-mail de acesso</small><div class="pc-email-linha"><b>${esc(email)}</b><button type="button" class="pc-copiar" data-testid="pos-copiar">Copiar</button></div><p>É com ele que você entra. Não precisa de senha.</p></div>`
       : `<div class="pc-email" data-testid="pos-email"><small>Seu e-mail de acesso</small><p>Entre com <b>o mesmo e-mail que você digitou na compra</b>. Não precisa de senha.</p></div>`}
-    <div class="pc-aviso" role="note" data-testid="pos-nao-compre"><i aria-hidden="true">⚠️</i><div><b>Você já pagou. Não compre de novo no app.</b><span>No app, toque em <b>Entrar</b> e use o seu e-mail. Viu uma tela de preço? Não pague: no fim desta página mostramos como sair dela.</span></div></div>
+    <div class="pc-aviso" role="note" data-testid="pos-nao-compre"><i aria-hidden="true">⚠️</i><div><b>Você já pagou. Não compre de novo no app.</b><span>No app, toque em <b>Entrar</b> e use o seu <i class="pc-nw">e-mail</i>. Viu uma tela de preço? Não pague: no fim desta página mostramos como sair dela.</span></div></div>
     <p class="pc-abas-t" id="pc-abas-t">Como entrar, passo a passo:</p>
     <div class="pc-abas" role="tablist" aria-labelledby="pc-abas-t">${abas.map(([k, r]) => `<button type="button" class="pc-aba" role="tab" data-aba="${k}" aria-selected="${k === ap}" data-testid="pos-aba-${k}">${r}</button>`).join("")}</div>
     <div id="pc-conteudo" role="tabpanel">${htmlPassos(ap, email)}</div>
@@ -262,6 +264,7 @@ export function abrirPosCompraTelaCheia(ctx: CtxPosCompra, via: string): void {
   if (cheia) return;
   garantirCss();
   document.getElementById("pc-faixa")?.remove();
+  document.getElementById("pc-faixa-pix")?.remove(); // 09/12 rodada 4: o Pix que esperava foi pago
   cheia = document.createElement("div");
   cheia.className = "pc-cheia pc-raiz"; cheia.setAttribute("role", "dialog"); cheia.setAttribute("aria-modal", "true"); cheia.setAttribute("aria-labelledby", "oc-tit");
   cheia.setAttribute("data-testid", "pos-tela-cheia");
@@ -288,5 +291,22 @@ export function faixaPosCompra(ctx: CtxPosCompra): boolean {
   return true;
 }
 
+/** 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA, /organizar): ela gerou um Pix neste aparelho, ele ainda vale e a página nunca viu o pago
+ *  (voltou pela aba recriada, pelo anúncio de novo ou recarregou) → "Seu Pix de R$ 19,90 está esperando · Ver meu Pix" no topo. A mesma faixa
+ *  escura do "Você já comprou", mas SOLTA (rola com a página: com a barra fixa de baixo, as 2 presas cobririam 1/4 da tela). Só entra com a
+ *  página no topo (a resposta do servidor chega em ~0,5 s; se ela já desceu, um bloco novo no alto empurraria o que ela está lendo) — o
+ *  "Pagar" do cartão também cai no mesmo Pix. Devolve a faixa (ou null se não entrou). */
+export function faixaPixEsperando(o: { preco: string; aoTocar: () => void }): HTMLElement | null {
+  if (document.getElementById("pc-faixa") || document.getElementById("pc-faixa-pix") || cheia) return null;
+  if ((window.scrollY || 0) > 4) return null;
+  garantirCss();
+  const f = document.createElement("div");
+  f.id = "pc-faixa-pix"; f.className = "pc-faixa pc-faixa-pix"; f.setAttribute("role", "region"); f.setAttribute("aria-label", "Seu Pix"); f.setAttribute("data-testid", "pix-esperando-faixa");
+  f.innerHTML = `<div class="pc-faixa-in"><b>Seu Pix de ${esc(o.preco)} está esperando</b><button type="button" data-testid="pix-esperando-abrir">Ver meu Pix</button></div>`;
+  f.querySelector("button")!.addEventListener("click", () => { f.remove(); o.aoTocar(); });
+  document.body.insertBefore(f, document.body.firstChild);
+  return f;
+}
+
 /** testes */
-export function _zerarPosCompra() { cheia?.remove(); cheia = null; document.getElementById("pc-faixa")?.remove(); document.documentElement.style.overflow = ""; }
+export function _zerarPosCompra() { cheia?.remove(); cheia = null; document.getElementById("pc-faixa")?.remove(); document.getElementById("pc-faixa-pix")?.remove(); document.documentElement.style.overflow = ""; }

@@ -313,6 +313,17 @@ export function sugestaoDeEmail(bruto: string): string | null {
   return certo ? `${e.slice(0, i)}@${certo}` : null;
 }
 
+/** 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o que fazer com o Pix da Stripe guardado no aparelho, pela resposta do stripe-status.
+ *  O Pix da Stripe vence em 30 min e aí o PI volta pra "requires_payment_method" (doc da Stripe); "requires_action" = o QR ainda vale. */
+export type EstadoPixGuardado = "pago" | "esperando" | "processando" | "vencido" | "erro";
+export function estadoDoPixGuardado(r: { ok: boolean; status?: string; pago?: boolean } | null): EstadoPixGuardado {
+  if (!r || !r.ok) return "erro";
+  if (r.pago || r.status === "succeeded") return "pago";
+  if (r.status === "requires_action") return "esperando";
+  if (r.status === "processing") return "processando";
+  return "vencido";
+}
+
 export type ChecagemEmail = { ok: true; email: string } | { ok: false; motivo: "vazio" | "invalido"; msg: string };
 /** A validação leve do campo antes do Pix (o servidor confere de novo). */
 export function checarEmailAntes(bruto: string): ChecagemEmail {

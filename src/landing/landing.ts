@@ -21,6 +21,16 @@
  *   landing_area {area, modulo}                           · landing_demo_aberta {modulo, via}
  *   (11/11) landing_topo_foto {} — tocou na tela de Finanças da 1ª tela (braço "anuncio" do AB_OFERTA_TOPO); todo evento da /oferta leva braco_topo_oferta
  *   (22/11) com o sorteio de preço (AB_PRECO_OFERTA on ou ?preco=), todo evento da /oferta leva braco_preco ("2790"|"4790"|"6790") + preco_forcado
+ *   (09/12) landing_demo_parada {modulo, ms_desde_inicio} — a demo não ficou pronta em 8 s e o selo do celular virou "Tela real do app"
+ *           (1× por página; só o layout de hoje, em toda visita). Quem paga pela Stripe no /organizar fica marcada "já comprou".
+ *   (09/12, rodada 3) landing_demo_pronta ganha depois_de_parada: true quando a demo pinta DEPOIS do "Tela real do app" (sozinha ou pelo
+ *           toque no celular parado, que tenta de novo); landing_cta {onde: "recarregar_pagamento"} = o pedaço do checkout do /organizar não
+ *           carregou e ela tocou em "Toque pra recarregar" (o e-mail digitado volta no campo, a página volta no cartão).
+ *   (09/12, rodada 4 — crítica r3; em toda visita) o relógio da demo parada só conta com o celular NA TELA: landing_demo_parada e
+ *           landing_demo_pronta ganham ms_celular_na_tela (desde que o celular apareceu; null = nunca apareceu). Pix da Stripe guardado no
+ *           aparelho: landing_stripe_volta {estado: pago|esperando|vencido|processando|erro, pi, min_desde_pix, mesma_aba, tem_email} (1× na
+ *           chegada; depois_de_esperar: true quando muda com ela na página), landing_cta {onde: "ver_meu_pix"}, landing_ja_tem {via: "pix_volta"}.
+ *           E-mail com domínio trocado no 1º toque em Pagar: landing_email_sugestao {etapa: "segurou"} → {aceitou: true|false}.
  *   landing_demo_pronta {modulo, ms_desde_html}           · landing_demo_modulo {modulo, via: pilula|grade|dentro|area}
  *   landing_demo_mexeu {modulo}                           · landing_demo_saida {destino}
  *   landing_oferta_vista {}                               · landing_caixinha {marcada}
@@ -83,13 +93,13 @@ import {
   EMAIL_OK, MODULO_DA_AREA, NOME_DO_MODULO, ROTULO_OFERTA, VALOR_OFERTA, URL_APP_STORE,
   bracoCheckoutDoHtml, bracoLpDoHtml, bracoLpOfertaDoHtml, bracoCkoDoHtml, bracoEmailOfertaDoHtml, bracoTopoOfertaDoHtml, bracoPixDoHtml, motivoPixDoHtml, NOME_NO_BANCO, CNPJ_NO_BANCO, checarEmailAntes, sugestaoDeEmail, voltaDoLembrete, upsell2027DoHtml, voltaDoEmailU2027, upsellPosDoHtml, ehPraSempreOferta,
   ESTADO_VAZIO, bracoOfertaDoHtml, bracoTituloDoHtml, ehArea, ehModuloLanding, estadoQueVolta, mmss, ofertaEscolhida, reais, urlPlay, venceEm,
-  ehBracoPreco, type BracoPrecoOferta,
+  ehBracoPreco, type BracoPrecoOferta, estadoDoPixGuardado,
   type Area, type EstadoLanding, type MensagemDaDemo, type ModuloLanding, type OfertaLanding, type PixLanding, type PixU2027,
 } from "./regras";
 import { ligarOfertaNova, preaquecerStripe, sairDaOfertaNova } from "./oferta-nova";
 import { lerEstadoU2027, lerU2027Guardado } from "./u2027-estado";
 import { lerEstadoPresenteLp } from "./presente-estado";
-import { esquecerCompra, esquecerPixVivo, fixarAparelho, gravarCookie, gravarPixVivo, idDoAparelho, lerCompra, lerCookie, lerPixVivo, marcarCompra, temSessaoNoStorage, type MarcaCompra } from "./marcador";
+import { esquecerCompra, esquecerPixStripe, esquecerPixVivo, fixarAparelho, gravarCookie, gravarPixStripe, gravarPixVivo, idDoAparelho, lerCompra, lerCookie, lerPixStripe, lerPixVivo, marcarCompra, temSessaoNoStorage, type MarcaCompra, type PixStripe } from "./marcador";
 import { carregarComRetry, criarCarregadorCompartilhado } from "./carregar";
 import { abrirIndique, capturarIndicador, faixaJaComprou, lerCompraIndique, type ApiIndique } from "./indique";
 import { estiloIndique } from "@/lib/indique-estilo";
@@ -393,14 +403,52 @@ const celular = $("lp-celular");
 const frame = $<HTMLIFrameElement>("lp-demo-frame");
 const img = $<HTMLImageElement>("lp-demo-img");
 const kicker = $("lp-demo-kicker");
-const IMAGENS: Partial<Record<ModuloLanding, string>> = { financas: "/landing/demo-financas.webp", rotina: "/landing/demo-rotina.webp", treino: "/landing/demo-treino.webp" };
+/** 09/12 (crítica r1 meio-prova M1, SINTESE-LP §4.2): o print de reserva é um RECORTE @3x DA PRÓPRIA DEMO de hoje, com as sementes da landing
+ *  (o "Quanto posso gastar hoje · R$ 146 por dia" do app), 1.156 px de largura (nítido até no iPhone de 430). Antes: prints de outubro, 720 px
+ *  ampliados 1,4× e sem o "Quanto posso gastar hoje". Refazer: novidades-guardadas/2026-12-06/conversao/build-scripts-lp/poster-demo.mjs. */
+const IMAGENS: Partial<Record<ModuloLanding, string>> = { financas: "/landing/demo-financas-3x.webp", rotina: "/landing/demo-rotina-3x.webp", treino: "/landing/demo-treino-3x.webp" };
+/** 09/12 rodada 4 (crítica r3 técnico 1): os mesmos prints em AVIF (o <source> do <picture>; metade do peso do WebP e mais fiéis ao original).
+ *  O <picture> escolhe o AVIF quando o navegador sabe ler; o WebP de cima é a reserva (iOS < 16) — os 2 trocam juntos. */
+const IMAGENS_AVIF: Partial<Record<ModuloLanding, string>> = { financas: "/landing/demo-financas-3x.avif", rotina: "/landing/demo-rotina-3x.avif", treino: "/landing/demo-treino-3x.avif" };
+const fonteAvif = document.getElementById("lp-demo-avif") as HTMLSourceElement | null;
 let moduloAtual: ModuloLanding = "financas";
 let demoIniciada = false;
 let demoPronta = false;
 const tInicioDemo = { t: 0 };
+/** 09/12 (crítica r1 meio-prova B6): o módulo do print que está no celular. Antes de a demo pintar, o título e a pílula marcada são os DELE
+ *  (antes: tocar em "Pet" na grade trocava o título pra "Seu CORE · Pet" com o print de Finanças na tela). Só o braço de hoje (o v2 não usa). */
+let moduloDoPrint: ModuloLanding = "financas";
+/** 09/12 (crítica r1 meio-prova M1): a demo que não fica pronta em 8 s deixa de girar "Abrindo o app…" pra sempre: o selo vira "Tela real do
+ *  app", parado (o print É uma tela real do app; nada de prometer "toque, mexa"). Se ela pintar depois, entra por cima como sempre. Um toque
+ *  numa área/pílula/grade volta a "Abrindo…" por mais 8 s (a demo está trocando de módulo).
+ *  09/12 rodada 4 (crítica r3 meio-prova MÉDIA 1): os 8 s só contam com o CELULAR NA TELA (≥ 50% dele) e zeram quando ele sai — antes
+ *  contavam do download. No iPhone (WebKit) o iframe fora da tela não roda o próximo quadro: a demo baixa e monta, mas só avisa "pronta"
+ *  quando o celular aparece (o DemoDaLanding espera 2 quadros). Quem lia a 1ª tela por mais de 8 s caía no "Tela real do app" com a demo
+ *  boa, e o landing_demo_parada diria que o iPhone trava ~3× mais que o Android (banco 07–08/12: de quem passa pelo celular, a demo está
+ *  pronta pra 97,5% no iPhone e 98,5% no Android). O download continua cedo, como antes. */
+const MS_DEMO_PARADA = 8000;
+const seloDemo = celular.querySelector<HTMLElement>(".lp-demo-carregando");
+let demoParada = false, timerParada: number | null = null, paradaMedida = false;
+/** rodada 4: o celular está na tela (≥ 50% dele) AGORA? Sem IntersectionObserver (navegador velho): sim, como antes (conta desde o início). */
+let celularNaTela = !("IntersectionObserver" in window);
+/** rodada 4: quando o celular apareceu pela 1ª vez (qualquer pedaço) — vai como ms_celular_na_tela no landing_demo_pronta/_parada (null =
+ *  ele nunca apareceu: no Android a demo costuma ficar pronta fora da tela; no iPhone, "pronta" chega logo depois de ele aparecer) */
+let celularApareceuEm: number | null = null;
+const msCelularNaTela = (): number | null => (celularApareceuEm === null ? null : agora() - celularApareceuEm);
+let olhoNoCelular: IntersectionObserver | null = null;
+/** 09/12 rodada 3 (crítica r2 meio-prova 2): com a demo parada o subtítulo deixa de prometer "Toque, anote, mexa à vontade" (tocar não fazia
+ *  nada): vira "Tela real do app, com dados de exemplo." SEM mudar a altura (o parágrafo segura a altura de antes: nada pula na frente dela).
+ *  Volta o de sempre quando ela toca no celular (a demo tenta de novo) ou quando a demo pinta.
+ *  rodada 4 (crítica r3 meio-prova 3): o subtítulo dos 16 também ("…pra ver ela funcionando aqui em cima." → "…pra ver ela aqui em cima."). */
+const SUB_DEMO_PARADA = "Tela real do app, com dados de exemplo.";
+const subDemo = document.querySelector<HTMLElement>('#demo > p.lp-p[data-so-lp="atual"]');
+const SUB_16_PARADA = "Toque numa área pra ver ela aqui em cima.";
+const sub16 = document.querySelector<HTMLElement>('#modulos > p.lp-p[data-so-lp="atual"]');
+const textosDeSempre = new Map<HTMLElement, string | null>();
 
-/** v2 (30/10 noite): a demo aberta pela landing v2 leva &lp=v2 — Finanças com o "quanto posso gastar hoje" nos R$ 146 da página em
- *  qualquer dia do mês (lib/preview-seeds-financas-landing). O atual pede a URL de sempre. */
+/** v2 (30/10 noite): a demo aberta pela landing v2 leva &lp=v2 (a tela cheia: sem a seta ← do módulo, overscroll contido). O atual pede a
+ *  URL de sempre. 09/12: o número ("quanto posso gastar hoje" nos R$ 146 em qualquer dia do mês, lib/preview-seeds-financas-landing) vale
+ *  nos DOIS — a demo da landing sempre usa as sementes da landing (o print de reserva do braço de hoje é recortado dela). */
 const urlDemo = (m: ModuloLanding) => (V2 ? `/organizar/demo?m=${m}&lp=v2` : `/organizar/demo?m=${m}`);
 /** v2: trocar a demo de módulo antes de ela ficar pronta SEM criar uma entrada no histórico (o "voltar" do celular é o fechar da tela cheia) */
 const trocarSrc = (m: ModuloLanding) => {
@@ -412,9 +460,82 @@ const cheiaModulo = document.getElementById("lp2-cheia-modulo");
 function marcarModulo(m: ModuloLanding) {
   moduloAtual = m;
   celular.dataset.modulo = m;
-  kicker.textContent = `Seu CORE · ${NOME_DO_MODULO[m]}`;
+  // o que o celular MOSTRA: a demo (pronta) ou o print (o módulo pedido só quando ele tem print) — no v2, sempre o pedido (como antes)
+  const naTela = V2 || demoPronta ? m : moduloDoPrint;
+  kicker.textContent = `Seu CORE · ${NOME_DO_MODULO[naTela]}`;
   if (cheiaModulo) cheiaModulo.textContent = NOME_DO_MODULO[m];
-  if (!V2) document.querySelectorAll<HTMLButtonElement>(".lp-pilula[data-m]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+  if (!V2) document.querySelectorAll<HTMLButtonElement>(".lp-pilula[data-m]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === naTela)));
+}
+
+/** o selo do pé do celular (só o braço de hoje): girando enquanto a demo abre ("Abrindo Pet…" quando o módulo pedido não tem print); parado
+ *  em "Tela real do app" depois de 8 s sem a demo */
+function pintarSeloDemo() {
+  if (V2 || !seloDemo) return;
+  // rodada 3 (crítica r2 meio-prova 7): "Abrindo Pet…" (o módulo pedido não tem print) vai pro ALTO do celular — depois do toque na grade a
+  // página para no topo da demo e o pé do celular fica fora da tela (com a barra ligada, o selo de baixo caía em y 747–778 numa tela de 690)
+  celular.toggleAttribute("data-selo-alto", !demoParada && moduloAtual !== moduloDoPrint);
+  pintarSubDemo();
+  if (demoParada) { seloDemo.textContent = "Tela real do app"; return; }
+  const txt = moduloAtual !== moduloDoPrint ? `Abrindo ${NOME_DO_MODULO[moduloAtual]}…` : "Abrindo o app…";
+  if (seloDemo.textContent === txt && seloDemo.querySelector(".lp-gira")) return; // já está assim (o HTML de hoje): nada muda no DOM
+  const gira = document.createElement("i"); gira.className = "lp-gira";
+  seloDemo.textContent = "";
+  seloDemo.append(gira, txt);
+}
+/** um texto que troca com a demo parada, na MESMA altura (o parágrafo segura a altura de antes: nada pula na frente dela) */
+function trocarTexto(el: HTMLElement | null, parado: string, ligar: boolean) {
+  if (!el) return;
+  if (ligar) {
+    if (textosDeSempre.has(el)) return;
+    textosDeSempre.set(el, el.textContent);
+    const alt = el.offsetHeight; // jsdom: 0 (sem layout) — nada a segurar
+    if (alt) el.style.minHeight = `${alt}px`;
+    el.textContent = parado;
+  } else if (textosDeSempre.has(el)) {
+    el.textContent = textosDeSempre.get(el) ?? "";
+    textosDeSempre.delete(el);
+    el.style.removeProperty("min-height");
+    if (!el.getAttribute("style")) el.removeAttribute("style");
+  }
+}
+/** os subtítulos da demo e dos 16 acompanham o selo: parada = sem prometer "toque, mexa" / "funcionando"; senão, os de sempre */
+function pintarSubDemo() {
+  const parada = demoParada && !demoPronta;
+  trocarTexto(subDemo, SUB_DEMO_PARADA, parada);
+  trocarTexto(sub16, SUB_16_PARADA, parada);
+}
+/** rodada 4: o relógio dos 8 s — só arma com a demo pedida, ainda não pronta nem parada, e o celular NA TELA (sai da tela: zera) */
+function armarRelogioParada() {
+  if (timerParada !== null) { window.clearTimeout(timerParada); timerParada = null; }
+  if (V2 || demoPronta || demoParada || !demoIniciada || !celularNaTela) return;
+  timerParada = window.setTimeout(() => {
+    timerParada = null;
+    if (demoPronta) return;
+    demoParada = true;
+    celular.setAttribute("data-parada", "");
+    pintarSeloDemo();
+    // 1× por página: quantas visitas ficam com o print parado DIANTE DELA (o denominador do conserto; a demo ainda pode pintar depois)
+    if (!paradaMedida) { paradaMedida = true; evento("landing_demo_parada", { modulo: moduloAtual, ms_desde_inicio: agora() - tInicioDemo.t, ms_celular_na_tela: msCelularNaTela() }); }
+  }, MS_DEMO_PARADA);
+}
+function vigiarDemoParada() {
+  if (V2 || demoPronta) return;
+  if (demoParada) { demoParada = false; celular.removeAttribute("data-parada"); }
+  pintarSeloDemo();
+  armarRelogioParada();
+}
+if (!V2 && "IntersectionObserver" in window) {
+  olhoNoCelular = new IntersectionObserver((ens) => {
+    for (const e of ens) {
+      if (e.isIntersecting && celularApareceuEm === null) celularApareceuEm = agora();
+      const naTela = e.isIntersecting && e.intersectionRatio >= 0.5;
+      if (naTela === celularNaTela) continue;
+      celularNaTela = naTela;
+      if (naTela) armarRelogioParada(); // apareceu: começa a contar (se a demo ainda não pintou)
+      else if (timerParada !== null) { window.clearTimeout(timerParada); timerParada = null; } // saiu antes dos 8 s: zera
+    }
+  }, { threshold: [0, 0.5] });
+  olhoNoCelular.observe(celular);
 }
 
 function iniciarDemo(via: string) {
@@ -425,16 +546,33 @@ function iniciarDemo(via: string) {
   celular.setAttribute("data-abrindo", ""); // v2: aparece o "Abrindo o app…" na tela cheia (no atual o CSS não muda nada)
   frame.src = urlDemo(moduloAtual);
   if (!V2) evento("landing_demo_aberta", { modulo: moduloAtual, via }); // v2: o landing_demo_aberta {via: "tela_cheia"} sai a cada abertura (abrirCheia)
+  vigiarDemoParada();
 }
+
+/* 09/12 rodada 3 (crítica r2 meio-prova 2): com a demo parada ("Tela real do app"), o toque no celular TENTA DE NOVO: o selo volta a
+ * "Abrindo o app…" por mais 8 s. Se a página da demo já chegou (o load do iframe) há mais de 8 s e o app não ficou pronto, ela é pedida de
+ * novo (dar o src outra vez); se ainda está chegando, não — recomeçar mataria um app quase pronto na rede lenta. Só o layout de hoje. */
+let frameChegouEm: number | null = null;
+frame.addEventListener("load", () => { if (frame.getAttribute("src")) frameChegouEm = agora(); });
+celular.addEventListener("click", () => {
+  if (V2 || demoPronta || !demoParada) return;
+  if (frameChegouEm !== null && agora() - frameChegouEm > MS_DEMO_PARADA) { frameChegouEm = null; frame.src = urlDemo(moduloAtual); }
+  vigiarDemoParada();
+});
 
 function abrirModulo(m: ModuloLanding, via: "area" | "pilula" | "grade") {
   const mudou = m !== moduloAtual;
+  // a demo ainda não chegou: o print certo (se houver) — o título e a pílula seguem o que está na tela
+  if (!demoPronta && IMAGENS[m]) {
+    if (m !== moduloDoPrint) img.alt = `O módulo ${NOME_DO_MODULO[m]} do CORE com dados de exemplo`;
+    if (fonteAvif && IMAGENS_AVIF[m]) fonteAvif.srcset = IMAGENS_AVIF[m]!; // rodada 4: o <source> do AVIF manda no <picture> — troca junto
+    img.src = IMAGENS[m]!; moduloDoPrint = m;
+  }
   marcarModulo(m);
   if (!demoPronta) {
-    // a demo ainda não chegou: a imagem certa (se houver) e a demo nasce no módulo novo
-    if (IMAGENS[m]) img.src = IMAGENS[m]!;
+    // a demo nasce (ou troca) no módulo novo; o selo volta a "Abrindo…" por mais 8 s
     if (demoIniciada && mudou) trocarSrc(m);
-    iniciarDemo(via);
+    if (demoIniciada) vigiarDemoParada(); else iniciarDemo(via);
   } else if (mudou) {
     try { frame.contentWindow?.postMessage({ tipo: "landing:modulo", m }, location.origin); } catch { /* noop */ }
   }
@@ -450,7 +588,16 @@ window.addEventListener("message", (e: MessageEvent) => {
       demoPronta = true;
       celular.setAttribute("data-pronta", "");
       frame.removeAttribute("tabindex");
-      evento("landing_demo_pronta", { modulo: d.modulo, ms_desde_html: agora(), ms_desde_inicio: agora() - tInicioDemo.t });
+      if (timerParada !== null) { window.clearTimeout(timerParada); timerParada = null; }
+      if (demoParada) { demoParada = false; celular.removeAttribute("data-parada"); }
+      celular.removeAttribute("data-selo-alto");
+      pintarSubDemo();
+      // 09/12: com a demo na tela, o título e a pílula passam a ser os do módulo em que ela abriu (antes do pronto: os do print)
+      if (!V2 && moduloAtual !== moduloDoPrint) marcarModulo(moduloAtual);
+      // rodada 3: depois_de_parada = pintou depois do "Tela real do app" (quantas das paradas se recuperam, sozinhas ou pelo toque no celular)
+      // rodada 4: ms_celular_na_tela = quanto tempo ela olhou o celular esperando (null = pintou antes de o celular aparecer)
+      evento("landing_demo_pronta", { modulo: d.modulo, ms_desde_html: agora(), ms_desde_inicio: agora() - tInicioDemo.t, ...(V2 ? {} : { ms_celular_na_tela: msCelularNaTela() }), ...(paradaMedida ? { depois_de_parada: true } : {}) });
+      olhoNoCelular?.disconnect(); olhoNoCelular = null;
     }
   } else if (d.tipo === "landing:modulo-trocado" && ehModuloLanding(d.modulo)) {
     marcarModulo(d.modulo);
@@ -833,6 +980,8 @@ let estado: EstadoLanding = EXTERNO ? estadoQueVolta(null) : lerEstado();
 let jaTem: MarcaCompra | null = null;
 /** o "já tem" veio da saída do 2027 pelo link do e-mail (o "Não fui eu que comprei" não aparece: ela abriu o e-mail da compra) */
 let jaTemDoLink = false;
+/** 09/12 rodada 4: o Pix da Stripe guardado neste aparelho que a página está conferindo (a volta por outro caminho; ver "VOLTOU COM UM PIX") */
+let voltaPix: { ped: PixStripe; ate: number; timer: number | null; conferindo: boolean } | null = null;
 // comprou antes do marcador existir (o estado do Pix ainda guarda a compra): marca agora
 if (estado.pago) { try { if (!lerCompra()) marcarCompra({ oferta: estado.pago.oferta, email: estado.email ?? estado.emailPix }); } catch { /* noop */ } }
 
@@ -1015,6 +1164,16 @@ const ICO_SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 let copiado: boolean | null = null;
 let erroPix: string | null = null;
+/** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout do /organizar não carregou (abrirStripeOrganizar) — o aviso vira o texto +
+ *  o botão "Toque pra recarregar." (guarda o e-mail na aba e recarrega; o clique é delegado no document) */
+const CHAVE_RECARGA_ORG = "organizar-recarregar-pagamento";
+const ERRO_CHUNK_ORG = "Não deu pra abrir o pagamento.";
+let erroChunkOrg = false;
+function htmlErroPagar(msg: string): string {
+  return erroChunkOrg && msg === ERRO_CHUNK_ORG
+    ? `${esc(msg)} <button type="button" class="lp-erro-recarregar" data-recarregar-pagamento>Toque pra recarregar.</button>`
+    : esc(msg);
+}
 let erroEmail: string | null = null;
 let aviso: string | null = null;
 let faseConta: "email" | "salvando" | "codigo" | "entrando" = "email";
@@ -1128,6 +1287,8 @@ const erroAntesEl = document.getElementById("lp-email-antes-erro");
 const sugestaoEl = document.getElementById("lp-email-antes-sugestao") as HTMLButtonElement | null;
 /** e-mail que já tem conta: a pessoa entra com o código ANTES do Pix (nada pago ainda) */
 let antes: { fase: "codigo" | "entrando"; email: string; erro: string | null } | null = null;
+/** 09/12 rodada 4: o e-mail com cara de domínio trocado que já segurou 1 toque em Pagar (o 2º toque com ele segue) */
+let emailSegurado: string | null = null;
 let codigoAntes = "";
 /* 08/11 (checkout novo do /organizar, CHECKOUT_ORG_V2): com a camada aberta, o campo de e-mail, o erro e a sugestão são os DELA (#cko-email,
  * #cko-email-erro, #cko-sug); fechada (e sempre com a chave off), os do cartão de hoje. Mesmas regras, mesmas mensagens, mesmos eventos. */
@@ -1209,6 +1370,22 @@ async function gerar(comCodigo: string | null = null): Promise<void> {
       }
       emailAntes = ch.email;
       mostrarErroAntes(null);
+      // 09/12 rodada 4 (crítica r3 visitante-frio 1, em toda visita): domínio com cara de trocado ("@gmial.com") no 1º toque em Pagar ou no
+      // "Ir" do teclado → a sugestão aparece onde ela vê (o teclado fecha, logo acima do botão) e o pagamento NÃO abre nesse toque. Antes a
+      // camada abria por cima da sugestão com "Seu acesso chega em …@gmial.com" (o caminho do "paguei e não entrei"). O 2º toque com o MESMO
+      // e-mail segue com o que ela digitou. Nada de e-mail no evento.
+      const sg = sugestaoDeEmail(emailAntes);
+      if (sg && sg !== emailAntes && emailSegurado !== emailAntes) {
+        emailSegurado = emailAntes;
+        atualizarSugestao();
+        try { campoEmailAgora()?.blur(); } catch { /* noop */ }
+        const s = sugestaoAgora();
+        if (s && !s.hidden) { try { s.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch { /* jsdom */ } }
+        evento("landing_email_sugestao", { etapa: "segurou" });
+        return;
+      }
+      if (sg && emailSegurado === emailAntes) evento("landing_email_sugestao", { aceitou: false }); // insistiu no que digitou
+      emailSegurado = null;
     }
   }
   // 22/11 (ORGANIZAR_STRIPE): com o e-mail já conferido no cartão (o mesmo campo, o mesmo erro, a mesma sugestão de hoje), o pagamento é o
@@ -1296,6 +1473,7 @@ if (brCheckout === "email" && campoAntes) {
     campoAntes.value = v;
     atualizarSugestao();
     evento("landing_email_antes_sugestao", {});
+    if (emailSegurado) { emailSegurado = null; evento("landing_email_sugestao", { aceitou: true }); } // rodada 4: o toque segurado deu certo
   });
 }
 
@@ -1327,7 +1505,9 @@ function conferirEmLoop() {
   const passo = async () => {
     if (estado.fase !== "qr") return;
     await conferirUmaVez();
-    if (estado.fase === "qr") loop = window.setTimeout(passo, 3000);
+    // 09/12 rodada 3 (crítica r2 técnico 4, o gate que pisca): a página pode ter sumido durante o await (no jsdom desmontado, o laço de uma página
+    // velha acusava "window is not defined" e a rodada saía com erro com todos os testes verdes). No navegador o window sempre existe.
+    if (estado.fase === "qr" && typeof window !== "undefined") loop = window.setTimeout(passo, 3000);
   };
   loop = window.setTimeout(passo, 3000);
 }
@@ -1544,7 +1724,8 @@ function renderJaTem(m: MarcaCompra) {
       </div>`;
   $("lp-abrir").addEventListener("click", () => { evento("landing_abrir_core", { via: "ja_tem" }); location.href = "/home"; });
   caixa.querySelectorAll<HTMLAnchorElement>("a[data-loja]").forEach((a) => a.addEventListener("click", () => evento("landing_loja", { loja: a.dataset.loja, onde: "ja_tem" })));
-  document.getElementById("lp-nao-fui-eu")?.addEventListener("click", () => { evento("landing_ja_tem_nao_fui_eu", {}); esquecerCompra(); jaTem = null; render(); });
+  // 09/12 rodada 3: "Não fui eu" também tira a faixa "Você já comprou" do topo (a da outra aba, no /organizar)
+  document.getElementById("lp-nao-fui-eu")?.addEventListener("click", () => { evento("landing_ja_tem_nao_fui_eu", {}); esquecerCompra(); esquecerPixStripe(); jaTem = null; document.getElementById("pc-faixa")?.remove(); render(); });
   atualizarFixo();
 }
 /** r1 (pix 7, v2): o erro de gerar o Pix fica colado no botão de pagar (#lp-pagar-erro), não solto abaixo do CNPJ */
@@ -1569,7 +1750,7 @@ const avisoNoTopo = (msg: string | null) => {
   el.textContent = msg;
 };
 
-function mostrarJaTem(via: "marcador" | "servidor" | "email_pix", email: string | null = null) {
+function mostrarJaTem(via: "marcador" | "servidor" | "email_pix" | "pix_volta", email: string | null = null) {
   if (loop) window.clearTimeout(loop);
   if (via !== "marcador") marcarCompra({ email });
   jaTem = lerCompra() ?? { em: Date.now(), oferta: null, email };
@@ -1725,7 +1906,7 @@ function renderDoCartao() {
   const f = estado.fase;
   if (V2) { erroNoBotao(f === "oferta" ? erroPix : null); avisoNoTopo(f === "oferta" ? avisoOferta : null); atualizarBotao(); }
   if (f === "oferta") {
-    caixa.innerHTML = erroPix && !(V2 && document.getElementById("lp-pagar-erro")) ? `<p class="lp-erro" role="alert">${esc(erroPix)}</p>` : "";
+    caixa.innerHTML = erroPix && !(V2 && document.getElementById("lp-pagar-erro")) ? `<p class="lp-erro" role="alert">${htmlErroPagar(erroPix)}</p>` : "";
   } else if (f === "gerando") {
     caixa.innerHTML = htmlGerando();
   } else if (f === "qr" && estado.pix) {
@@ -1985,6 +2166,7 @@ function ligarCampoCko(campo: HTMLInputElement | null, sug: HTMLButtonElement | 
     ckoMod?.definirEmail(v);
     atualizarSugestao();
     evento("landing_email_antes_sugestao", {});
+    if (emailSegurado) { emailSegurado = null; evento("landing_email_sugestao", { aceitou: true }); } // rodada 4 (a mesma regra do cartão)
   });
 }
 /** a camada fechou: pela pessoa (X/Esc/voltar) — se o Pix já está sendo gerado, a página vai até o cartão, onde o QR vai aparecer; pela
@@ -2126,14 +2308,25 @@ if (HOTMART) document.getElementById(ID_BOTAO_HM)?.addEventListener("click", () 
 /* ───────────────────────── /oferta: o checkout Stripe em tela cheia (04/11, ./stripe-checkout.ts) ───────────────────────── */
 type ModStripe = typeof import("./stripe-checkout");
 let modStripe: Promise<ModStripe> | null = null;
-const carregarStripeCheckout = () => (modStripe ??= import("./stripe-checkout"));
+/** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): a promessa que FALHOU não fica guardada — o próximo toque pede o pedaço de novo (antes, um
+ *  pré-carregamento que falhava "envenenava" todo toque seguinte até recarregar). O navegador pode guardar a falha do import() mesmo assim
+ *  (WebKit e Chromium, medido pela crítica): por isso o aviso do /organizar oferece recarregar (abrirStripeOrganizar). */
+const carregarStripeCheckout = () => (modStripe ??= import("./stripe-checkout").catch((e: unknown) => { modStripe = null; throw e; }));
 /** 06/11: com o teste ativo, o braço da página vai no Purchase do navegador (mesmo eventID) e na metadata do PI (pelo atrib, sem mexer no checkout) */
 const pixelStripe: typeof pixel = LPO_ATIVO ? (ev, p = {}, id) => pixel(ev, ev === "Purchase" ? { ...p, braco_lp_oferta: BRACO_LP_OFERTA } : p, id) : pixel;
 /** o navegador devolve a rolagem salva depois do Voltar e da recarga: sem o "manual" e a 2ª passada, ela ficaria no topo, longe do cartão */
 const levarAoJaTem = () => {
   try { history.scrollRestoration = "manual"; } catch { /* noop */ }
-  rolarAte($("oferta"), "start", false);
-  requestAnimationFrame(() => rolarAte($("oferta"), "start", false));
+  // 09/12 rodada 4 (crítica r3 oferta-pix-pos 3): com a faixa "Você já comprou ✓" presa no topo (86–90 px), a página para com o cartão logo
+  // ABAIXO dela (antes a faixa cortava ao meio a tarja do cartão, só o pé das letras à vista). Sem a faixa (ou sem layout): como antes.
+  const ir = () => {
+    const of = $("oferta");
+    const h = document.getElementById("pc-faixa")?.getBoundingClientRect().height ?? 0;
+    if (!h || !of) { rolarAte(of, "start", false); return; }
+    try { window.scrollTo({ top: Math.max(0, Math.round(of.getBoundingClientRect().top + (window.scrollY || 0) - h)), behavior: "auto" }); } catch { rolarAte(of, "start", false); }
+  };
+  ir();
+  requestAnimationFrame(ir);
 };
 /** 06/11: com o teste ativo, quem pagou fica marcada nos 2 braços (o checkout não marca). O "Você já tem o CORE" entra atrás da camada, e o X leva até ele. */
 /** o e-mail da compra: guardado ao tocar em Pagar, porque na hora do "pago" o campo já saiu da tela (Pix: fase do QR; 3DS: a página recarregou). A aba guarda pra volta do banco e pra recarga com o QR na tela. */
@@ -2170,13 +2363,19 @@ const eventoStripe: typeof evento = LPO_NOVA || LPO_ATIVO
 const POS_APP = STRIPE && w.__landing?.pos_app === "on" && !LPO_LINK;
 const INDIQUE = STRIPE && w.__landing?.indique === "on" && !LPO_LINK && !POS_APP;
 const UP_OFERTA = STRIPE && w.__landing?.up_oferta === "on" && !LPO_LINK && !INDIQUE && !POS_APP && !PRECO_MENOR; // 22/11: nunca nos braços 27,90/47,90 (o servidor do presente só aceita a compra de 67,90)
-// recarregou a aba depois de pagar (Instagram, volta da loja): o passo a passo de entrar no app abre de novo (6 h, só esta aba)
-if (POS_APP) window.setTimeout(() => {
+// recarregou a aba depois de pagar (Instagram, volta da loja): o passo a passo de entrar no app abre de novo (6 h, só esta aba).
+// 09/12 (crítica r1 oferta-pix-pos M1): também no /organizar pela Stripe (o pós-compra dele é o mesmo, com a mesma chave "oferta-pos-compra")
+// 09/12 rodada 3 (crítica r2 oferta-pix-pos 1, MÉDIA): no /organizar, quem já comprou e abre a página NOUTRA aba (35 de 39 compradoras que
+// voltaram em 24 h, 06–08/12) caía no topo de venda e o "Você já tem o CORE" ficava 5,8 telas abaixo, sem barra. Agora ela vê no topo a
+// MESMA faixa de quem fecha o "Pronto!" ("Você já comprou o CORE ✓ · Ver como entrar no app"); o toque abre o passo a passo. Nos 2 braços.
+if (POS_APP || ORG_STRIPE) window.setTimeout(() => {
   let tem = false; try { tem = !!sessionStorage.getItem("oferta-pos-compra"); } catch { /* sem storage */ }
-  if (!tem) return;
+  const outraAba = ORG_STRIPE && !!jaTem && !jaTemDoLink && estado.fase === "oferta";
+  if (!tem && !outraAba) return;
   void import("./pos-compra-app").then((m) => {
-    const c = m.lerCompraPos();
+    const c = tem ? m.lerCompraPos() : null;
     if (c && !document.querySelector("[data-testid='pos-compra']")) m.abrirPosCompraTelaCheia({ ...c, evento }, "recarga");
+    else if (outraAba && jaTem && !c) m.faixaPosCompra({ email: jaTem.email, pi: null, evento });
   }, () => evento("landing_erro", { onde: "chunk_pos_compra" }));
 }, 0);
 const VALOR_PRESENTE_OFERTA = 24.9;
@@ -2341,17 +2540,59 @@ const opcoesStripe = () => ({
   pk: ST_PK, precoCentavos: ST_PRECO, parcelasMax: Number(w.__landing?.stripe_parcelas_max) || 12, producao: PRODUCAO, pedeCpf: w.__landing?.stripe_pede_cpf === true,
   evento: eventoStripe, pixel: pixelStripe, atrib: { ...atrib, ...(LPO_ATIVO ? { braco_lp_oferta: String(BRACO_LP_OFERTA) } : {}), ...(INDICADOR ? { indicador: INDICADOR } : {}) }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
 });
+/** 09/12 (crítica r1 oferta-pix-pos M1 / técnico B; em toda visita, fora de qualquer teste): quem paga pela Stripe no /organizar fica marcada
+ *  como "já comprou" (cookie de 400 dias + localStorage, ./marcador.ts) — a MESMA regra da /oferta (aoPagarStripe). Fechou o "Pronto!",
+ *  recarregou ou abriu noutra aba: "Você já tem o CORE" com App Store, Google Play e "Já tenho conta? Entrar", e a barra fixa para de vender.
+ *  Antes, só a faixa "Você já comprou ✓" até recarregar; depois a página vendia de novo (06–08/12: 15% dos compradores voltaram em 24 h). */
+const aoPagarStripeOrg = () => {
+  const doCartao = (document.getElementById("lp-email-antes") as HTMLInputElement | null)?.value.trim().toLowerCase() || null;
+  marcarCompra({ oferta: "stripe", email: lerEmailPagando() ?? doCartao });
+  esquecerPixStripe(); // rodada 4: o Pix guardado no aparelho já pagou (a volta é pelo marcador de compra)
+  pararVoltaPix();
+  try { sessionStorage.removeItem(CHAVE_EMAIL_PAGANDO); } catch { /* noop */ }
+  jaTem = lerCompra();
+  render();
+  const oc = document.getElementById("oc");
+  if (!oc) return;
+  const obs = new MutationObserver(() => { if (oc.hidden) { obs.disconnect(); levarAoJaTem(); } });
+  obs.observe(oc, { attributes: true, attributeFilter: ["hidden"] });
+};
+const eventoOrganizar: typeof evento = (nome, dados) => {
+  evento(nome, dados);
+  if (nome === "landing_stripe_pagar") guardarEmailPagando();
+  if (nome === "landing_stripe_pago") { try { aoPagarStripeOrg(); } catch { /* o Purchase vem logo depois: nada aqui pode impedir */ } }
+};
 /** 22/11 (ORGANIZAR_STRIPE): as opções do checkout Stripe do /organizar — só 27,90, Pix marcado + cartão à vista (sem parcelas, sem CPF),
  *  o Pix "copiar primeiro" no Android e a medição da carteira (Apple/Google Pay — só mede, nada aparece). Sem presente, sem indique. */
 const opcoesOrganizar = () => ({
   pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: PRECO_ORG_CENTAVOS, pagina: "organizar" as const, storagePrefix: "organizar", parcelasMax: 1, pedeCpf: false,
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
-  evento, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
+  evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
+  // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
+  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(p),
 });
+/** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
+ *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na
+ *  volta o e-mail está no campo e a página no cartão (no fim do arquivo). Raro: 0 chunk_stripe_organizar em 02–08/12. O texto e o botão:
+ *  htmlErroPagar (perto do erroPix). */
 function abrirStripeOrganizar(email: string | null): void {
-  void carregarStripeCheckout().then((m) => m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar()))
-    .catch(() => { evento("landing_erro", { onde: "chunk_stripe_organizar" }); erroPix = "Não deu pra abrir o pagamento. Tente de novo."; render(); });
+  if (erroChunkOrg) { erroChunkOrg = false; erroPix = null; render(); }
+  // rodada 4 (crítica r3 oferta-pix-pos MÉDIA): com um Pix guardado neste aparelho (e o servidor não disse "pago" nem "vencido"), a camada abre
+  // NELE — a mesma ref e o mesmo PI: o servidor devolve o mesmo QR (ou o pago), nunca um pedido novo. A camada assume a espera (o vigiar dela).
+  const guardado = voltaPix?.ped ?? null;
+  pararVoltaPix();
+  document.getElementById("pc-faixa-pix")?.remove();
+  void carregarStripeCheckout().then((m) => { if (guardado) m.semearPedidoNaAba("organizar", guardado); return m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar()); })
+    .catch(() => { evento("landing_erro", { onde: "chunk_stripe_organizar" }); erroChunkOrg = true; erroPix = ERRO_CHUNK_ORG; render(); });
 }
+document.addEventListener("click", (e) => {
+  const b = (e.target as Element | null)?.closest?.("[data-recarregar-pagamento]");
+  if (!b) return;
+  const email = (document.getElementById("lp-email-antes") as HTMLInputElement | null)?.value.trim() ?? "";
+  try { sessionStorage.setItem(CHAVE_RECARGA_ORG, JSON.stringify({ email, em: Date.now() })); } catch { /* sem storage: recarrega mesmo assim */ }
+  evento("landing_cta", { onde: "recarregar_pagamento" });
+  try { location.reload(); } catch { /* jsdom */ }
+});
 if (ORG_STRIPE) {
   // voltou de um 3DS por redirecionamento (?payment_intent=…&redirect_status=…): reabre o checkout no estado certo (a mesma regra da /oferta)
   if (BUSCA.get("payment_intent") && BUSCA.get("redirect_status")) {
@@ -2363,7 +2604,8 @@ if (ORG_STRIPE) {
     const voltaDoBanco = { pi: String(BUSCA.get("payment_intent")), status: String(BUSCA.get("redirect_status")) };
     void carregarStripeCheckout().then((m) => m.abrirCheckout({ ...opcoesOrganizar(), voltaDoBanco }));
   }
-  ocioso(() => { void carregarStripeCheckout().then((m) => m.preaquecerStripe(String(w.__landing?.stripe_pk ?? ""), PRODUCAO)); }, 3000);
+  // rodada 3: a falha do pré-carregamento não vira erro solto ("Unhandled Promise Rejection"); o toque em Pagar pede de novo e mostra o aviso
+  ocioso(() => { void carregarStripeCheckout().then((m) => m.preaquecerStripe(String(w.__landing?.stripe_pk ?? ""), PRODUCAO)).catch(() => null); }, 3000);
 }
 /* ── 11/11: braço "pagina" (AB_OFERTA_EMAIL): o e-mail no cartão da oferta, acima do botão. Sem e-mail válido o checkout não abre (o erro fica
  *    embaixo do campo); com ele, o checkout abre já preenchido. O e-mail nunca vai em evento. A aba guarda o que foi digitado (recarga / volta do banco). ── */
@@ -2739,6 +2981,89 @@ if (U2027 && !VOLTA_U2027 && !estado.pago && (estado.fase === "oferta" || estado
 
 /* 29/10: o aparelho já comprou (cookie/localStorage) e a página voltou na oferta → "Você já tem o CORE" */
 if (estado.fase === "oferta") { const m = lerCompra(); if (m) { jaTem = m; mostrarJaTem("marcador"); } }
+/* 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): voltou do "Toque pra recarregar" (o pedaço do checkout não tinha carregado): o e-mail que ela
+ * digitou volta no campo e a página para no cartão, como no toque da barra. Só nesta aba e nos 10 min seguintes. */
+if (ORG_STRIPE) {
+  let volta: { email?: unknown; em?: unknown } | null = null;
+  try { volta = JSON.parse(sessionStorage.getItem(CHAVE_RECARGA_ORG) || "null"); sessionStorage.removeItem(CHAVE_RECARGA_ORG); } catch { /* sem storage */ }
+  if (volta && typeof volta.em === "number" && Date.now() - volta.em < 10 * 60e3 && estado.fase === "oferta" && !jaTem) {
+    const campoVolta = document.getElementById("lp-email-antes") as HTMLInputElement | null;
+    if (campoVolta && typeof volta.email === "string" && volta.email) campoVolta.value = volta.email;
+    try { history.scrollRestoration = "manual"; } catch { /* noop */ }
+    window.setTimeout(() => rolarAte($("oferta"), "start", false), 60);
+  }
+}
+/* ── 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA; em toda visita do /organizar pela Stripe, fora do A/B): VOLTOU COM UM PIX GERADO NESTE
+ * APARELHO. Quem paga no banco e volta por outro caminho (a aba recriada pelo Instagram, o anúncio de novo, a recarga) caía na página de venda
+ * sem sinal da compra, e o "Pagar" abria um pedido NOVO (06–08/12: 27 compradoras voltaram em até 30 min; 10 nunca tiveram o pago visto pela
+ * página; 3 tocaram em Pagar de novo; 2 geraram outro Pix). Com o Pix guardado (./marcador.ts, 24 h) e sem o marcador de compra, a página
+ * pergunta ao stripe-status (o mesmo do checkout: só status/pago/método, nada de e-mail):
+ *   pago       → marca "já comprou" ("Você já tem o CORE", a barra para) e abre o "Pronto!" em tela cheia (1×: é o 1º pós-compra que ela vê);
+ *                fechar = a faixa "Você já comprou o CORE ✓" de sempre.
+ *   esperando  → a ref e o PI voltam pra aba (o "Pagar" do cartão cai no MESMO Pix, nunca num pedido novo) + a faixa "Seu Pix de R$ 19,90 está
+ *                esperando · Ver meu Pix" no topo; enquanto ela fica na página, a cada 5 s e na volta pra aba: pagou → o "Pronto!"; venceu → sai.
+ *   vencido    → apaga o guardado.
+ * Em todos, o e-mail volta pro campo (a recarga voltava com ele vazio). Evento: landing_stripe_volta {estado, pi, min_desde_pix, mesma_aba,
+ * tem_email} (1× na chegada; depois_de_esperar: true quando muda com ela na página) e landing_cta {onde: "ver_meu_pix"}. O Purchase do navegador
+ * NÃO sai aqui (a CAPI do servidor manda o dela; o "Ver meu Pix" que confirma dentro da camada segue o de sempre, com o mesmo eventID). ── */
+function aoVoltarAbaPix() { if (document.visibilityState === "visible") void conferirVoltaPix(false); }
+function pararVoltaPix() {
+  if (voltaPix?.timer != null) window.clearInterval(voltaPix.timer);
+  voltaPix = null;
+  document.removeEventListener("visibilitychange", aoVoltarAbaPix);
+}
+async function conferirVoltaPix(primeira: boolean): Promise<void> {
+  const v = voltaPix;
+  if (!v || v.conferindo) return;
+  if (!primeira && Date.now() > v.ate) { pararVoltaPix(); return; } // o QR já venceu há tempo: a página para de perguntar
+  v.conferindo = true;
+  let mod: ModStripe | null = null;
+  try { mod = await carregarStripeCheckout(); } catch { mod = null; }
+  const r = mod ? await mod.consultarPedido({ ref: v.ped.ref, pi: v.ped.pi }, PRODUCAO) : null;
+  v.conferindo = false;
+  if (voltaPix !== v || jaTem || estado.fase !== "oferta") return; // parou enquanto perguntava (abriu a camada, pagou nela…)
+  const e = estadoDoPixGuardado(r);
+  if (primeira) {
+    let mesmaAba = false; try { mesmaAba = sessionStorage.getItem("organizar-stripe-ref") === v.ped.ref; } catch { /* sem storage */ }
+    evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: mesmaAba, tem_email: !!v.ped.email });
+  } else if (e === "pago" || e === "vencido") evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, depois_de_esperar: true });
+  if (e === "pago") {
+    pararVoltaPix();
+    esquecerPixStripe();
+    marcarCompra({ oferta: "stripe", email: v.ped.email });
+    mostrarJaTem("pix_volta", v.ped.email); // landing_ja_tem {via: "pix_volta"}; o cartão vira "Você já tem o CORE" e a barra para de vender
+    void import("./pos-compra-app").then((pc) => pc.abrirPosCompraTelaCheia({ email: v.ped.email, pi: v.ped.pi, evento }, "pix_volta"), () => evento("landing_erro", { onde: "chunk_pos_compra" }));
+  } else if (e === "vencido") {
+    pararVoltaPix();
+    esquecerPixStripe();
+    document.getElementById("pc-faixa-pix")?.remove();
+  } else if (e === "esperando" && primeira && mod) {
+    mod.semearPedidoNaAba("organizar", v.ped); // o "Pagar" do cartão também cai neste Pix
+    const ped = v.ped;
+    void import("./pos-compra-app").then((pc) => {
+      if (voltaPix !== v || jaTem || estado.fase !== "oferta") return;
+      pc.faixaPixEsperando({ preco: reais(PRECO_ORG_CENTAVOS / 100), aoTocar: () => {
+        evento("landing_cta", { onde: "ver_meu_pix" });
+        const noCampo = (document.getElementById("lp-email-antes") as HTMLInputElement | null)?.value.trim().toLowerCase() ?? "";
+        abrirStripeOrganizar(EMAIL_OK.test(noCampo) ? noCampo : ped.email);
+      } });
+    }, () => evento("landing_erro", { onde: "chunk_pos_compra" }));
+    v.timer = window.setInterval(() => { void conferirVoltaPix(false); }, 5000);
+    document.addEventListener("visibilitychange", aoVoltarAbaPix);
+  }
+  // processando / erro: nada aparece agora; o guardado fica (a próxima visita pergunta de novo) e um "Pagar" nesta visita abre a camada NELE (a
+  // camada pergunta ao servidor e mostra o certo: o mesmo QR, o pago ou o formulário no mesmo pedido) — nunca um pedido novo às cegas
+}
+if (ORG_STRIPE && estado.fase === "oferta" && !jaTem && !jaTemDoLink && !u27Retomada && !(BUSCA.get("payment_intent") && BUSCA.get("redirect_status"))) {
+  const ped = lerPixStripe();
+  let compraNaAba = false; try { compraNaAba = !!sessionStorage.getItem("oferta-pos-compra"); } catch { /* sem storage */ }
+  if (ped && !compraNaAba) {
+    const campo = document.getElementById("lp-email-antes") as HTMLInputElement | null;
+    if (campo && !campo.value && ped.email) campo.value = ped.email;
+    voltaPix = { ped, ate: ped.em + 35 * 60e3, timer: null, conferindo: false };
+    void conferirVoltaPix(true);
+  }
+}
 /* 06/11: quem já comprou neste aparelho vê o "Você já tem o CORE" da página de hoje (o braço nos eventos continua o sorteado). Chave off e braço atual: igual ao ar */
 if ((LPO_NOVA || LPO_ATIVO) && jaTem) { sairDaOfertaNova(); levarAoJaTem(); }
 if (u27Retomada) {

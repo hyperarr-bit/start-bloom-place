@@ -53,6 +53,9 @@
                               aparelho (bit próprio); "b" = todo mundo. QA: ?pix=atual|b (fica: localStorage), ?pix=auto desfaz.
                               Vira html[data-pix="atual"|"b"]; braco_pix em todo evento. Rollback: "off". PIX_MOTIVO "off" liga os
                               chips "O que te travou?" no estado "voltou" do b (?pixmotivo=on|off|auto → html[data-pix-motivo]).
+                              09/12 (crítica r3): no /organizar pela Stripe (ORGANIZAR_STRIPE) o cartão NUNCA chega na fase `qr` (o toque
+                              em Pagar abre o checkout Stripe): lá o sorteio é INERTE — o braco_pix dos eventos do /organizar não é teste
+                              e não deve ser lido como um. "off" não muda tela nenhuma (decisão do dono, quando quiser).
         CHECKOUT_HOTMART "off" → (04/11) só vale na rota /vida (vercel.json: /vida → este arquivo), um LINK PRÓPRIO, separado do
                               /organizar (que não lê nada disto). /vida = sempre a v3 (braço v2, sem sorteio). "off" = o Pix próprio
                               de R$ 27,90 (fallback); "on" = o botão grava o pedido (hotmart-iniciar) e vai pro checkout Hotmart
@@ -1072,6 +1075,25 @@
       html[data-checkout-ext="hotmart"] .lp-preco-sub.lp2-hm-parcelas, html[data-checkout-ext="stripe"] .lp-preco-sub.lp2-hm-parcelas { margin-top: 2px; font-size: 13.5px; color: var(--suave); font-weight: 600; }
       html[data-checkout-ext="hotmart"] #lp-hotmart[aria-busy="true"], html[data-checkout-ext="hotmart"] #lp-hotmart-atual[aria-busy="true"] { opacity: .75; pointer-events: none; }
     </style>
+    <!-- 09/12 (crítica r1 da conversão): consertos da página de hoje, PRA TODA VISITA (fora de qualquer teste; antes do A/B do cartão). Fora do 1º <style>
+         (os testes comparam o 1º <style> com o do origin/main); só a página de hoje (o v2 / a /vida não muda). Letra e contraste do meio
+         (meio-prova B7). O celular da demo que não fica pronta em 8 s ("Tela real do app", sem girar) é do landing.ts.
+         09/12 rodada 3 (crítica r2): a sugestão de e-mail com toque de 39 px e letra de 14,5 px SEM mudar o lugar de nada (a margem negativa
+         devolve os 19 px a mais; com 44, ela cobriria o pé do campo); o "Toque pra recarregar." do pagamento que não abriu; o selo "Abrindo Pet…" no alto do celular (o pé fica
+         fora da tela depois do toque na grade); o celular parado ("Tela real do app") avisa que dá pra tocar.
+         09/12 rodada 4 (crítica r3 meio-prova 3): o selo "Abrindo Pet…" desce pra logo abaixo das abas do app — no alto ele cobria o título do
+         print ("FI… Abrindo Pet…"); 30,4% da largura do celular é o vão entre as abas e o 1º card nos 3 prints (Finanças, Rotina, Treino), em
+         qualquer largura (cqw; navegador sem cqw: 103 px, o vão no iPhone de 390). -->
+    <style>
+      .lp-demo-nota[data-so-lp="atual"] { color: var(--suave); } /* "Nada do que você mexer aqui é salvo.": 2,92:1 → 5,6:1 */
+      #avaliacoes .lp-aval figcaption { font-size: 14px; } /* 12,5 → 14 px (a legenda da avaliação do cartão R já tem 14) */
+      #modulos .lp-mod-nome { font-size: 14px; } /* 12,5 → 14 px */
+      button.lp-sugestao { font-size: 14.5px; line-height: 16px; padding: 9px 0 14px; margin: -7px 0 -12px; } /* 20 → 39 px de toque, ocupando os mesmos 20 px: 7 px pra cima (até o pé do campo) e 12 pra baixo (até o botão de pagar) */
+      button.lp-erro-recarregar { display: inline-block; margin: -12px 0; padding: 12px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } /* na linha do aviso (a altura dele é a de antes); o toque pega 12 px acima e abaixo */
+      .lp-celular[data-selo-alto] { container-type: inline-size; }
+      .lp-celular[data-selo-alto] .lp-demo-carregando { top: 103px; top: 30.4cqw; bottom: auto; } /* rodada 4: logo ABAIXO das abas do app (o título do print fica à vista); 30,4% da largura = o vão entre as abas e o 1º card nos 3 prints */
+      .lp-celular[data-parada] { cursor: pointer; }
+    </style>
     <!-- 08/11: o checkout novo do /organizar (CHECKOUT_ORG_V2): com a camada valendo, o e-mail é pedido NELA e o campo do cartão some. Fora do 1º <style>
          (os testes do braço atual comparam o 1º <style> com o de hoje); o resto do CSS da camada vem com src/landing/checkout-organizar.ts.
          data-cko-falhou = o módulo da camada não carregou: o cartão volta a ser o de hoje, com o campo.
@@ -1518,9 +1540,11 @@
         <div class="lp-celular" id="lp-celular" data-modulo="financas">
           <!-- v2: a barra de cima da tela cheia (voltar + o módulo aberto) -->
           <div class="lp2-cheia-topo" data-so-lp="v2"><button type="button" class="lp2-cheia-voltar" id="lp2-cheia-voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Voltar</button><span class="lp2-cheia-onde">Demonstração · <b id="lp2-cheia-modulo">Finanças</b></span></div>
-          <img id="lp-demo-img" src="/landing/demo-financas.webp" alt="O módulo Finanças do CORE com dados de exemplo" width="360" height="640" loading="lazy" decoding="async" />
+          <!-- 09/12 rodada 4 (crítica r3 técnico 1): o mesmo print em AVIF (q60, 4:4:4) — 31 kB × 62 kB do WebP, e mais fiel ao original (diferença
+               média 0,28 × 0,68 de 255); o WebP fica de reserva (iOS < 16). O landing.ts troca os 2 juntos (Rotina/Treino). -->
+          <picture><source id="lp-demo-avif" type="image/avif" srcset="/landing/demo-financas-3x.avif" /><img id="lp-demo-img" src="/landing/demo-financas-3x.webp" alt="O módulo Finanças do CORE com dados de exemplo: quanto posso gastar hoje, R$ 146 por dia" width="1156" height="2139" loading="lazy" decoding="async" /></picture>
           <!-- 31/10 (r1 da tela cheia): no v2 esta imagem é o print do módulo que vai abrir, na tela cheia, até a demo pintar — o landing.ts põe o src no toque (Finanças/Rotina = os do "Por dentro", já no cache). Roda no parse, antes de o lazy pedir a imagem; o atual segue com a de hoje. -->
-          <script data-so-lp="v2">if (document.documentElement.getAttribute("data-lp") === "v2") { document.getElementById("lp-demo-img").removeAttribute("src"); }</script>
+          <script data-so-lp="v2">if (document.documentElement.getAttribute("data-lp") === "v2") { document.getElementById("lp-demo-img").removeAttribute("src"); document.getElementById("lp-demo-avif").removeAttribute("srcset"); }</script>
           <!-- r2 da tela cheia (v2): enquanto a demo carrega, o cabeçalho do módulo (recorte da própria demo, src no toque) + esqueletos -->
           <div class="lp2-cheia-esq" data-so-lp="v2" aria-hidden="true"><img class="lp2-cheia-cab" alt="" width="1170" height="339" decoding="async" /><div class="lp2-cheia-cards"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
           <iframe id="lp-demo-frame" title="Demonstração do CORE" loading="eager" tabindex="-1"></iframe>
@@ -1607,12 +1631,16 @@
       <section class="lp-sec" id="avaliacoes" data-bloco="avaliacoes" style="padding-top:44px" data-so-lp="atual">
         <div class="lp-kicker">Quem usa conta</div>
         <h2 class="lp-h2">Avaliações de verdade, das lojas.</h2>
+        <!-- 09/12 (crítica r1 meio-prova MÉDIA 2, SINTESE-LP §4.1): UMA avaliação por pessoa, com "[…]" onde o texto foi cortado, e o mês/ano da
+             loja (conferido no texto coletado das lojas em 02/12, raio-x-publico-02-12/dados). Antes: a mesma da Google Play (29/08) partida em 2
+             cartões, um trecho do meio sem "[…]" e uma ("Design ótimo…") que não aparece na coleta de 02/12 (não dá pra conferir). Cortadas (com "[…]")
+             pra o bloco ficar do tamanho de hoje (+10 px; as 5 inteiras davam +100 px e o meio é lido de passagem). Sem nota, sem nome. -->
         <div class="lp-avals">
-          <figure class="lp-aval"><blockquote>“Tudo que eu sempre quis num planner online.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play</figcaption></figure>
-          <figure class="lp-aval"><blockquote>“Muito bom pra quem quer se organizar em todas as áreas da vida.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-3 1.6-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Avaliação na App Store</figcaption></figure>
-          <figure class="lp-aval"><blockquote>“É maravilhoso pra se organizar e motivar. Vale cada centavo.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play</figcaption></figure>
-          <figure class="lp-aval"><blockquote>“Design ótimo, interfaces completas sem ser complexas. Agradável de usar.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play</figcaption></figure>
-          <figure class="lp-aval"><blockquote>“Sem dúvidas, o mais completo que já usei até hoje.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-3 1.6-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Avaliação na App Store</figcaption></figure>
+          <figure class="lp-aval"><blockquote>“[…] muito bom pra quem quer se organizar em todas as áreas da vida.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-3 1.6-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Avaliação na App Store · out/2026</figcaption></figure>
+          <figure class="lp-aval"><blockquote>“Que app incrível! Tudo que eu sempre quis num planner online. […] Vale cada centavo.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play · ago/2026</figcaption></figure>
+          <figure class="lp-aval"><blockquote>“Estou adorando o CORE! Super prático, fácil de usar […]”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play · set/2026</figcaption></figure>
+          <figure class="lp-aval"><blockquote>“[…] Sem dúvidas, o mais completo que já usei até hoje.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9s-2-.9-3.4-.9c-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-3 1.6-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>Avaliação na App Store · set/2026</figcaption></figure>
+          <figure class="lp-aval"><blockquote>“Sensacional, tudo em um único lugar.”</blockquote><figcaption><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 2.5v19l10-9.5z"/><path d="M14.5 13.9 4.7 22.2 17.4 15z" opacity=".75"/><path d="M14.5 11.1 4.7 1.8 17.4 9z" opacity=".75"/><path d="M18.6 9.7 21 11c.9.5.9 1.5 0 2l-2.4 1.3-2.7-2.3z"/></svg>Avaliação na Google Play · nov/2026</figcaption></figure>
         </div>
       </section>
 
@@ -1626,7 +1654,10 @@
           <li><span class="lp-num">2</span><div class="lp-passo"><b>Depois de pagar, entre no app com o mesmo e-mail</b><span>Tem na App Store e no Google Play, e no computador é só entrar no site. Os links aparecem logo depois do pagamento.</span>
             <!-- 28/10 (dono): sem selo/link de loja antes do preço — quem sai pra loja aqui some da venda do site e do pixel; os selos ficam só no pós-compra -->
             <div class="lp-disp"><span>📱 iPhone</span><span>🤖 Android</span><span>💻 Computador</span></div></div></li>
-          <li><span class="lp-num">3</span><div class="lp-passo"><b>Escolha por onde começar</b><span>5 minutos por dia já colocam o resto no lugar.</span></div></li>
+          <!-- 09/12 (crítica r1 meio-prova MÉDIA 3, SINTESE-LP §4.3): sem promessa de resultado (era "5 minutos por dia já colocam o resto no lugar.").
+               A do SINTESE ("…aperta hoje. O resto espera.") ia pra 2 linhas em 390/393, onde a velha tem 1: esta tem as MESMAS linhas da velha de
+               320 a 430 px (só em 430 com letra +15% tem 1 a menos). -->
+          <li><span class="lp-num">3</span><div class="lp-passo"><b>Escolha por onde começar</b><span>Comece pelo que mais pesa. O&nbsp;resto&nbsp;espera.</span></div></li>
         </ol>
       </section>
 
@@ -1731,7 +1762,7 @@
             <div class="lp-pix" id="lp-pix" aria-live="polite"></div>
           </div>
         </div>
-        <div data-so-ext="pix" class="lp-garantia lp-so-oferta-fora" data-so-lp="atual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span><b>7 dias pra testar tudo.</b>Não gostou? Devolvemos 100% no Pix, é só mandar um e-mail.</span></div>
+        <div data-so-ext="pix" class="lp-garantia lp-so-oferta-fora" data-so-lp="atual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span><b>7 dias pra testar tudo.</b>Não gostou? Devolvemos 100%, é só mandar <span style="white-space:nowrap">um e-mail</span>.</span></div>
         <div data-so-ext="hotmart" class="lp-garantia lp-so-oferta-fora" data-so-lp="atual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg><span><b>7 dias pra testar tudo.</b>Não gostou? Devolvemos 100%, é só mandar um e-mail.</span></div>
       </section>
 
@@ -1756,18 +1787,19 @@
           <details><summary>É um app de verdade?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Sim. O CORE está na App Store e na Google Play, e também abre no computador. É a mesma conta em todos.</p></details>
           <details data-so-oferta="ano"><summary>Renova sozinho?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não. É 1 pagamento no Pix por 1 ano. Nada é cobrado sozinho.</p></details>
           <details data-so-oferta="ano"><summary>E depois de 1 ano?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>A gente te avisa antes e você decide se quer continuar. Se não quiser, não paga nada.</p></details>
-          <details data-so-ext="pix" data-so-oferta="sempre"><summary>Renova sozinho?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não. Você paga uma vez no Pix e o CORE é seu pra sempre. Nada é cobrado depois.</p></details>
+          <!-- 09/12 (crítica r1 oferta-pix-pos B4): sem "no Pix" nestas 2 respostas — a Stripe do /organizar aceita Pix e cartão (e no Asaas, só Pix, segue verdade) -->
+          <details data-so-ext="pix" data-so-oferta="sempre"><summary>Renova sozinho?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não. Você paga uma vez e o CORE é seu pra sempre. Nada é cobrado depois.</p></details>
           <details data-so-ext="hotmart" data-so-oferta="sempre"><summary>Renova sozinho?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não. Você paga <span data-hm-preco>R$&nbsp;97,90</span> uma vez (Pix ou cartão) e o CORE é seu pra sempre. Nada é cobrado depois.</p></details>
           <details><summary>Funciona no computador?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Sim. Entre no site com o mesmo e-mail e está tudo lá.</p></details>
-          <details data-so-ext="pix"><summary>Tem versão grátis?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não, mas você tem 7 dias de garantia: se não gostar, devolvemos 100% no Pix. É só mandar um e-mail.</p></details>
-          <details data-so-ext="hotmart"><summary>Tem versão grátis?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não, mas você tem 7 dias de garantia: se não gostar, devolvemos 100%. É só mandar um e-mail.</p></details>
+          <details data-so-ext="pix"><summary>Tem versão grátis?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não, mas você tem 7 dias de garantia: se não gostar, devolvemos 100%. É só mandar <span style="white-space:nowrap">um e-mail</span>.</p></details>
+          <details data-so-ext="hotmart"><summary>Tem versão grátis?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Não, mas você tem 7 dias de garantia: se não gostar, devolvemos 100%. É só mandar <span style="white-space:nowrap">um e-mail</span>.</p></details>
           <details><summary>Como falo com vocês?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary><p>Pelo e-mail <a href="mailto:contato@coreaplicativo.com.br">contato@coreaplicativo.com.br</a>. A gente responde rápido.</p></details>
         </div>
       </section>
     </main>
     <section class="lp-fim" id="fim" data-bloco="fim">
-      <h2 data-so-oferta="ano">Sua vida inteira num app só, por R$ 27,90 o ano.</h2>
-      <h2 data-so-ext="pix" data-so-oferta="sempre" data-so-lp="atual">Sua vida inteira num app só, por R$ 27,90. Pra sempre.</h2>
+      <h2 data-so-oferta="ano">Sua vida inteira num app só, por R$&nbsp;27,90 o ano.</h2>
+      <h2 data-so-ext="pix" data-so-oferta="sempre" data-so-lp="atual">Sua vida inteira num app só, por R$&nbsp;27,90. Pra sempre.</h2>
       <h2 data-so-ext="hotmart" data-so-oferta="sempre" data-so-lp="atual">Sua vida inteira num app só, por <span data-hm-preco>R$&nbsp;97,90</span>. Pra sempre.</h2>
       <h2 data-so-oferta="sempre" data-so-lp="v2">Sua vida organizada num app só.</h2>
       <p data-so-ext="pix" data-so-lp="atual">Pix na hora · 7 dias de garantia</p>

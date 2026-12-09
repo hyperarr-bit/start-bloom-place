@@ -4,8 +4,9 @@
  * mês". O motivo: as sementes de Finanças têm SEMPRE os mesmos R$ 464 de gastos do mês (dias 2–6), com a renda de R$ 6.200 —
  * o saldo de R$ 2.482 dividido pelos dias que faltam dá R$ 146 só no dia 14/15 e explode no fim do mês.
  *
- * Aqui (SÓ quando a landing v2 abre a demo, /organizar/demo?…&lp=v2 — o braço atual, o /preview, o /experimente e o /liberar
- * seguem com as sementes de sempre) os gastos do mês acompanham o dia: o que já saiu é o que alguém que gasta no ritmo
+ * Aqui (SÓ na demo da landing, /organizar/demo — desde 09/12 em toda página que a embute, os 2 braços do /organizar inclusive: o
+ * print de reserva é um recorte dela; o /preview, o /experimente e o /liberar seguem com as sementes de sempre) os gastos do mês
+ * acompanham o dia: o que já saiu é o que alguém que gasta no ritmo
  * normal teria gastado até ONTEM (nada com a data de hoje — sem a linha "sobram R$ X pra hoje"), e o "quanto posso gastar
  * hoje" fecha em R$ 146 em QUALQUER dia do mês, pela MESMA conta do app (computeDailyBudget).
  *   · do dia ~13 em diante: só os gastos mudam (renda 6.200; no dia 14 de um mês de 30 dias dá os R$ 464 do print);

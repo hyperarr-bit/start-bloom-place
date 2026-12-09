@@ -92,6 +92,9 @@ export type OpcoesCheckout = {
   /** 22/11 (POS_COMPRA_APP "on"): o pago vira "Pronto! Seu CORE está liberado" + o passo a passo de entrar no app
    *  (./pos-compra-app.ts), sem presente nem indique. Sem isto: o pago de sempre. */
   posApp?: boolean;
+  /** 09/12 rodada 4 (só o /organizar): o Pix acabou de ser gerado — a página guarda a ref e o PI no APARELHO (./marcador.ts gravarPixStripe)
+   *  pra reconhecer quem paga no banco e volta por outro caminho. A ref nunca vai em evento. Sem isto: nada muda. */
+  aoGerarPix?: (p: { ref: string; pi: string; email: string }) => void;
 };
 /** 15/11: a compra que acabou de pagar (pro presente): a ref e o PI são a prova pro servidor (a mesma do stripe-status) */
 export type CompraPaga = { ref: string; pi: string; metodo: string; email: string | null; cartao: { marca: string | null; final: string | null } | null };
@@ -367,6 +370,10 @@ type Estado = { fase: Fase; ref: string; pi: string | null; clientSecret: string
 
 /** rodada 3 (/2027, layout "cartao", V2-B15): "e-mail" nunca quebra no hífen ("e-" numa linha, "mail" na outra). `.nw` é da página. */
 const EMAIL_NW = '<span class="nw">e-mail</span>';
+/** 09/12 (crítica r1 da conversão, oferta-pix-pos B3): o mesmo, fora do layout "cartao" (a camada de tela cheia do /organizar e da /oferta não tem
+ *  o `.nw` da página): "Vale até HH:MM. O acesso também chega no seu e- / mail." partia no hífen em 390, nos 2 motores.
+ *  09/12 rodada 3 (crítica r2 oferta-pix-pos 2): "seu e-mail" junto — com só o "e-mail" preso, em 390 o "e-mail." ficava sozinho na última linha. */
+const EMAIL_SEM_QUEBRA = '<span style="white-space:nowrap">seu e-mail</span>';
 /** rodada 3 (/2027, layout "cartao", cliente fria + W2-B3): a hora no relógio e no fuso DO APARELHO, do jeito brasileiro ("01h13") */
 const horaCurta = (ms: number): string => new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
 /** rodada 3 (T2): até quando o Pix vale, no relógio do aparelho — gerado nesta aba: 30 min desde que chegou; voltou na recarga: o carimbo da
@@ -979,6 +986,7 @@ async function pagar() {
       if (!qr?.data && !qr?.image_url_png) { erroGeral("Não deu pra mostrar o Pix. Tente de novo."); erroAoPagar("pix", { code: "sem_qr" }); return; }
       est.pix = qr; est.pixDesde = Date.now(); est.fase = "pix"; // rodada 3: a validade conta daqui, no relógio do aparelho
       o.evento("landing_stripe_pix_gerado", { pi: est.pi, ...(pixCopiaPrimeiro() ? { layout_pix: "copia_primeiro" } : {}) });
+      if (o.aoGerarPix && est.pi) { try { o.aoGerarPix({ ref: est.ref, pi: est.pi, email }); } catch { /* guardar no aparelho nunca segura o Pix */ } }
       telaPix();
       return;
     }
@@ -1025,7 +1033,7 @@ function telaPix() {
   const fimCartao = cartao ? fimDoPix(p, est!.pixDesde) : null;
   const validade = cartao
     ? `<p data-testid="pix-validade">${fimCartao ? (est!.pixDesde ? `Vale por 30 minutos (até ${horaCurta(fimCartao)}). ` : `Vale até ${horaCurta(fimCartao)}. `) : ""}O acesso também chega no seu ${EMAIL_NW}.</p>`
-    : hora ? `<p>Vale até ${esc(hora)}. O acesso também chega no seu e-mail.</p>` : "<p>O acesso também chega no seu e-mail.</p>";
+    : hora ? `<p>Vale até ${esc(hora)}. O acesso também chega no ${EMAIL_SEM_QUEBRA}.</p>` : `<p>O acesso também chega no ${EMAIL_SEM_QUEBRA}.</p>`;
   const copiaPrimeiro = pixCopiaPrimeiro();
   alvo.innerHTML = copiaPrimeiro ? `
     <div class="oc-pix" data-testid="oferta-pix" data-layout="copia_primeiro">
@@ -1054,7 +1062,7 @@ function telaPix() {
   if (inline) {
     // rodada 3/4 (layout "cartao"): o "Corrigir" do alto e este "Voltar" fazem a mesma coisa (voltarDoPix); aqui o texto fala da forma de pagamento
     const voltar = cartao ? "Voltar e escolher outra forma de pagamento" : "Voltar e escolher outra forma de pagamento / corrigir o e-mail";
-    const nota = cartao ? `Se você já pagou este Pix, não pague de novo: o acesso chega no seu ${EMAIL_NW}.` : "Se você já pagou este Pix, não pague de novo: o acesso chega no seu e-mail.";
+    const nota = cartao ? `Se você já pagou este Pix, não pague de novo: o acesso chega no seu ${EMAIL_NW}.` : `Se você já pagou este Pix, não pague de novo: o acesso chega no ${EMAIL_SEM_QUEBRA}.`;
     alvo.querySelector(".oc-pix")!.insertAdjacentHTML("beforeend", `<button type="button" class="oc-trocar oc-voltar-pix" id="oc-voltar-pix">${voltar}</button><p class="oc-miuda">${nota}</p>`);
     alvo.querySelector("#oc-voltar-pix")!.addEventListener("click", voltarDoPix);
   }
@@ -1212,7 +1220,7 @@ function telaRecebido() {
 
 function telaAguardando() {
   const alvo = raiz!.querySelector<HTMLElement>("#oc-in")!;
-  alvo.innerHTML = `<div class="oc-pix" data-testid="oferta-aguardando"><h2 id="oc-tit">Confirmando o pagamento…</h2><span class="oc-pilula"><i></i>Só um instante</span><p>Não feche esta tela. O acesso também chega no seu e-mail.</p></div>`;
+  alvo.innerHTML = `<div class="oc-pix" data-testid="oferta-aguardando"><h2 id="oc-tit">Confirmando o pagamento…</h2><span class="oc-pilula"><i></i>Só um instante</span><p>Não feche esta tela. O acesso também chega no ${EMAIL_SEM_QUEBRA}.</p></div>`;
   rolarInline();
 }
 
@@ -1414,6 +1422,21 @@ export async function abrirCheckout(o: OpcoesCheckout): Promise<void> {
     iniciar();
   };
   alvo.addEventListener("focusin", primeiro); alvo.addEventListener("pointerdown", primeiro);
+}
+
+/** 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA, /organizar): o pedido guardado no APARELHO ({ref, pi}) pagou? A mesma pergunta do
+ *  vigiar (stripe-status, que só responde se o PI for daquela ref e só devolve status/pago/método). Fora do domínio: a mesma API simulada
+ *  da camada (ou window.__ofertaApi nos testes e no QA). Sem resposta = null. */
+export async function consultarPedido(ped: { ref: string; pi: string }, producao: boolean): Promise<RespostaStatus | null> {
+  const a = w.__ofertaApi ?? (producao ? apiReal : (api ??= apiSimulada()));
+  return a.status({ ref: ped.ref, pi: ped.pi }).catch(() => null);
+}
+/** 09/12 rodada 4: "Ver meu Pix" — abre a camada NO PEDIDO GUARDADO (a mesma ref e o mesmo PI): o servidor devolve o MESMO QR (ou "pago").
+ *  Grava a ref e o PI na aba (como se ela nunca tivesse saído), então o "Pagar" do cartão também cai nele. Nada no fluxo do checkout muda. */
+export function semearPedidoNaAba(prefixo: string, ped: { ref: string; pi: string }): void {
+  try { sessionStorage.setItem(`${prefixo}-stripe-ref`, ped.ref); sessionStorage.setItem(`${prefixo}-stripe-pi`, JSON.stringify({ ref: ped.ref, pi: ped.pi })); } catch { /* o heap abaixo segura */ }
+  // a camada ainda não abriu (ou abriu num formulário de pedido NOVO, sem Pix): o pedido guardado manda
+  if (!est || (est.ref !== ped.ref && est.fase === "form" && !est.pix)) est = { fase: "form", ref: ped.ref, pi: ped.pi, clientSecret: null, metodo: "pix", pix: null, email: est?.email ?? "", cpf: est?.cpf ?? "" };
 }
 
 /** X / Esc: fecha pelo histórico (o "voltar" do navegador também fecha, sem sair do site) */

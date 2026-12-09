@@ -36,7 +36,20 @@ it.each(['/instalar/demo', '/instalar/demo/', '/instalar-demo.html'])('blocks ev
   expect(set).not.toHaveBeenCalled();
 });
 
-it.each(['/instalar', '/instalar/demo-extra', '/organizar/demo', '/home'])('retains normal tracking at %s', async path => {
+// 09/12 (crítica r2 da conversão): na demo do /organizar o evento e o de saída calam (a página de cima mede pelos landing_*); a ativação segue
+// como era (só com conta; a crítica não pediu)
+it('blocks event and unload tracking at /organizar/demo; activation keeps its contract', async () => {
+  history.replaceState(null, '', '/organizar/demo?m=financas');
+  trackEvent('module_view'); trackEventBeacon('module_exit');
+  await markActivation('first_workout');
+  await Promise.resolve(); await Promise.resolve();
+  expect(mocks.getSession).not.toHaveBeenCalled();
+  expect(mocks.insert).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(mocks.getUser).toHaveBeenCalledTimes(1);
+});
+
+it.each(['/instalar', '/instalar/demo-extra', '/organizar', '/home'])('retains normal tracking at %s', async path => {
   history.replaceState(null, '', path);
   trackEvent('module_view'); trackEventBeacon('module_exit');
   await markActivation('first_workout');

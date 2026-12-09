@@ -1,0 +1,15 @@
+{
+  "capturado_em": "2026-12-09",
+  "arquivos": {
+    "financas": "public/landing/demo-financas-3x.webp",
+    "rotina": "public/landing/demo-rotina-3x.webp",
+    "treino": "public/landing/demo-treino-3x.webp"
+  },
+  "arquivos_avif": {
+    "financas": "public/landing/demo-financas-3x.avif",
+    "rotina": "public/landing/demo-rotina-3x.avif",
+    "treino": "public/landing/demo-treino-3x.avif"
+  },
+  "por_que": "O print de reserva da demo do /organizar (o que o celular mostra até a demo pintar: no iPhone, até o celular aparecer na tela; pra sempre só em quem a demo falha de verdade, ~2,5%) é um recorte da própria demo NO DIA em que foi tirado: 'N dias até o fim do mês', despesas, saldo e (até o dia 12) a receita mudam com a data; Rotina e Treino mostram o mês e o dia da semana. O 'R$ 146 por dia' não muda. Refazer toda segunda-feira (no mínimo quando virar o mês): o gate da landing (GATE_LANDING=1) falha com mais de 7 dias.",
+  "como_refazer": "Com o vite do worktree rodando (só 127.0.0.1): node novidades-guardadas/2026-12-06/conversao/build-scripts-lp/poster-demo.mjs http://127.0.0.1:<porta> <pasta>; copiar os 3 demo-*-3x.webp E os 3 demo-*-3x.avif pra public/landing/ e o demo-print-3x.json pra cá. Se a altura mudar, trocar o width/height do <img id=\"lp-demo-img\"> no landing.html."
+}

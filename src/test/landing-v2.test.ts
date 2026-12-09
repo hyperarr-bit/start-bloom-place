@@ -7,8 +7,8 @@
  *   1. o sorteio no <head>: chave "off" = todo mundo no "atual" (sem criar id); "on" = estável por aparelho, pelo MESMO
  *      id do AB_CHECKOUT com outra conta (independentes); forçável por ?lp=v2|atual, ?lp=auto desfaz;
  *   2. o braço "atual" é a página de hoje BYTE A BYTE: o CSS, tirando o que é só do v2, bate com o landing.html do origin/main de 30/10
- *      (src/test/fixtures/landing-atual-30-10.html); o HTML, desde 09/12, com o do ar (origin/main 8c2d0df0, src/test/fixtures/
- *      landing-main-8c2d0df0.html) — a régua de 30/10 não acompanhou o ?bf=1 e falhava até no origin/main;
+ *      (src/test/fixtures/landing-atual-30-10.html); o HTML, desde 09/12, com o do ar (origin/main 8c2d0df0) + os consertos de 09/12
+ *      (./consertos-0912.ts) — a régua de 30/10 não acompanhou o ?bf=1 e falhava até no origin/main;
  *   3. o braço v2 = v3 "produto em uso" (novidades-guardadas/2026-10-30/lp-v3/SINTESE.md): a 1ª tela com UM celular real
  *      (a Home do dia) + preço + botão; "Sim, é um app de verdade" com 3 painéis (os 16 no celular, Finanças com o card
  *      R$ 146, Rotina); a ordem dos blocos por CSS; o cartão de 8 linhas com "Vitalício"; a faixa sem "só hoje"; a tela do
@@ -20,11 +20,12 @@
  * A página roda de verdade (landing.html + landing.ts) no jsdom, com o Pix SIMULADO (fora do domínio de produção).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { bracoCheckoutDoAparelho, bracoLpDoAparelho, bracoLpDoHtml } from "@/landing/regras";
 import { carregarComRetry } from "@/landing/carregar";
+import { consertar, HTML_HOJE } from "./consertos-0912";
 
 const raiz = resolve(__dirname, "../..");
 const HTML = readFileSync(resolve(raiz, "landing.html"), "utf8");
@@ -152,11 +153,10 @@ describe("braço atual = a página de hoje, sem tirar nem pôr", () => {
     d.querySelectorAll("[data-so-ext]").forEach((el) => el.removeAttribute("data-so-ext"));
     return d.innerHTML.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim();
   };
-  it("o HTML do corpo, tirando o que é só do v2 (e o atributo data-so-lp), é IGUAL ao de hoje (origin/main 8c2d0df0, no ar)", () => {
-    // 09/12: a régua era o origin/main de 30/10 (src/test/fixtures/landing-atual-30-10.html), que não acompanhou o ?bf=1 nem os 19,90 — o teste
-    // falhava até no origin/main. Agora: o landing.html do ar (8c2d0df0); quem muda a página põe a lista exata do que mudou ao lado da régua
-    const HOJE = readFileSync(resolve(__dirname, "fixtures/landing-main-8c2d0df0.html"), "utf8");
-    expect(soDoAtual(HTML)).toBe(soDoAtual(HOJE));
+  it("o HTML do corpo, tirando o que é só do v2 (e o atributo data-so-lp), é IGUAL ao de hoje (origin/main 8c2d0df0, no ar) + os consertos dos 2 braços de 09/12", () => {
+    // 09/12: a régua era o origin/main de 30/10 (src/test/fixtures/landing-atual-30-10.html), que não acompanhou o ?bf=1 nem os 19,90 —
+    // o teste falhava até no origin/main. Agora: o landing.html do ar (8c2d0df0) + a lista exata dos consertos (./consertos-0912.ts)
+    expect(soDoAtual(HTML)).toBe(soDoAtual(consertar(HTML_HOJE)));
   });
   it("o CSS de hoje continua inteiro e na ordem; o do v2 fica num bloco só, no fim, e toda regra dele é escopada (html[data-lp=v2] / .lp2-* / [data-so-lp])", () => {
     const [deHoje, doV2] = estiloDe(HTML).split("/* ═════════ BRAÇO v2");
@@ -348,7 +348,11 @@ describe("braço v2 · cartão, avaliações, como funciona, dúvidas, demo, fim
       legenda: a.querySelector("figcaption")!.textContent,
       icone: a.querySelector("figcaption svg path")!.getAttribute("d")!.slice(0, 6),
     }));
-    for (const l of linhas) { expect(deHoje).toContain(l.texto); expect(l.estrelas).toBe("★★★★★"); expect(l.rotulo).toBe("5 de 5 estrelas"); }
+    // 09/12: o braço atual passou a mostrar as avaliações inteiras (uma por pessoa, "[…]" no corte, mês/ano; landing-consertos-0912.test.ts) e não tem mais
+    // estes 4 trechos; o v2 (a /vida) ficou como estava — os 4 continuam sendo os textos conferidos na loja em 30/10
+    expect(deHoje).toHaveLength(5);
+    expect(linhas.map((l) => l.texto)).toEqual(["“Muito bom pra quem quer se organizar em todas as áreas da vida.”", "“Sem dúvidas, o mais completo que já usei até hoje.”", "“Design ótimo, interfaces completas sem ser complexas. Agradável de usar.”", "“Tudo que eu sempre quis num planner online.”"]);
+    for (const l of linhas) { expect(l.estrelas).toBe("★★★★★"); expect(l.rotulo).toBe("5 de 5 estrelas"); }
     // r1 (persona 6): o apelido é TEXTO da página, já no HTML (sem JS também aparece)
     expect(linhas.map((l) => [l.nome, l.legenda])).toEqual([
       ["camvbs", "camvbs ·App Store · out/2026"],
@@ -462,7 +466,7 @@ describe("braço v2 · cartão, avaliações, como funciona, dúvidas, demo, fim
     expect(esq.querySelector("img.lp2-cheia-cab")!.hasAttribute("src")).toBe(false);
     expect(esq.querySelectorAll(".lp2-cheia-cards i")).toHaveLength(6);
     for (const m of ["financas", "rotina", "treino"]) expect(existsSync(resolve(raiz, `public/landing/v3-cheia-${m}.webp`))).toBe(true);
-    expect(d.querySelector("#lp-demo-img")!.getAttribute("src")).toBe("/landing/demo-financas.webp");
+    expect(d.querySelector("#lp-demo-img")!.getAttribute("src")).toBe("/landing/demo-financas-3x.webp"); // 09/12: o recorte @3x da demo de hoje (landing-consertos-0912.test.ts)
     expect(d.querySelector('img[src*="/landing/v2-"]')).toBeNull();
   });
 });
@@ -1571,7 +1575,7 @@ describe("v2 · a demo em tela cheia (voltar do celular, seta, comprar, recarga)
 
   it("r1 · a demo aberta pelo v2 esconde a seta ← do cabeçalho do módulo (a barra '← Voltar' da página é a única saída) e contém o overscroll; o atual não muda", () => {
     const fonte = readFileSync(resolve(raiz, "src/pages/organizar/DemoDaLanding.tsx"), "utf8");
-    expect(fonte).toContain('if (!numeroDaLanding) return;');
+    expect(fonte).toContain("if (!telaCheiaV2) return;"); // 09/12: a tela cheia (seta e overscroll) segue só no v2; o número da landing vale nos 2
     expect(fonte).toContain('header.sticky > div > :first-child:is([aria-label="Voltar"], [aria-label="Todos os módulos"]) { display: none !important; }');
     expect(fonte).toContain('raiz.style.overscrollBehavior = "contain";');
     // cada um dos 16 módulos tem UM header.sticky, e a seta é o 1º filho do div dele (o seletor acima não pega outra coisa)
@@ -1697,11 +1701,17 @@ describe("o número da demo da landing v2 (lib/preview-seeds-financas-landing)",
     const rotina = getSeedsForModule("rotina");
     expect(financasNoNumeroDaLanding(rotina)).toBe(rotina);
   });
-  it("a demo só usa as sementes da landing com &lp=v2 (ou com a página de cima no v2): o braço atual, o /preview, o /experimente e o /liberar seguem iguais", () => {
+  it("09/12: a demo da landing usa as sementes da landing em TODA página que a embute (o print de reserva do braço atual é recortado dela); a tela cheia (seta ← e overscroll) segue só com &lp=v2; o /preview, o /experimente e o /liberar seguem iguais", () => {
     const fonte = readFileSync(resolve(raiz, "src/pages/organizar/DemoDaLanding.tsx"), "utf8");
-    expect(fonte).toMatch(/params\.get\("lp"\) === "v2" \|\| paginaDeCimaEhV2\(\)/);
-    expect(fonte).toMatch(/semente=\{numeroDaLanding \? financasNoNumeroDaLanding : undefined\}/);
+    expect(fonte).toMatch(/const telaCheiaV2 = useMemo\(\(\) => params\.get\("lp"\) === "v2" \|\| paginaDeCimaEhV2\(\), \[params\]\);/);
+    expect(fonte).toMatch(/if \(!telaCheiaV2\) return;/);
+    expect(fonte).toMatch(/semente=\{financasNoNumeroDaLanding\}/);
     const landing = readFileSync(resolve(raiz, "src/landing/landing.ts"), "utf8");
     expect(landing).toContain("const urlDemo = (m: ModuloLanding) => (V2 ? `/organizar/demo?m=${m}&lp=v2` : `/organizar/demo?m=${m}`);");
+    // as outras demos (o /preview, o /experimente, o /liberar) não usam as sementes da landing: só a demo da landing as chama
+    const usam: string[] = [];
+    const andar = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = resolve(dir, e.name); if (e.isDirectory()) { if (e.name !== "test") andar(p); } else if (/\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) && readFileSync(p, "utf8").includes("financasNoNumeroDaLanding")) usam.push(p.slice(raiz.length + 1)); } };
+    andar(resolve(raiz, "src"));
+    expect(usam.sort()).toEqual(["src/lib/preview-seeds-financas-landing.ts", "src/pages/organizar/DemoDaLanding.tsx"]);
   });
 });

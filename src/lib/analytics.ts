@@ -371,7 +371,10 @@ export const trackEvent = (
   opts: TrackOptions = {},
 ) => {
   // The parent journey owns measurement; the embedded app emits no analytics.
-  if (typeof window !== "undefined" && ["/vitalicio/demo", "/conhecer-demo.html", "/instalar/demo", "/instalar-demo.html"].includes(window.location.pathname.replace(/\/+$/, ""))) return;
+  // 09/12 (crítica r2 da conversão, técnico-medição): + /organizar/demo, a demo dentro do /organizar — mandava evento de app pro banco de
+  // produção (virada_mes_zerou_contas web: 11–17 por dia, e todo QA local sem bloqueio de rede). A página de cima mede pelos landing_*.
+  // Nunca trava por hostname: o app das lojas roda em localhost (Capacitor).
+  if (typeof window !== "undefined" && ["/vitalicio/demo", "/conhecer-demo.html", "/instalar/demo", "/instalar-demo.html", "/organizar/demo"].includes(window.location.pathname.replace(/\/+$/, ""))) return;
   try {
     const meta = getStoredMeta();
     // 10/10: a ficha do aparelho (device_id, versão, plataforma, turma, att) vai em
@@ -415,7 +418,10 @@ export const trackEvent = (
  */
 export const trackEventBeacon = (eventName: string, data: Record<string, unknown> = {}) => {
   // The parent journey owns measurement; the embedded app emits no analytics.
-  if (typeof window !== "undefined" && ["/vitalicio/demo", "/conhecer-demo.html", "/instalar/demo", "/instalar-demo.html"].includes(window.location.pathname.replace(/\/+$/, ""))) return;
+  // 09/12 (crítica r2 da conversão, técnico-medição): + /organizar/demo, a demo dentro do /organizar — mandava evento de app pro banco de
+  // produção (virada_mes_zerou_contas web: 11–17 por dia, e todo QA local sem bloqueio de rede). A página de cima mede pelos landing_*.
+  // Nunca trava por hostname: o app das lojas roda em localhost (Capacitor).
+  if (typeof window !== "undefined" && ["/vitalicio/demo", "/conhecer-demo.html", "/instalar/demo", "/instalar-demo.html", "/organizar/demo"].includes(window.location.pathname.replace(/\/+$/, ""))) return;
   try {
     const meta = getStoredMeta();
     const corpo = (userId: string | null) => JSON.stringify({

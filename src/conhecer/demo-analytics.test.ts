@@ -18,7 +18,8 @@ describe('isolated embedded demo measurement', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response()));
   });
   afterEach(() => { history.replaceState(null, '', '/'); vi.unstubAllGlobals(); });
-  it.each(['/vitalicio/demo', '/vitalicio/demo/', '/conhecer-demo.html'])('suppresses ordinary and unload events at %s before session/storage/network work', async path => {
+  // 09/12 (crítica r2 da conversão): + /organizar/demo — a demo dentro do /organizar mandava evento de app pro banco de produção (a página de cima mede)
+  it.each(['/vitalicio/demo', '/vitalicio/demo/', '/conhecer-demo.html', '/organizar/demo', '/organizar/demo/'])('suppresses ordinary and unload events at %s before session/storage/network work', async path => {
     history.replaceState(null, '', path + '?m=financas');
     trackEvent('module_view'); trackEventBeacon('module_exit');
     await Promise.resolve();
@@ -29,7 +30,7 @@ describe('isolated embedded demo measurement', () => {
     expect(sessionStorage.length).toBe(0);
     expect(localStorage.length).toBe(0);
   });
-  it.each(['/vitalicio', '/inicio', '/organizar/demo', '/vitalicio/demo-extra'])('keeps existing event contracts at %s', async path => {
+  it.each(['/vitalicio', '/inicio', '/organizar', '/organizar/demo-extra', '/vitalicio/demo-extra'])('keeps existing event contracts at %s', async path => {
     history.replaceState(null, '', path);
     trackEvent('module_view'); trackEventBeacon('module_exit');
     await Promise.resolve(); await Promise.resolve();

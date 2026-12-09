@@ -707,6 +707,21 @@ describe("rodada 4 · e-mail com domínio trocado ('@gmial.com'): o 1º toque em
     await vi.waitFor(() => { if (!pagar()) throw new Error("sem camada"); }, { timeout: 30000, interval: 20 });
     expect(eventos().filter((e) => e.nome === "landing_email_sugestao").map((e) => e.aceitou ?? e.etapa)).toEqual(["segurou", false]);
   });
+  it("conferência final (BAIXA): insistiu, fechou a camada no X e tocou em Pagar de novo com o MESMO e-mail → abre direto, sem segurar de novo nem contar outro 'segurou'", async () => {
+    await abrirPagina();
+    campo().value = "ana@gmial.com"; campo().dispatchEvent(new Event("input"));
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click(); // 1º: segura
+    await dormir(400);
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click(); // 2º: insistiu → abre
+    await vi.waitFor(() => { if (!pagar()) throw new Error("sem camada"); }, { timeout: 30000, interval: 20 });
+    (document.getElementById("oc-x") as HTMLButtonElement).click();
+    await vi.waitFor(() => { if (!document.querySelector<HTMLElement>("#oc")?.hidden) throw new Error("aberta"); }, { timeout: 5000, interval: 20 });
+    expect(campo().value).toBe("ana@gmial.com");
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click(); // 3º, o mesmo e-mail: abre de primeira
+    await vi.waitFor(() => { if (document.querySelector<HTMLElement>("#oc")?.hidden !== false) throw new Error("não reabriu"); }, { timeout: 30000, interval: 20 });
+    expect(eventos().filter((e) => e.nome === "landing_email_sugestao").map((e) => e.aceitou ?? e.etapa)).toEqual(["segurou", false]);
+    expect(JSON.stringify(eventos())).not.toContain("gmial");
+  });
   it("tocou na sugestão: o campo corrige (aceitou: true) e o próximo Pagar abre direto; o 'Ir' do teclado segue a mesma regra", async () => {
     await abrirPagina();
     campo().value = "ana@hotmial.com"; campo().dispatchEvent(new Event("input"));

@@ -432,7 +432,8 @@ let demoParada = false, timerParada: number | null = null, paradaMedida = false;
 /** rodada 4: o celular está na tela (≥ 50% dele) AGORA? Sem IntersectionObserver (navegador velho): sim, como antes (conta desde o início). */
 let celularNaTela = !("IntersectionObserver" in window);
 /** rodada 4: quando o celular apareceu pela 1ª vez (qualquer pedaço) — vai como ms_celular_na_tela no landing_demo_pronta/_parada (null =
- *  ele nunca apareceu: no Android a demo costuma ficar pronta fora da tela; no iPhone, "pronta" chega logo depois de ele aparecer) */
+ *  ele nunca apareceu: no Android a demo costuma ficar pronta fora da tela; no iPhone, "pronta" chega logo depois de ele aparecer). O número é
+ *  "desde que apareceu", não "tempo com ele na tela" (conferência final 09/12): na leitura, só null × não null. */
 let celularApareceuEm: number | null = null;
 const msCelularNaTela = (): number | null => (celularApareceuEm === null ? null : agora() - celularApareceuEm);
 let olhoNoCelular: IntersectionObserver | null = null;
@@ -595,7 +596,8 @@ window.addEventListener("message", (e: MessageEvent) => {
       // 09/12: com a demo na tela, o título e a pílula passam a ser os do módulo em que ela abriu (antes do pronto: os do print)
       if (!V2 && moduloAtual !== moduloDoPrint) marcarModulo(moduloAtual);
       // rodada 3: depois_de_parada = pintou depois do "Tela real do app" (quantas das paradas se recuperam, sozinhas ou pelo toque no celular)
-      // rodada 4: ms_celular_na_tela = quanto tempo ela olhou o celular esperando (null = pintou antes de o celular aparecer)
+      // rodada 4: ms_celular_na_tela = o tempo DESDE que o celular apareceu pela 1ª vez (null = pintou antes de o celular aparecer). NÃO é tempo com
+      // o celular na tela: se ela saiu e voltou, o tempo fora conta junto. Na leitura, usar só null × não null (viu ou não viu o celular).
       evento("landing_demo_pronta", { modulo: d.modulo, ms_desde_html: agora(), ms_desde_inicio: agora() - tInicioDemo.t, ...(V2 ? {} : { ms_celular_na_tela: msCelularNaTela() }), ...(paradaMedida ? { depois_de_parada: true } : {}) });
       olhoNoCelular?.disconnect(); olhoNoCelular = null;
     }
@@ -1289,6 +1291,9 @@ const sugestaoEl = document.getElementById("lp-email-antes-sugestao") as HTMLBut
 let antes: { fase: "codigo" | "entrando"; email: string; erro: string | null } | null = null;
 /** 09/12 rodada 4: o e-mail com cara de domínio trocado que já segurou 1 toque em Pagar (o 2º toque com ele segue) */
 let emailSegurado: string | null = null;
+/** 09/12 (conferência final, BAIXA): o e-mail em que ela já insistiu não segura de novo NESTA página — fechou a camada no X e tocou em Pagar de
+ *  novo com o mesmo e-mail = abre direto (antes segurava outra vez: 1 toque a mais e outro "segurou" contado). Outra aba = página nova. */
+const emailsInsistidos = new Set<string>();
 let codigoAntes = "";
 /* 08/11 (checkout novo do /organizar, CHECKOUT_ORG_V2): com a camada aberta, o campo de e-mail, o erro e a sugestão são os DELA (#cko-email,
  * #cko-email-erro, #cko-sug); fechada (e sempre com a chave off), os do cartão de hoje. Mesmas regras, mesmas mensagens, mesmos eventos. */
@@ -1375,7 +1380,7 @@ async function gerar(comCodigo: string | null = null): Promise<void> {
       // camada abria por cima da sugestão com "Seu acesso chega em …@gmial.com" (o caminho do "paguei e não entrei"). O 2º toque com o MESMO
       // e-mail segue com o que ela digitou. Nada de e-mail no evento.
       const sg = sugestaoDeEmail(emailAntes);
-      if (sg && sg !== emailAntes && emailSegurado !== emailAntes) {
+      if (sg && sg !== emailAntes && emailSegurado !== emailAntes && !emailsInsistidos.has(emailAntes)) {
         emailSegurado = emailAntes;
         atualizarSugestao();
         try { campoEmailAgora()?.blur(); } catch { /* noop */ }
@@ -1384,7 +1389,7 @@ async function gerar(comCodigo: string | null = null): Promise<void> {
         evento("landing_email_sugestao", { etapa: "segurou" });
         return;
       }
-      if (sg && emailSegurado === emailAntes) evento("landing_email_sugestao", { aceitou: false }); // insistiu no que digitou
+      if (sg && emailSegurado === emailAntes) { evento("landing_email_sugestao", { aceitou: false }); emailsInsistidos.add(emailAntes); } // insistiu no que digitou
       emailSegurado = null;
     }
   }

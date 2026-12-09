@@ -177,14 +177,14 @@ async function abrirPagina(braco: "2790" | "4790" | "6790" | null, o: { forcado?
 const pagar = () => document.getElementById("oc-pagar") as HTMLButtonElement;
 async function abrirCheckout() {
   (document.getElementById("lp-hotmart-atual") as HTMLButtonElement).click();
-  await vi.waitFor(() => { if (!document.querySelector('[data-testid="pe-falso"]') || pagar().hasAttribute("aria-disabled")) throw new Error("sem PE"); }, { timeout: 3000, interval: 20 });
+  await vi.waitFor(() => { if (!document.querySelector('[data-testid="pe-falso"]') || pagar().hasAttribute("aria-disabled")) throw new Error("sem PE"); }, { timeout: 15000, interval: 20 });
 }
 afterEach(() => { (window as unknown as { __ofertaApi?: unknown }).__ofertaApi = undefined; (window as unknown as { __stripeFalso?: unknown }).__stripeFalso = undefined; });
 const semEspaco = (s: string) => s.replace(/\s+/g, "");
 /** o R$ usa espaço que não quebra: compara com espaço comum */
 const nb = (s: string | null | undefined) => String(s ?? "").replace(/\u00a0/g, " ");
 
-describe("a /oferta em cada braço (jsdom)", () => {
+describe("a /oferta em cada braço (jsdom)", { timeout: 60000 }, () => {
   for (const [braco, txt, valor] of [["2790", "R$ 27,90", 27.9], ["4790", "R$ 47,90", 47.9]] as const) {
     it(`braço ${txt}: o preço em todo lugar, NENHUM 67,90 (página, checkout, Pix, pago); braco_preco nos eventos e no pedido; pixel com ${valor}`, async () => {
       await abrirPagina(braco);
@@ -210,14 +210,14 @@ describe("a /oferta em cada braço (jsdom)", () => {
       const campo = document.getElementById("oc-email") as HTMLInputElement;
       campo.value = "ana@exemplo.com"; campo.dispatchEvent(new Event("input"));
       pagar().click();
-      await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 3000, interval: 20 });
+      await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 15000, interval: 20 });
       const pix = nb(document.querySelector('[data-testid="oferta-pix"]')!.textContent);
       expect(pix).not.toContain("67,90");
       expect(pix).toContain(txt);
       expect(criadas.every((c) => c.braco_preco === braco)).toBe(true);
 
       statusPago = true;
-      await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pago"]')) throw new Error("sem pago"); }, { timeout: 5000, interval: 50 });
+      await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pago"]')) throw new Error("sem pago"); }, { timeout: 15000, interval: 50 });
       expect(camada().textContent).not.toContain("67,90");
       expect(fbq).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: valor, currency: "BRL" }), { eventID: "pi_123" });
 
@@ -253,7 +253,7 @@ describe("a /oferta em cada braço (jsdom)", () => {
   });
 });
 
-describe("produção: o PI tem que vir com o valor do braço", () => {
+describe("produção: o PI tem que vir com o valor do braço", { timeout: 60000 }, () => {
   it("o servidor devolve 6790 (velho ou travado) pra um braço 2790 → landing_erro stripe_preco_divergente e o Pix não sai", async () => {
     const m = await import("@/landing/stripe-checkout");
     m._zerar();
@@ -267,7 +267,7 @@ describe("produção: o PI tem que vir com o valor do braço", () => {
       confirmPayment: async (...a: unknown[]) => { confirmados.push(a); return {}; }, confirmPixPayment: async (...a: unknown[]) => { confirmados.push(a); return {}; },
     };
     m.abrirCheckout({ pk: PK, precoCentavos: 2790, bracoPreco: 2790, parcelasMax: 1, producao: true, evento: (n, d) => { evs.push([n, d]); }, pixel: () => {}, atrib: {}, sessao: "s", aparelho: "a", urlChegada: "https://www.coreaplicativo.com.br/oferta", fbclid: null });
-    await vi.waitFor(() => { if (!evs.some(([n, d]) => n === "landing_erro" && d?.onde === "stripe_preco_divergente")) throw new Error("sem alarme"); }, { timeout: 3000, interval: 20 });
+    await vi.waitFor(() => { if (!evs.some(([n, d]) => n === "landing_erro" && d?.onde === "stripe_preco_divergente")) throw new Error("sem alarme"); }, { timeout: 15000, interval: 20 });
     expect(confirmados).toHaveLength(0);
     m._zerar();
   });

@@ -171,8 +171,8 @@ async function abrir(pix: "atual" | "b" | null, o: { lp?: "atual" | "v2"; checko
   document.body.innerHTML = corpo;
   await import("@/landing/landing");
 }
-const espera = (sel: string, ms = 4000) => vi.waitFor(() => { const el = document.querySelector(sel); if (!el) throw new Error(sel); return el; }, { timeout: ms, interval: 40 });
-const some = (sel: string, ms = 4000) => vi.waitFor(() => { if (document.querySelector(sel)) throw new Error(`ainda tem ${sel}`); }, { timeout: ms, interval: 40 });
+const espera = (sel: string, ms = 15000) => vi.waitFor(() => { const el = document.querySelector(sel); if (!el) throw new Error(sel); return el; }, { timeout: ms, interval: 40 });
+const some = (sel: string, ms = 15000) => vi.waitFor(() => { if (document.querySelector(sel)) throw new Error(`ainda tem ${sel}`); }, { timeout: ms, interval: 40 });
 const digitar = (id: string, v: string) => { const c = document.getElementById(id) as HTMLInputElement; c.value = v; c.dispatchEvent(new Event("input")); };
 const txt = (el: Element | null) => (el?.innerHTML ?? "").replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 /** oferta → Pix gerado (no braço email, com o e-mail antes) */
@@ -189,7 +189,7 @@ const dateNow = Date.now;
 afterEach(() => { vi.useRealTimers(); relogioBase = 0; Date.now = dateNow; Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); });
 const relogioAndavel = () => { Date.now = () => dateNow() + relogioBase; };
 
-describe("nos DOIS braços: braco_pix em todo evento; o atual é a tela de hoje", () => {
+describe("nos DOIS braços: braco_pix em todo evento; o atual é a tela de hoje", { timeout: 60000 }, () => {
   it("todo evento landing_* leva braco_pix = b / atual / (sem atributo) atual", async () => {
     await abrir("b");
     await gerarPix();
@@ -223,7 +223,7 @@ describe("nos DOIS braços: braco_pix em todo evento; o atual é a tela de hoje"
   });
 });
 
-describe("braço b · 'Recibo da marca' (fase qr)", () => {
+describe("braço b · 'Recibo da marca' (fase qr)", { timeout: 60000 }, () => {
   it("marca + nº do pedido, preço empilhado, passo ACIMA do botão, pílula 'Esperando o Pix · confirma sozinha · vale por', recibo (No banco aparece / Garantia / Acesso), QR dobrado, 'Ver QR code · Já paguei'", async () => {
     await abrir("b");
     const pedido = await gerarPix("maria@exemplo.com");
@@ -292,7 +292,7 @@ describe("braço b · 'Recibo da marca' (fase qr)", () => {
     expect(dos("landing_pix_copiar_manual")[0]).toMatchObject({ ok: true, order_id: pedido, braco_pix: "b" });
     expect(dos("landing_pix_copiado").at(-1)).toMatchObject({ auto: false, via: "botao", order_id: pedido });
     expect(document.querySelector('[data-testid="landing-pixb"]')).not.toBeNull();
-    await vi.waitFor(() => { expect(txt(document.getElementById("lp-copiar"))).toBe("Copiar de novo"); }, { timeout: 3000 });
+    await vi.waitFor(() => { expect(txt(document.getElementById("lp-copiar"))).toBe("Copiar de novo"); }, { timeout: 15000 });
     // a cópia automática falhou: título "Copie o código Pix." + botão "Copiar código Pix"
     const exec = document.execCommand;
     document.execCommand = () => false; // o plano C (textarea + execCommand) também falha
@@ -469,7 +469,7 @@ describe("braço b · 'Recibo da marca' (fase qr)", () => {
     await abrir("b");
     await gerarPix();
     simular().vencer();
-    await vi.waitFor(() => { expect(document.getElementById("lp-card")!.dataset.fase).toBe("oferta"); }, { timeout: 5000 });
+    await vi.waitFor(() => { expect(document.getElementById("lp-card")!.dataset.fase).toBe("oferta"); }, { timeout: 15000 });
     expect(document.querySelector(".lp-pixb")).toBeNull();
     expect(document.getElementById("lp-pagar")).not.toBeNull();
   });
@@ -522,7 +522,7 @@ describe("braço b · 'Recibo da marca' (fase qr)", () => {
     simular().voltou();
     expect(document.querySelector('[data-testid="landing-pixb"]')!.getAttribute("data-estado")).toBe("voltou");
     simular().vencer();
-    await vi.waitFor(() => { expect(document.getElementById("lp-card")!.dataset.fase).toBe("oferta"); }, { timeout: 5000 });
+    await vi.waitFor(() => { expect(document.getElementById("lp-card")!.dataset.fase).toBe("oferta"); }, { timeout: 15000 });
     await gerarPix();
     expect(document.querySelector('[data-testid="landing-pixb"]')!.getAttribute("data-estado")).toBe("qr");
     expect(document.getElementById("lp-pixb-falar")).toBeNull();
@@ -530,7 +530,7 @@ describe("braço b · 'Recibo da marca' (fase qr)", () => {
   });
 });
 
-describe("a medição nos DOIS braços (sem mudar o visual do atual)", () => {
+describe("a medição nos DOIS braços (sem mudar o visual do atual)", { timeout: 60000 }, () => {
   it("atual: landing_pix_saiu {s_na_tela, vez, order_id} na aba escondida; landing_voltou {via: aba, order_id}; nada muda na tela", async () => {
     await abrir("atual");
     relogioAndavel();

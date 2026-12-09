@@ -3,7 +3,8 @@
  *
  * 1. A chave no <head>: "off" no código; "on" = todo o /organizar (sem sorteio, sem id de aparelho); ?cko=v2|atual força (localStorage +
  *    cookie), ?cko=auto desfaz; /vida, /oferta e /vitalicio não leem; oferta "ano" = sempre o atual.
- * 2. Chave off idêntica: o roteiro fixo (./organizar-cko-roteiro.ts) dá EXATAMENTE a fixture gravada do HEAD 08bc1145 antes de mexer
+ * 2. Chave off idêntica: o roteiro fixo (./organizar-cko-roteiro.ts) dá EXATAMENTE a fixture gravada da página de hoje antes de mexer (08/11:
+ *    HEAD 08bc1145; 09/12: regravada do origin/main 8c2d0df0)
  *    (os 2 braços do AB_LP × os 2 do AB_PIX), tirando só braco_cko/cko_forcado dos eventos. Idem com ?cko=atual e a chave "on".
  * 3. Com data-cko="v2": o MESMO roteiro pela camada dá o MESMO cartão do QR em diante (QR dos 2 braços do AB_PIX, pago, conta com as lojas,
  *    "Você já tem o CORE", Pix vivo reaberto, Instagram zerando o storage, presente), os MESMOS eventos de hoje (fora os landing_cko_*) e o
@@ -22,7 +23,10 @@ import {
 } from "./organizar-cko-roteiro";
 import { bracoCkoDoHtml } from "@/landing/regras";
 
-const FIXTURE = resolve(__dirname, "fixtures/organizar-hoje-07-11.json");
+// 09/12 (o gate "testes da landing verdes"): a fixture de 07/11 (HEAD 08bc1145) não acompanhou o ?bf=1 (a faixa do cartão ganhou o par
+// "Black Friday 🤍 · hoje") e falhava até no origin/main. Regravada com o MESMO roteiro (GRAVAR_FIXTURE_CKO=1) numa cópia limpa do origin/main
+// 8c2d0df0 (o que está no ar), nada deste ramo dentro: continua sendo "a página de hoje antes de mexer".
+const FIXTURE = resolve(__dirname, "fixtures/organizar-hoje-8c2d0df0.json");
 const COMBOS: Array<[Lp, Pix]> = [["atual", "atual"], ["atual", "b"], ["v2", "atual"], ["v2", "b"]];
 const fixture = () => JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, Roteiro>;
 const FONTE_CAMADA = readFileSync(resolve(__dirname, "../landing/checkout-organizar.ts"), "utf8");

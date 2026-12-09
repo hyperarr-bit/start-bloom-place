@@ -125,7 +125,17 @@ describe("as rotas e o HTML", () => {
     const d = document.createElement("div"); d.innerHTML = corpoDe(HTML);
     const pecas = [...(d.querySelector("#pl-tpl") as HTMLTemplateElement).content.children];
     expect(pecas.length).toBe(9);
-    for (const p of pecas) { expect(p.hasAttribute("data-so-planos")).toBe(true); const alvos = d.querySelectorAll(p.getAttribute("data-pl-depois")!); expect(alvos).toHaveLength(1); alvos[0].after(p.cloneNode(true)); } // na ordem: uma peça pode ir depois da anterior
+    for (const p of pecas) {
+      expect(p.hasAttribute("data-so-planos")).toBe(true);
+      const sel = p.getAttribute("data-pl-depois")!;
+      const alvos = d.querySelectorAll(sel);
+      // 09/12 (o gate "testes da landing verdes"): desde o ?bf=1 (30/11, origin/main 8c2d0df0) o braço atual tem 2 faixas no topo — a da Black
+      // Friday (data-so-bf) e a de sempre (data-nao-bf). O script põe a faixa da /escolha depois da 1ª (como o querySelector), e as 2 ficam
+      // escondidas na /escolha: a dela aparece no mesmo lugar de antes. Toda outra peça continua com 1 alvo só.
+      if (sel === '.lp-promo[data-so-lp="atual"]') { expect(alvos).toHaveLength(2); expect(alvos[0].hasAttribute("data-so-bf")).toBe(true); expect(alvos[1].hasAttribute("data-nao-bf")).toBe(true); }
+      else expect(alvos).toHaveLength(1);
+      alvos[0].after(p.cloneNode(true)); // na ordem: uma peça pode ir depois da anterior
+    }
     expect(tpl).toContain("Escolha seu plano");
     const primeiro = HTML.match(/<style>([\s\S]*?)<\/style>/)![1];
     expect(primeiro).not.toMatch(/planos/);

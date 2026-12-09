@@ -6,8 +6,9 @@
  * paga 81%. Aqui:
  *   1. o sorteio no <head>: chave "off" = todo mundo no "atual" (sem criar id); "on" = estável por aparelho, pelo MESMO
  *      id do AB_CHECKOUT com outra conta (independentes); forçável por ?lp=v2|atual, ?lp=auto desfaz;
- *   2. o braço "atual" é a página de hoje BYTE A BYTE: o HTML e o CSS, tirando o que é só do v2, batem com o
- *      landing.html do origin/main de 30/10 (src/test/fixtures/landing-atual-30-10.html);
+ *   2. o braço "atual" é a página de hoje BYTE A BYTE: o CSS, tirando o que é só do v2, bate com o landing.html do origin/main de 30/10
+ *      (src/test/fixtures/landing-atual-30-10.html); o HTML, desde 09/12, com o do ar (origin/main 8c2d0df0, src/test/fixtures/
+ *      landing-main-8c2d0df0.html) — a régua de 30/10 não acompanhou o ?bf=1 e falhava até no origin/main;
  *   3. o braço v2 = v3 "produto em uso" (novidades-guardadas/2026-10-30/lp-v3/SINTESE.md): a 1ª tela com UM celular real
  *      (a Home do dia) + preço + botão; "Sim, é um app de verdade" com 3 painéis (os 16 no celular, Finanças com o card
  *      R$ 146, Rotina); a ordem dos blocos por CSS; o cartão de 8 linhas com "Vitalício"; a faixa sem "só hoje"; a tela do
@@ -135,25 +136,27 @@ const estiloDe = (html: string) => html.match(/<style>([\s\S]*?)<\/style>/)![1];
 // 04/11: + as regras da /vida (data-checkout-ext / data-so-ext / data-hm-*) — só casam com atributos que o /organizar nunca tem
 const soV2 = /data-lp="v2"|data-so-lp|\.lp2-|BRAÇO v2|data-checkout-ext|data-so-ext|data-hm-|data-oem|\.lp-email-oferta|data-otp|\.lp-topo-fo/; // 11/11: + o painel do topo da /oferta (data-otp / .lp-topo-foto / .lp-topo-fone) — só aparece com html[data-otp="anuncio"]
 
-describe("braço atual = a página de hoje (origin/main 30/10), sem tirar nem pôr", () => {
-  it("o HTML do corpo, tirando o que é só do v2 (e o atributo data-so-lp), é IGUAL ao de hoje", () => {
-    const novo = document.createElement("div");
-    novo.innerHTML = corpoDe(HTML);
+describe("braço atual = a página de hoje, sem tirar nem pôr", () => {
+  /** o que o /organizar no braço atual pinta: sem os templates (cada um só age com o atributo dele), sem o que é só do v2 e da Hotmart */
+  const soDoAtual = (html: string) => {
+    const d = document.createElement("div");
+    d.innerHTML = corpoDe(html);
     // 06/11 (A/B da /oferta): o template da página nova e o script dele só agem com html[data-lpo="nova"]; o resto do corpo não muda
-    const tplNova = novo.querySelector("#lpo-nova")!; tplNova.nextElementSibling!.remove(); tplNova.remove();
     // 11/11 (/simples): idem — o template da LP de uma tela e o script dele só agem com html[data-uma]
-    const tplUma = novo.querySelector("#lp-uma")!; tplUma.nextElementSibling!.remove(); tplUma.remove();
     // 18/11 (/escolha): idem — o template dos 2 planos e o script dele só agem com html[data-pagina="planos"]
-    const tplPl = novo.querySelector("#pl-tpl"); if (tplPl) { tplPl.nextElementSibling!.remove(); tplPl.remove(); }
-    novo.querySelectorAll('[data-so-lp="v2"]').forEach((el) => el.remove());
-    novo.querySelectorAll("[data-so-lp]").forEach((el) => el.removeAttribute("data-so-lp"));
+    for (const id of ["lpo-nova", "lp-uma", "pl-tpl"]) { const t = d.querySelector(`#${id}`); if (t) { t.nextElementSibling!.remove(); t.remove(); } }
+    d.querySelectorAll('[data-so-lp="v2"]').forEach((el) => el.remove());
+    d.querySelectorAll("[data-so-lp]").forEach((el) => el.removeAttribute("data-so-lp"));
     // 04/11 (A/B da /vida): o que é só da Hotmart nunca aparece no /organizar (sem html[data-checkout-ext]); o atributo data-so-ext sai
-    novo.querySelectorAll('[data-so-ext="hotmart"]').forEach((el) => el.remove());
-    novo.querySelectorAll("[data-so-ext]").forEach((el) => el.removeAttribute("data-so-ext"));
-    const velho = document.createElement("div");
-    velho.innerHTML = corpoDe(MAIN);
-    const limpo = (el: HTMLElement) => el.innerHTML.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim();
-    expect(limpo(novo)).toBe(limpo(velho));
+    d.querySelectorAll('[data-so-ext="hotmart"]').forEach((el) => el.remove());
+    d.querySelectorAll("[data-so-ext]").forEach((el) => el.removeAttribute("data-so-ext"));
+    return d.innerHTML.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim();
+  };
+  it("o HTML do corpo, tirando o que é só do v2 (e o atributo data-so-lp), é IGUAL ao de hoje (origin/main 8c2d0df0, no ar)", () => {
+    // 09/12: a régua era o origin/main de 30/10 (src/test/fixtures/landing-atual-30-10.html), que não acompanhou o ?bf=1 nem os 19,90 — o teste
+    // falhava até no origin/main. Agora: o landing.html do ar (8c2d0df0); quem muda a página põe a lista exata do que mudou ao lado da régua
+    const HOJE = readFileSync(resolve(__dirname, "fixtures/landing-main-8c2d0df0.html"), "utf8");
+    expect(soDoAtual(HTML)).toBe(soDoAtual(HOJE));
   });
   it("o CSS de hoje continua inteiro e na ordem; o do v2 fica num bloco só, no fim, e toda regra dele é escopada (html[data-lp=v2] / .lp2-* / [data-so-lp])", () => {
     const [deHoje, doV2] = estiloDe(HTML).split("/* ═════════ BRAÇO v2");
@@ -230,7 +233,8 @@ describe("braço v2 · a 1ª tela: uma frase, UM celular real, um preço, um bot
     const d = html();
     const faixas = [...d.querySelectorAll(".lp-promo")];
     const v2 = faixas.find((f) => f.getAttribute("data-so-lp") === "v2")!;
-    const atual = faixas.find((f) => f.getAttribute("data-so-lp") === "atual")!;
+    // 30/11 (?bf=1, origin/main 8c2d0df0): o braço atual tem 2 faixas — a da Black Friday (data-so-bf, só com ?bf=1) e a de sempre (data-nao-bf)
+    const atual = faixas.find((f) => f.getAttribute("data-so-lp") === "atual" && f.hasAttribute("data-nao-bf"))!;
     expect(v2.querySelector("b")!.textContent).toBe("🔥 ACESSO VITALÍCIO");
     expect(v2.querySelector("span")!.textContent).toBe("· só hoje");
     expect(v2.querySelector("#lp2-promo-data")).not.toBeNull();

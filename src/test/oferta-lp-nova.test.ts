@@ -524,7 +524,8 @@ describe("o conteúdo da página nova", () => {
     expect(so).not.toContain("planner online");
   });
   it("a faixa é a mesma do ar", () => {
-    const ar = d.querySelector('main .lp-promo[data-so-lp="atual"]')!;
+    // 30/11 (?bf=1, origin/main 8c2d0df0): a faixa de sempre é a data-nao-bf (a outra, data-so-bf, só aparece com ?bf=1)
+    const ar = d.querySelector('main .lp-promo[data-so-lp="atual"][data-nao-bf]')!;
     const nova = t.querySelector(".lp-promo")!;
     expect(nova.querySelector("b")!.textContent).toBe(ar.querySelector('b[data-so-oferta="sempre"]')!.textContent);
     expect(nova.querySelector("span")!.textContent).toBe(ar.querySelector("span")!.textContent);

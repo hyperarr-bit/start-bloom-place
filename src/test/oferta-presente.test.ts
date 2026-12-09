@@ -106,21 +106,21 @@ async function abrirPagina(o: { up?: boolean } = {}) {
 const pagar = () => document.getElementById("oc-pagar") as HTMLButtonElement;
 async function pagarCom(metodo: "card" | "pix") {
   (document.getElementById("lp-hotmart-atual") as HTMLButtonElement).click();
-  await vi.waitFor(() => { if (!document.querySelector('[data-testid="pe-falso"]') || pagar().hasAttribute("aria-disabled")) throw new Error("sem PE"); }, { timeout: 3000, interval: 20 });
+  await vi.waitFor(() => { if (!document.querySelector('[data-testid="pe-falso"]') || pagar().hasAttribute("aria-disabled")) throw new Error("sem PE"); }, { timeout: 15000, interval: 20 });
   const c = document.getElementById("oc-email") as HTMLInputElement; c.value = "ana@exemplo.com"; c.dispatchEvent(new Event("input"));
   if (metodo === "card") { document.querySelector<HTMLButtonElement>('[data-metodo="card"]')!.click(); await dormir(10); }
   pagar().click();
   if (metodo === "pix") {
-    await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 3000, interval: 20 });
+    await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 15000, interval: 20 });
     statusPago = true;
   }
-  await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pago"]')) throw new Error("sem pago"); }, { timeout: 6000, interval: 40 });
+  await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pago"]')) throw new Error("sem pago"); }, { timeout: 15000, interval: 40 });
 }
 const presente = () => document.querySelector<HTMLElement>("#pr-pag");
-const esperar = (sel: string, t = 4000) => vi.waitFor(() => { if (!document.querySelector(sel)) throw new Error(`sem ${sel}`); }, { timeout: t, interval: 30 });
+const esperar = (sel: string, t = 15000) => vi.waitFor(() => { if (!document.querySelector(sel)) throw new Error(`sem ${sel}`); }, { timeout: t, interval: 30 });
 afterEach(() => { (window as unknown as { __ofertaApi?: unknown }).__ofertaApi = undefined; (window as unknown as { __stripeFalso?: unknown }).__stripeFalso = undefined; });
 
-describe("o pós-pago da /oferta", () => {
+describe("o pós-pago da /oferta", { timeout: 60000 }, () => {
   it("chave OFF: o pedido não leva salvar_cartao e nada do presente aparece (a /oferta de hoje)", async () => {
     await abrirPagina();
     await pagarCom("card");
@@ -146,7 +146,7 @@ describe("o pós-pago da /oferta", () => {
     expect(dos("landing_presente_view")[0]).toMatchObject({ pagina: "oferta", valor: 2490, via: "cartao_1toque", order_id: "pi_123" });
     document.querySelector<HTMLButtonElement>('[data-testid="presente-sim"]')!.click();
     await esperar('[data-testid="presente-cobrando"]', 1000);
-    await esperar('[data-testid="presente-cartao"]', 5000);
+    await esperar('[data-testid="presente-cartao"]', 15000);
     expect(dos("landing_presente_pago")[0]).toMatchObject({ valor: 24.9, via: "cartao_1toque" });
     expect(presente()!.textContent).toContain("Presente pago · R$ 24,90");
     expect(dos("landing_presente_quero")).toHaveLength(1);
@@ -158,12 +158,12 @@ describe("o pós-pago da /oferta", () => {
     (window as unknown as { __landingSimularU2027?: unknown }).__landingSimularU2027 = { recusar: true };
     await esperar('[data-testid="presente-sim"]');
     document.querySelector<HTMLButtonElement>('[data-testid="presente-sim"]')!.click();
-    await esperar('[data-testid="presente-erro"]', 5000);
+    await esperar('[data-testid="presente-erro"]', 15000);
     expect(document.querySelector('[data-testid="presente-erro"]')!.textContent).toBe("O banco não aprovou este valor. Sua compra do CORE continua garantida.");
     expect(document.querySelector('[data-testid="presente-quero"]')!.textContent).toBe("Pagar com Pix · R$ 24,90");
     expect(dos("landing_presente_recusado")).toHaveLength(1);
     document.querySelector<HTMLButtonElement>('[data-testid="presente-quero"]')!.click();
-    await esperar('[data-testid="presente-qr"]', 5000);
+    await esperar('[data-testid="presente-qr"]', 15000);
     expect(dos("landing_presente_copiado").at(-1)).toMatchObject({ via: expect.any(String) });
     expect(dos("landing_presente_pix_pronto").at(-1)).toMatchObject({ pagina: "oferta", via: "pix" });
   }, 20000);

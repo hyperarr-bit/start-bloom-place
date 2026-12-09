@@ -1,8 +1,9 @@
 /**
  * O ROTEIRO FIXO DO /organizar (08/11, checkout novo do /organizar — novidades-guardadas/2026-11-07/checkout-organizar/SPEC.md §7).
  * Não é teste: é a página de verdade (landing.html + landing.ts) no jsdom, com o Pix SIMULADO (fora do domínio de produção), andando
- * sempre o mesmo caminho e tirando "fotos" do cartão. A fixture src/test/fixtures/organizar-hoje-07-11.json foi gravada com ESTE roteiro
- * ANTES de mexer em qualquer arquivo da página (HEAD 08bc1145: AB_LP ligado + checkout v2 da /oferta, nada do /organizar mexido).
+ * sempre o mesmo caminho e tirando "fotos" do cartão. A fixture foi gravada com ESTE roteiro ANTES de mexer em qualquer arquivo da página
+ * (08/11: HEAD 08bc1145, organizar-hoje-07-11.json; 09/12: regravada numa cópia limpa do origin/main 8c2d0df0, o no ar, como
+ * src/test/fixtures/organizar-hoje-8c2d0df0.json — a de 07/11 não acompanhou o ?bf=1 e falhava até no origin/main).
  *
  * Usado por src/test/organizar-checkout-v2.test.ts: com a chave CHECKOUT_ORG_V2 off (e com ?cko=atual) o roteiro tem de dar a fixture.
  */

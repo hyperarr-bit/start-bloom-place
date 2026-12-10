@@ -2585,9 +2585,17 @@ function abrirStripeOrganizar(email: string | null): void {
   // rodada 4 (crítica r3 oferta-pix-pos MÉDIA): com um Pix guardado neste aparelho (e o servidor não disse "pago" nem "vencido"), a camada abre
   // NELE — a mesma ref e o mesmo PI: o servidor devolve o mesmo QR (ou o pago), nunca um pedido novo. A camada assume a espera (o vigiar dela).
   const guardado = voltaPix?.ped ?? null;
+  // 09/12 (conferência final, MÉDIA): só reabre o Pix guardado se o e-mail de agora for o DELE. Trocou o e-mail (ou o guardado não tem e
+  // digitou um) → pedido novo, senão ela pagava o QR velho, o acesso saía no e-mail velho e o "Pronto!" mandava entrar com o novo.
+  const normal = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+  const trocouEmail = !!(guardado && email && normal(guardado.email) !== normal(email));
   pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
-  void carregarStripeCheckout().then((m) => { if (guardado) m.semearPedidoNaAba("organizar", guardado); return m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar()); })
+  void carregarStripeCheckout().then((m) => {
+    if (guardado && trocouEmail) { m.esquecerPedidoNaAba("organizar", guardado.ref); evento("landing_stripe_volta_email_trocado", {}); }
+    else if (guardado) m.semearPedidoNaAba("organizar", guardado);
+    return m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar());
+  })
     .catch(() => { evento("landing_erro", { onde: "chunk_stripe_organizar" }); erroChunkOrg = true; erroPix = ERRO_CHUNK_ORG; render(); });
 }
 document.addEventListener("click", (e) => {

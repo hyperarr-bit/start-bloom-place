@@ -1439,6 +1439,16 @@ export function semearPedidoNaAba(prefixo: string, ped: { ref: string; pi: strin
   if (!est || (est.ref !== ped.ref && est.fase === "form" && !est.pix)) est = { fase: "form", ref: ped.ref, pi: ped.pi, clientSecret: null, metodo: "pix", pix: null, email: est?.email ?? "", cpf: est?.cpf ?? "" };
 }
 
+/** 09/12 (conferência final, MÉDIA): ela voltou com um Pix guardado e TROCOU o e-mail → esquece aquele pedido nesta aba (sessionStorage e, se
+ *  for o da camada, o estado em memória) pra o próximo "Pagar" nascer numa ref nova, com o e-mail novo no PI. O Pix velho não é cancelado:
+ *  vence sozinho em 30 min; se for pago, o webhook libera o e-mail que está nele. Pedido já pago fica como está. */
+export function esquecerPedidoNaAba(prefixo: string, ref: string): void {
+  try {
+    if (sessionStorage.getItem(`${prefixo}-stripe-ref`) === ref) { sessionStorage.removeItem(`${prefixo}-stripe-ref`); sessionStorage.removeItem(`${prefixo}-stripe-pi`); }
+  } catch { /* sem storage: o estado abaixo basta */ }
+  if (est && est.ref === ref && est.fase !== "pago" && !aberta) { pararVigia(); est = null; ultimaCriacao = null; }
+}
+
 /** X / Esc: fecha pelo histórico (o "voltar" do navegador também fecha, sem sair do site) */
 function pedirFechar(via: string) {
   opc?.evento("landing_stripe_fechado", { via, fase: est?.fase ?? null });

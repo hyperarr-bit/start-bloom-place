@@ -644,6 +644,25 @@ describe("rodada 4 · voltou com um Pix da Stripe gerado neste aparelho (a aba r
     expect(faixaPix()).toBeNull();
   });
 
+  it("09/12 · OUTRA sessão com o Pix ESPERANDO e ela TROCA o e-mail antes do 'Pagar': pedido NOVO (ref nova, e-mail novo no PI) — nunca o Pix do e-mail velho", async () => {
+    zerarServidor();
+    await abrirPagina({ api: apiDoServidor() });
+    await gerarPixSemPagar("ana.um@exemplo.com");
+    const ref = sessionStorage.getItem("organizar-stripe-ref")!;
+    await paginaSumiu();
+    await abrirPagina({ outraAba: true, api: apiDoServidor() });
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa do pix"); }, { timeout: 30000, interval: 50 });
+    campo().value = "ana.dois@exemplo.com";
+    campo().dispatchEvent(new Event("input", { bubbles: true }));
+    criadas = [];
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click();
+    await vi.waitFor(() => { if (!criadas.length) throw new Error("sem pedido"); }, { timeout: 30000, interval: 20 });
+    expect(refsCriadas()).not.toContain(ref);
+    expect(sessionStorage.getItem("organizar-stripe-ref")).not.toBe(ref);
+    expect(eventos().some((e) => e.nome === "landing_stripe_volta_email_trocado")).toBe(true);
+    expect(faixaPix()).toBeNull();
+  });
+
   it("ESPERANDO e ela fica na página: o pagamento cai (a cada 5 s) → 'Pronto!' sozinho (landing_stripe_volta {estado: pago, depois_de_esperar})", async () => {
     zerarServidor();
     await abrirPagina({ api: apiDoServidor() });

@@ -5,7 +5,7 @@
  *  - "se eu cadastrar uma receita com data do mês seguinte, por que ela já conta no mês atual?"
  *    (iPhone 1.0.22; mais 3 pedidos de receita prevista)
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { UserDataContext, UserDataContextType } from "@/hooks/use-user-data";
@@ -91,6 +91,9 @@ describe("Importar fatura do Nubank", () => {
 
 describe("Receita com data de mês futuro", () => {
   const hoje = new Date(2026, 10, 1); // 1º/11/2026
+  // o relógio do teste fica em 1º/11/2026: sem isso, a partir de dezembro de 2026 o "mês futuro" virava o mês atual e o teste quebrava sozinho
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(hoje); });
+  afterEach(() => { vi.useRealTimers(); });
 
   it("vai pra planilha do mês dela, etiquetada com o perfil, e não soma no mês atual", () => {
     const store = criarStore();

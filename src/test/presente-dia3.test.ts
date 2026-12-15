@@ -8,7 +8,7 @@
  *   · a página pelo token: o Pix pv149 de 24 h, 1 por conta (a 2ª abertura devolve o mesmo), pago → o código do cartão;
  *     o pedido de outra conta não vale; o webhook atrasado → confere na Asaas e cria o código (idempotente).
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -300,16 +300,20 @@ describe("a página pelo token (estadoDia3)", () => {
   });
 
   it("pago (o webhook criou o código) → { pago, codigo } pro cartão; o nome só pelo token de quem comprou", async () => {
-    const { admin, tabelas, tok } = await preparar();
-    const qr = qrFalso();
-    const r1 = await estadoDia3(admin, { t: tok, gerar: true, criarQr: qr.criar, agora: () => AGORA });
-    const pedido = pedidoDe(r1) as string;
-    tabelas.presentes.push({ codigo: "PRESENTE", comprador_id: "ana", pedido, valor_centavos: 1490, de_nome: null, resgatado_por: null, resgatado_em: null });
-    expect(await estadoDia3(admin, { t: tok, pedido, criarQr: qr.criar })).toEqual({ ok: true, pago: true, pedido, codigo: "PRESENTE", de: null, resgatado: false });
-    // mesmo sem a página mandar o pedido (recarregou sem estado): o guardado da conta acha
-    expect((await estadoDia3(admin, { t: tok, criarQr: qr.criar })).ok).toBe(true);
-    expect(await nomeDia3(admin, { t: tok, pedido, nome: "Ana <b>" })).toEqual({ ok: true, de: "Ana b" });
-    expect(await nomeDia3(admin, { t: "Z".repeat(32), pedido, nome: "Outro" })).toEqual({ ok: false });
+    // relógio fixo no AGORA do teste: o token tem validade, e com o relógio real ele venceu e o teste quebrava sozinho
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(AGORA);
+    try {
+      const { admin, tabelas, tok } = await preparar();
+      const qr = qrFalso();
+      const r1 = await estadoDia3(admin, { t: tok, gerar: true, criarQr: qr.criar, agora: () => AGORA });
+      const pedido = pedidoDe(r1) as string;
+      tabelas.presentes.push({ codigo: "PRESENTE", comprador_id: "ana", pedido, valor_centavos: 1490, de_nome: null, resgatado_por: null, resgatado_em: null });
+      expect(await estadoDia3(admin, { t: tok, pedido, criarQr: qr.criar })).toEqual({ ok: true, pago: true, pedido, codigo: "PRESENTE", de: null, resgatado: false });
+      // mesmo sem a página mandar o pedido (recarregou sem estado): o guardado da conta acha
+      expect((await estadoDia3(admin, { t: tok, criarQr: qr.criar })).ok).toBe(true);
+      expect(await nomeDia3(admin, { t: tok, pedido, nome: "Ana <b>" })).toEqual({ ok: true, de: "Ana b" });
+      expect(await nomeDia3(admin, { t: "Z".repeat(32), pedido, nome: "Outro" })).toEqual({ ok: false });
+    } finally { vi.useRealTimers(); }
   });
 });
 

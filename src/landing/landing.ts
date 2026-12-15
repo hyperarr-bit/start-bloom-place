@@ -189,8 +189,24 @@ const ORG_STRIPE_FORCADO = !!w.__landing?.org_stripe_forcado;
 /** 23/11 (dono: "troca o /tudo e o /organizar para 19,90"): o /organizar pagando pela Stripe vende a R$ 19,90 (o servidor cobra 1990 na
  *  página "organizar"). Só com ORG_STRIPE: o /simples, o /tiktok e o caminho do Asaas seguem 27,90 (o HTML é o mesmo, por isso a troca
  *  do texto é aqui, no navegador, e só nesta página). */
-const PRECO_ORG_CENTAVOS = 1990;
-if (ORG_STRIPE) {
+/** 14/12 (dono: campanha de Natal, "promoção limitada estilo Black", R$ 27,90 vitalício; o <head> do landing.html põe html[data-natal="on"]
+ *  só com ?natal=1 — ou a aba que já chegou com ele —, só no /organizar e só até NATAL_ATE). Com o Natal, o /organizar pela Stripe vende a
+ *  R$ 27,90 de verdade: o pedido vai pra linha "p2027" do servidor (stripe-lp27-criar cobra 2790; o webhook libera 2790 nela; a /2027 já
+ *  vendeu por ela), com a ref "natal-<uuid>" (a marca da venda de Natal no stripe_order_created e no stripe_venda) e o pedido da aba e do
+ *  aparelho guardados À PARTE do de 19,90 (prefixo "natal"; o Pix guardado leva a página) — um Pix de 19,90 nunca reabre no Natal, nem o
+ *  contrário. O HTML já diz 27,90: a troca do texto pra 19,90 abaixo não roda. Os eventos landing_* saem com pagina "natal" (o funil
+ *  "organizar" do /vendas não mistura). Sem o Natal: NADA muda (o mesmo 1990, "organizar", a mesma ref, as mesmas chaves). */
+const NATAL = ORG_STRIPE && document.documentElement.getAttribute("data-natal") === "on";
+const PRECO_ORG_CENTAVOS = NATAL ? 2790 : 1990;
+/** a linha da tabela de ofertas do servidor (supabase/functions/_shared/stripe-ofertas.ts) que cobra este pedido */
+const PAGINA_ORG: "organizar" | "p2027" = NATAL ? "p2027" : "organizar";
+/** o prefixo das chaves do pedido NA ABA (sessionStorage <prefixo>-stripe-ref / -pi) */
+const PREFIXO_ORG = NATAL ? "natal" : "organizar";
+if (document.documentElement.getAttribute("data-natal") === "on") {
+  // a data do fim da promoção (NATAL_ATE do <head>) nas 3 linhas de Natal; o HTML já vem com a de hoje (25/12) se isto falhar
+  try { const ate = String((window as unknown as { __natalAte?: unknown }).__natalAte ?? ""); if (/^\d{2}\/\d{2}$/.test(ate)) document.querySelectorAll("[data-natal-ate]").forEach((el) => { el.textContent = ate; }); } catch { /* noop */ }
+}
+if (ORG_STRIPE && !NATAL) {
   VALOR_OFERTA.LN_sempre279 = PRECO_ORG_CENTAVOS / 100;
   try {
     const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -310,7 +326,7 @@ const contextoAtribuicao = () => ({ landing_session_id: sessao, landing_device_i
 export function evento(nome: string, dados: Record<string, unknown> = {}): void {
   // O listener delegado registra uma vez também os links criados pelo checkout/upsells.
   if (nome === "landing_loja" && !dados.link_click_id) return;
-  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
+  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: NATAL ? "natal" : "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
   listaDeEventos.push({ nome, ...corpo });
   if (!PRODUCAO) return;
   try {
@@ -983,7 +999,9 @@ let jaTem: MarcaCompra | null = null;
 /** o "já tem" veio da saída do 2027 pelo link do e-mail (o "Não fui eu que comprei" não aparece: ela abriu o e-mail da compra) */
 let jaTemDoLink = false;
 /** 09/12 rodada 4: o Pix da Stripe guardado neste aparelho que a página está conferindo (a volta por outro caminho; ver "VOLTOU COM UM PIX") */
-let voltaPix: { ped: PixStripe; ate: number; timer: number | null; conferindo: boolean } | null = null;
+/** outroPreco (14/12): o Pix guardado é da OUTRA página (um de 19,90 do /organizar numa visita de Natal, ou um de Natal numa visita sem o
+ *  Natal). Só o "pago" vale ("Você já tem o CORE"); esperando não vira faixa nem reabre (pagar aquele QR seria pagar o outro preço). */
+let voltaPix: { ped: PixStripe; ate: number; timer: number | null; conferindo: boolean; outroPreco?: boolean } | null = null;
 // comprou antes do marcador existir (o estado do Pix ainda guarda a compra): marca agora
 if (estado.pago) { try { if (!lerCompra()) marcarCompra({ oferta: estado.pago.oferta, email: estado.email ?? estado.emailPix }); } catch { /* noop */ } }
 
@@ -2570,11 +2588,12 @@ const eventoOrganizar: typeof evento = (nome, dados) => {
 /** 22/11 (ORGANIZAR_STRIPE): as opções do checkout Stripe do /organizar — só 27,90, Pix marcado + cartão à vista (sem parcelas, sem CPF),
  *  o Pix "copiar primeiro" no Android e a medição da carteira (Apple/Google Pay — só mede, nada aparece). Sem presente, sem indique. */
 const opcoesOrganizar = () => ({
-  pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: PRECO_ORG_CENTAVOS, pagina: "organizar" as const, storagePrefix: "organizar", parcelasMax: 1, pedeCpf: false,
+  pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: PRECO_ORG_CENTAVOS, pagina: PAGINA_ORG, storagePrefix: PREFIXO_ORG, parcelasMax: 1, pedeCpf: false,
+  ...(NATAL ? { prefixoRef: "natal" } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); sem o Natal, a ref de sempre
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
   evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
-  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(p),
+  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(NATAL ? { ...p, pagina: PAGINA_ORG } : p), // 14/12: o do Natal leva a página
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
  *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na
@@ -2584,7 +2603,7 @@ function abrirStripeOrganizar(email: string | null): void {
   if (erroChunkOrg) { erroChunkOrg = false; erroPix = null; render(); }
   // rodada 4 (crítica r3 oferta-pix-pos MÉDIA): com um Pix guardado neste aparelho (e o servidor não disse "pago" nem "vencido"), a camada abre
   // NELE — a mesma ref e o mesmo PI: o servidor devolve o mesmo QR (ou o pago), nunca um pedido novo. A camada assume a espera (o vigiar dela).
-  const guardado = voltaPix?.ped ?? null;
+  const guardado = voltaPix && !voltaPix.outroPreco ? voltaPix.ped : null; // 14/12: um Pix de OUTRO preço (19,90 × Natal 27,90) nunca reabre aqui
   // 09/12 (conferência final, MÉDIA): só reabre o Pix guardado se o e-mail de agora for o DELE. Trocou o e-mail (ou o guardado não tem e
   // digitou um) → pedido novo, senão ela pagava o QR velho, o acesso saía no e-mail velho e o "Pronto!" mandava entrar com o novo.
   const normal = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
@@ -2592,8 +2611,8 @@ function abrirStripeOrganizar(email: string | null): void {
   pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
   void carregarStripeCheckout().then((m) => {
-    if (guardado && trocouEmail) { m.esquecerPedidoNaAba("organizar", guardado.ref); evento("landing_stripe_volta_email_trocado", {}); }
-    else if (guardado) m.semearPedidoNaAba("organizar", guardado);
+    if (guardado && trocouEmail) { m.esquecerPedidoNaAba(PREFIXO_ORG, guardado.ref); evento("landing_stripe_volta_email_trocado", {}); }
+    else if (guardado) m.semearPedidoNaAba(PREFIXO_ORG, guardado);
     return m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar());
   })
     .catch(() => { evento("landing_erro", { onde: "chunk_stripe_organizar" }); erroChunkOrg = true; erroPix = ERRO_CHUNK_ORG; render(); });
@@ -3036,8 +3055,13 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
   v.conferindo = false;
   if (voltaPix !== v || jaTem || estado.fase !== "oferta") return; // parou enquanto perguntava (abriu a camada, pagou nela…)
   const e = estadoDoPixGuardado(r);
-  if (primeira) {
-    let mesmaAba = false; try { mesmaAba = sessionStorage.getItem("organizar-stripe-ref") === v.ped.ref; } catch { /* sem storage */ }
+  if (v.outroPreco) {
+    // 14/12: o Pix guardado é do outro preço. Pago → a mesma volta de sempre ("Você já tem o CORE" + "Pronto!"). Qualquer outra coisa: a página
+    // segue na oferta DESTA visita, sem faixa, sem semear o pedido na aba; o guardado fica (a visita do preço dele ainda o reconhece).
+    if (primeira) evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: false, tem_email: !!v.ped.email, outro_preco: true });
+    if (e !== "pago") { pararVoltaPix(); return; }
+  } else if (primeira) {
+    let mesmaAba = false; try { mesmaAba = sessionStorage.getItem(`${PREFIXO_ORG}-stripe-ref`) === v.ped.ref; } catch { /* sem storage */ }
     evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: mesmaAba, tem_email: !!v.ped.email });
   } else if (e === "pago" || e === "vencido") evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, depois_de_esperar: true });
   if (e === "pago") {
@@ -3051,7 +3075,7 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
     esquecerPixStripe();
     document.getElementById("pc-faixa-pix")?.remove();
   } else if (e === "esperando" && primeira && mod) {
-    mod.semearPedidoNaAba("organizar", v.ped); // o "Pagar" do cartão também cai neste Pix
+    mod.semearPedidoNaAba(PREFIXO_ORG, v.ped); // o "Pagar" do cartão também cai neste Pix
     const ped = v.ped;
     void import("./pos-compra-app").then((pc) => {
       if (voltaPix !== v || jaTem || estado.fase !== "oferta") return;
@@ -3073,7 +3097,7 @@ if (ORG_STRIPE && estado.fase === "oferta" && !jaTem && !jaTemDoLink && !u27Reto
   if (ped && !compraNaAba) {
     const campo = document.getElementById("lp-email-antes") as HTMLInputElement | null;
     if (campo && !campo.value && ped.email) campo.value = ped.email;
-    voltaPix = { ped, ate: ped.em + 35 * 60e3, timer: null, conferindo: false };
+    voltaPix = { ped, ate: ped.em + 35 * 60e3, timer: null, conferindo: false, ...((ped.pagina ?? "organizar") !== PAGINA_ORG ? { outroPreco: true } : {}) };
     void conferirVoltaPix(true);
   }
 }

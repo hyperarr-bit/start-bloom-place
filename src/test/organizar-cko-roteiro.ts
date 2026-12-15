@@ -10,9 +10,11 @@
 import { vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { semNatal } from "./natal-1512";
 
 const raiz = resolve(__dirname, "../..");
-export const HTML = readFileSync(resolve(raiz, "landing.html"), "utf8");
+/** 14/12: sem os trechos do Natal (./natal-1512.ts) — a fixture é de antes dele; organizar-natal.test.ts confere que, sem o ?natal=1, dá no mesmo */
+export const HTML = semNatal(readFileSync(resolve(raiz, "landing.html"), "utf8"));
 export const CORPO = HTML.match(/<body>([\s\S]*)<\/body>/)![1].replace(/<script type="module"[^>]*><\/script>/, "");
 
 export type Lp = "atual" | "v2";

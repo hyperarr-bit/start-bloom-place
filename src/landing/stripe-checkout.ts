@@ -67,6 +67,9 @@ export type OpcoesCheckout = {
    *  Sem isto: a camada de sempre, nada muda. */
   montarEm?: HTMLElement;
   storagePrefix?: string;
+  /** 14/12 (Natal no /organizar): a ref NOVA desta aba nasce "<prefixoRef>-<uuid>" (a marca da venda no stripe_order_created/stripe_venda).
+   *  Só letras minúsculas (até 12). Sem isto: a ref de sempre (só o uuid). */
+  prefixoRef?: string;
   /** Server-owned catalog key; no client amount is trusted by stripe-criar. */
   pagina?: "oferta" | "lp27" | "tudo" | "dia" | "organizar" | "p2027";
   /** 22/11 (AB_PRECO_OFERTA, só /oferta): o braço de preço (2790 | 4790 | 6790). Vai no pedido como braco_preco (o servidor só aceita os 3 e
@@ -165,7 +168,8 @@ function guardarEmail(ref: string, email: string) { if (!guardaEmail() || !EMAIL
 /** a ref do pedido nesta aba (a mesma se a pessoa fecha e reabre — o servidor não cria 2 PaymentIntents) */
 function refDaAba(): string {
   try { const r = sessionStorage.getItem(chaveRef()); if (r && /^[A-Za-z0-9-]{8,64}$/.test(r)) return r; } catch { /* noop */ }
-  const r = novoId();
+  const pre = opc?.prefixoRef && /^[a-z]{1,12}$/.test(opc.prefixoRef) ? opc.prefixoRef : null;
+  const r = pre ? `${pre}-${novoId()}` : novoId();
   try { sessionStorage.setItem(chaveRef(), r); } catch { /* fica no heap */ }
   return r;
 }

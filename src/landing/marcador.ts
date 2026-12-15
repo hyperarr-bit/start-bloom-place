@@ -125,31 +125,39 @@ export function lerPixVivo(agora: number = Date.now()): PixNoCookie | null {
 export const COOKIE_PIX_STRIPE = "core_ln_pix_st";
 export const CHAVE_PIX_STRIPE = "landing-pix-stripe-v1";
 export const VIDA_PIX_STRIPE_MS = 24 * 3600e3;
-export type PixStripe = { ref: string; pi: string; email: string | null; em: number };
+/** pagina (14/12, Natal): a linha do servidor que cobra o pedido — ausente = "organizar" (R$ 19,90, o de sempre) ou "p2027" (o Natal,
+ *  R$ 27,90). A página só reabre o Pix guardado do MESMO preço da visita. */
+export type PixStripe = { ref: string; pi: string; email: string | null; em: number; pagina?: string };
+const PAGINA_PIX_OK = /^[a-z0-9_]{1,24}$/;
+const PAGINA_PIX_PADRAO = "organizar";
 const REF_STRIPE_OK = /^[A-Za-z0-9-]{8,64}$/;
 const PI_STRIPE_OK = /^pi_[A-Za-z0-9]{1,80}$/;
 
 /** Guarda o Pix da Stripe recém-gerado (o e-mail só no localStorage). */
-export function gravarPixStripe(p: { ref: string; pi: string; email?: string | null }, agora: number = Date.now()): void {
+export function gravarPixStripe(p: { ref: string; pi: string; email?: string | null; pagina?: string }, agora: number = Date.now()): void {
   if (!REF_STRIPE_OK.test(p.ref) || !PI_STRIPE_OK.test(p.pi)) return;
   const email = p.email && EMAIL_COOKIE_OK.test(p.email.trim().toLowerCase()) ? p.email.trim().toLowerCase() : null;
-  gravarCookie(COOKIE_PIX_STRIPE, JSON.stringify({ r: p.ref, p: p.pi, t: agora }), Math.floor(VIDA_PIX_STRIPE_MS / 1000));
-  gravarLs(CHAVE_PIX_STRIPE, JSON.stringify({ v: 1, ref: p.ref, pi: p.pi, email, em: agora }));
+  // 14/12: a página só vai junto quando NÃO é a de sempre (o /organizar de 19,90 grava exatamente o que gravava antes)
+  const g = p.pagina && p.pagina !== PAGINA_PIX_PADRAO && PAGINA_PIX_OK.test(p.pagina) ? p.pagina : null;
+  gravarCookie(COOKIE_PIX_STRIPE, JSON.stringify({ r: p.ref, p: p.pi, t: agora, ...(g ? { g } : {}) }), Math.floor(VIDA_PIX_STRIPE_MS / 1000));
+  gravarLs(CHAVE_PIX_STRIPE, JSON.stringify({ v: 1, ref: p.ref, pi: p.pi, email, em: agora, ...(g ? { pagina: g } : {}) }));
 }
+/** a página guardada (só existe quando não é a de sempre: o guardado do /organizar de 19,90 volta exatamente como antes) */
+const paginaPix = (x: unknown): { pagina?: string } => (typeof x === "string" && x !== PAGINA_PIX_PADRAO && PAGINA_PIX_OK.test(x) ? { pagina: x } : {});
 
 /** O Pix da Stripe deste aparelho (localStorage primeiro — tem o e-mail; senão o cookie). null: não há, passou de 24 h ou estragou. */
 export function lerPixStripe(agora: number = Date.now()): PixStripe | null {
   const vale = (em: unknown) => typeof em === "number" && agora - em < VIDA_PIX_STRIPE_MS && em - agora < 10 * 60e3;
   try {
-    const b = JSON.parse(lerLs(CHAVE_PIX_STRIPE) || "null") as { v?: number; ref?: unknown; pi?: unknown; email?: unknown; em?: unknown } | null;
+    const b = JSON.parse(lerLs(CHAVE_PIX_STRIPE) || "null") as { v?: number; ref?: unknown; pi?: unknown; email?: unknown; em?: unknown; pagina?: unknown } | null;
     if (b && b.v === 1 && typeof b.ref === "string" && REF_STRIPE_OK.test(b.ref) && typeof b.pi === "string" && PI_STRIPE_OK.test(b.pi) && vale(b.em)) {
-      return { ref: b.ref, pi: b.pi, email: typeof b.email === "string" && EMAIL_COOKIE_OK.test(b.email) ? b.email : null, em: b.em as number };
+      return { ref: b.ref, pi: b.pi, email: typeof b.email === "string" && EMAIL_COOKIE_OK.test(b.email) ? b.email : null, em: b.em as number, ...paginaPix(b.pagina) };
     }
   } catch { /* estragado: tenta o cookie */ }
   try {
-    const c = JSON.parse(lerCookie(COOKIE_PIX_STRIPE) || "null") as { r?: unknown; p?: unknown; t?: unknown } | null;
+    const c = JSON.parse(lerCookie(COOKIE_PIX_STRIPE) || "null") as { r?: unknown; p?: unknown; t?: unknown; g?: unknown } | null;
     if (c && typeof c.r === "string" && REF_STRIPE_OK.test(c.r) && typeof c.p === "string" && PI_STRIPE_OK.test(c.p) && vale(c.t)) {
-      return { ref: c.r, pi: c.p, email: null, em: c.t as number };
+      return { ref: c.r, pi: c.p, email: null, em: c.t as number, ...paginaPix(c.g) };
     }
   } catch { /* nada guardado */ }
   return null;

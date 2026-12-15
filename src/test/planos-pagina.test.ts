@@ -132,7 +132,8 @@ describe("as rotas e o HTML", () => {
       // 09/12 (o gate "testes da landing verdes"): desde o ?bf=1 (30/11, origin/main 8c2d0df0) o braço atual tem 2 faixas no topo — a da Black
       // Friday (data-so-bf) e a de sempre (data-nao-bf). O script põe a faixa da /escolha depois da 1ª (como o querySelector), e as 2 ficam
       // escondidas na /escolha: a dela aparece no mesmo lugar de antes. Toda outra peça continua com 1 alvo só.
-      if (sel === '.lp-promo[data-so-lp="atual"]') { expect(alvos).toHaveLength(2); expect(alvos[0].hasAttribute("data-so-bf")).toBe(true); expect(alvos[1].hasAttribute("data-nao-bf")).toBe(true); }
+      // 14/12: + a faixa do Natal (data-so-natal, entre as duas; escondida fora do /organizar?natal=1 — o <head> do Natal só roda no /organizar)
+      if (sel === '.lp-promo[data-so-lp="atual"]') { expect(alvos).toHaveLength(3); expect(alvos[0].hasAttribute("data-so-bf")).toBe(true); expect(alvos[1].hasAttribute("data-so-natal")).toBe(true); expect(alvos[2].hasAttribute("data-nao-bf")).toBe(true); }
       else expect(alvos).toHaveLength(1);
       alvos[0].after(p.cloneNode(true)); // na ordem: uma peça pode ir depois da anterior
     }

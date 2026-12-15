@@ -26,9 +26,11 @@ import { resolve } from "node:path";
 import { bracoCheckoutDoAparelho, bracoLpDoAparelho, bracoLpDoHtml } from "@/landing/regras";
 import { carregarComRetry } from "@/landing/carregar";
 import { consertar, HTML_HOJE } from "./consertos-0912";
+import { semNatal } from "./natal-1512";
 
 const raiz = resolve(__dirname, "../..");
-const HTML = readFileSync(resolve(raiz, "landing.html"), "utf8");
+// 14/12: sem os trechos do Natal (./natal-1512.ts; só aparecem com ?natal=1 — organizar-natal.test.ts confere que sem ele dá no mesmo)
+const HTML = semNatal(readFileSync(resolve(raiz, "landing.html"), "utf8"));
 const MAIN = readFileSync(resolve(__dirname, "fixtures/landing-atual-30-10.html"), "utf8");
 
 /* ───────── o script do <head>, rodado num ambiente falso (com cookie) ───────── */

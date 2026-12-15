@@ -1401,9 +1401,45 @@
       .lp-bf-2 s { opacity: .6; margin-right: 3px; }
       .lp-bf-2 b { color: #f6b8d6; font-weight: 800; }
     </style>
+    <script>
+      // 14/12 (dono, 19h50: "campanha de Natal, promoção limitada estilo Black, conta Street"): NATAL no /organizar, a R$ 27,90.
+      // Só quem chega com ?natal=1 (o link do anúncio de Natal) vê a faixa de Natal no topo, o selo no cartão do preço e paga R$ 27,90: o
+      // landing.ts cria o pedido na linha "p2027" do servidor (stripe-lp27-criar, que cobra 2790 e já vendeu pela /2027) — nenhum deploy.
+      // Sem o parâmetro, ou depois de NATAL_ATE (inclusive, horário de Brasília): a página de hoje, IDÊNTICA (R$ 19,90).
+      // Fica na aba (sessionStorage) pra voltar do banco com o mesmo preço. Rollback: NATAL = "off". Mudar o prazo: NATAL_ATE ("AAAA-MM-DD").
+      (function () {
+        var NATAL = "on";
+        var NATAL_ATE = "2026-12-25";
+        if (NATAL !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3 (sem horário de verão desde 2019)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(NATAL_ATE) || hoje > NATAL_ATE) return;
+        var natal = false;
+        try { natal = new URLSearchParams(location.search).get("natal") === "1"; if (natal) sessionStorage.setItem("lp-natal", "1"); else natal = sessionStorage.getItem("lp-natal") === "1"; } catch (e) {}
+        if (!natal) return;
+        document.documentElement.setAttribute("data-natal", "on");
+        document.documentElement.removeAttribute("data-bf"); // um ?bf=1 velho nesta aba: o Natal manda (a faixa da Black dizia 19,90)
+        window.__natalAte = NATAL_ATE.slice(8, 10) + "/" + NATAL_ATE.slice(5, 7);
+      })();
+    </script>
+    <style>
+      /* só no braço "atual" (a página de hoje); o v2 forçado (?lp=v2) e a oferta "ano" não têm Natal */
+      [data-so-natal] { display: none !important; }
+      html[data-natal="on"][data-lp="atual"][data-oferta="sempre"] [data-so-natal] { display: revert !important; }
+      html[data-natal="on"][data-lp="atual"][data-oferta="sempre"] .lp-promo[data-so-natal] { display: flex !important; }
+      html[data-natal="on"][data-lp="atual"][data-oferta="sempre"] .lp-promo[data-nao-bf],
+      html[data-natal="on"][data-lp="atual"][data-oferta="sempre"] .lp-card-faixa > span[data-nao-bf],
+      html[data-natal="on"][data-lp="atual"][data-oferta="sempre"] .lp-ancora[data-so-lp="atual"]:not([data-so-natal]) { display: none !important; }
+      html[data-natal="on"] .lp-promo[data-so-natal] { height: auto; padding: 9px 12px 10px; flex-direction: column; gap: 1px; background: var(--grafite); letter-spacing: 0; border-bottom: 2px solid var(--magenta); }
+      .lp-natal-1 { font-size: 14px; font-weight: 900; letter-spacing: .16em; }
+      .lp-natal-1 i { font-style: normal; color: #f6b8d6; }
+      .lp-natal-2 { font-size: 12.5px; font-weight: 600; opacity: .95; }
+      .lp-natal-2 s { opacity: .6; margin-right: 3px; }
+      .lp-natal-2 b { color: #f6b8d6; font-weight: 800; }
+    </style>
     <main class="lp" id="lp">
       <!-- ═════════ 1. TOPO ═════════ -->
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-bf><span class="lp-bf-1">BLACK <i>FRIDAY</i> 🤍</span><span class="lp-bf-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 19,90</b> · só hoje<b id="lp-bf-data"></b></span><script>try { document.getElementById("lp-bf-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
+      <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-natal-ate>25/12</b></span></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-nao-bf><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
       <!-- 30/10 (v2): a faixa sem "só hoje, DD/MM" (a data mudava sozinha todo dia = promoção eterna; risco CDC art. 37 e política da Meta). Só o que é verdade. -->
       <div class="lp-promo" role="note" data-so-lp="v2"><!-- 30/10 noite (dono, testando no iPhone): "o cabeçalho fica melhor como tá hoje no ar, com a copy do dia" — a mesma faixa do braço atual (🔥 ACESSO VITALÍCIO · só hoje, DD/MM), decisão dele --><b>🔥 ACESSO VITALÍCIO</b> <span>· só hoje<b id="lp2-promo-data"></b></span><script>try { document.getElementById("lp2-promo-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
@@ -1697,12 +1733,13 @@
       <!-- ═════════ 6–8. OFERTA + PIX + DEPOIS DE PAGAR ═════════ -->
       <section class="lp-oferta" id="oferta" data-bloco="oferta">
         <div class="lp-card" id="lp-card" data-fase="oferta">
-          <div class="lp-card-faixa"><span data-so-lp="atual" data-nao-bf>Oferta especial · hoje</span><span data-so-lp="atual" data-so-bf>Black Friday 🤍 · hoje</span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
+          <div class="lp-card-faixa"><span data-so-lp="atual" data-nao-bf>Oferta especial · hoje</span><span data-so-lp="atual" data-so-bf>Black Friday 🤍 · hoje</span><span data-so-lp="atual" data-so-natal>Natal 🎄 · até <span data-natal-ate>25/12</span></span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
           <!-- r1: a faixa do v2 sem "sem renovação" (repetia o "Nada é cobrado depois" 3 linhas abaixo). r2 (oferta 2): "Acesso vitalício" repetia o "Vitalício por" 3 linhas abaixo —
                a faixa diz o que o cartão não diz: "CORE · as 16 áreas da vida" (o "16" do anúncio, que o título A não tem) -->
           <div class="lp-card-corpo">
             <div class="lp-so-oferta">
               <p class="lp-ancora" data-so-lp="atual"><s>De R$ 97,90 por ano</s> Só hoje</p>
+              <p class="lp-ancora" data-so-lp="atual" data-so-natal><s>De R$ 97,90 por ano</s> Só até <span data-natal-ate>25/12</span></p>
               <!-- v3 (30/10): SEM âncora de preço no v2 — 2º número competindo com o 27,90, "é outro app?", e vira falsa se o teste
                    97,90 × 119,90 da 1.0.18 ligar (SINTESE.md §3). DECISÃO DO DONO: se quiser, 1 linha removível aqui, um
                    p.lp-ancora com data-so-lp="v2" e o texto "Anual na App Store: R$ 97,90". -->

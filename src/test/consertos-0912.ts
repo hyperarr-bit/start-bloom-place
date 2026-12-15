@@ -9,9 +9,12 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { semNatal } from "./natal-1512";
 
 const raiz = resolve(__dirname, "../..");
-export const HTML_NOVO = readFileSync(resolve(raiz, "landing.html"), "utf8");
+/** 14/12: o landing.html SEM os trechos do Natal (./natal-1512.ts; escondidos fora do ?natal=1). A página com eles, sem o Natal, = esta:
+ *  src/test/organizar-natal.test.ts confere (corpo depois do script, texto visível, eventos, pedido, Purchase). */
+export const HTML_NOVO = semNatal(readFileSync(resolve(raiz, "landing.html"), "utf8"));
 /** o landing.html do origin/main 8c2d0df0 (no ar em 06–09/12) */
 export const HTML_HOJE = readFileSync(resolve(__dirname, "fixtures/landing-main-8c2d0df0.html"), "utf8");
 

@@ -3,7 +3,7 @@ import { gerarCanvasEMedir } from "@/components/conquistas/gerar-imagem";
 import type { Roteiro } from "@/components/conquistas/video/camadas";
 import { codificarRoteiro, type EtapaVideo, type VideoGerado } from "@/components/conquistas/video/gerar-video";
 import { suporteVideo } from "@/components/conquistas/video/suporte";
-import { AGUA_FINAL, AlturaExtraCtx, CORES_AGUA, CardDeCompartilhar, ONDA, pecasDaAbertura, type Camada, type CamadaDaPeca } from "./cards";
+import { AGUA_FINAL, AlturaExtraCtx, CORES_AGUA, CardDeCompartilhar, ONDA, pecasDaAbertura, SemAssinaturaCtx, type Camada, type CamadaDaPeca } from "./cards";
 import { caminhoDaOnda } from "./onda";
 import { numeroBR } from "./textos";
 import { FORMATOS, type DadosCard } from "./tipos";
@@ -95,13 +95,15 @@ export interface OpcoesDoRoteiro {
    * fraco; o número termina de contar sem pulsar. O vídeo/imagem de postar não passa isto: continua igual.
    */
   calmo?: boolean;
+  /** (16/12) A tela com a pílula "Compartilhar": sem a assinatura, que encostava no botão (cards.tsx › SemAssinaturaCtx). */
+  semAssinatura?: boolean;
 }
 
 /** Fotografa as camadas (e mede na 1ª). A abertura da retrospectiva: fundo, textos e um mini-card por camada. */
-export async function prepararCamadasDoCard(dados: DadosCard, formato: Formato916, moeda?: ReactNode, onPasso?: (feitas: number, de: number) => void, extra = 0): Promise<CamadasDoCard | null> {
+export async function prepararCamadasDoCard(dados: DadosCard, formato: Formato916, moeda?: ReactNode, onPasso?: (feitas: number, de: number) => void, extra = 0, semAssinatura = false): Promise<CamadasDoCard | null> {
   const { w } = FORMATOS[formato];
   const h = FORMATOS[formato].h + extra;
-  const foto = (camada: Camada) => <AlturaExtraCtx.Provider value={extra}><CardDeCompartilhar dados={dados} formato={formato} camada={camada} moeda={moeda} /></AlturaExtraCtx.Provider>;
+  const foto = (camada: Camada) => <AlturaExtraCtx.Provider value={extra}><SemAssinaturaCtx.Provider value={semAssinatura}><CardDeCompartilhar dados={dados} formato={formato} camada={camada} moeda={moeda} /></SemAssinaturaCtx.Provider></AlturaExtraCtx.Provider>;
   const nPecas = dados.tipo === "retro-abertura" ? pecasDaAbertura(dados).length : 0;
   const lista: Camada[] = dados.tipo === "retro-abertura"
     ? ["textos", ...Array.from({ length: nPecas }, (_, i) => `peca${i}` as CamadaDaPeca)]
@@ -141,6 +143,8 @@ const saiQuartico = (u: number) => 1 - Math.pow(1 - u, 4);
 const CASA_GRANDE = 180;
 const PASSO_SUAVE = 0.08;
 const DURA_SUAVE = 0.55;
+/** (16/12, vídeo de postar do resumo) Um bloco de cada vez, bem em ordem, sem clarão e sem as caixas vazias antes. */
+const PASSO_EM_ORDEM = 0.22;
 const saiVolta = (u: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
 
 /** "18" → 18/"" · "18%" → 18/"%" · "4/5" → 4/"/5" · "1.234" → 1234/"" */
@@ -243,7 +247,7 @@ export function temposDoCard(nCasas: number, { passoMax = 0.16, pop = 0.3 }: { p
  * (02/11) `suspense` > 0 (tela cheia): a FRASE (título/rótulo) aparece sozinha primeiro e o número + a prova
  * entram `suspense` segundos depois, contando — o "segura… e revela".
  */
-export function roteiroQueAcende(cam: CamadasDoCard, largura: number, altura: number, suspense = 0, calmo = false): Roteiro {
+export function roteiroQueAcende(cam: CamadasDoCard, largura: number, altura: number, suspense = 0, calmo = false, emOrdem = false): Roteiro {
   const m = cam.medidas;
   const casas = m.celulas.filter((c) => c.feito);
   // sem casas (a insígnia, a figurinha): a prova inteira é uma "casa" só
@@ -252,7 +256,7 @@ export function roteiroQueAcende(cam: CamadasDoCard, largura: number, altura: nu
   // (03/11) calmo: casas GRANDES (os blocos do resumo, as linhas das metas) ou a prova única entram suaves, sem clarão
   const suave = calmo && (unica || alvos.some((c) => Math.max(c.w, c.h) > CASA_GRANDE));
   const pop = suave ? DURA_SUAVE : 0.3;
-  const T = comSuspense(temposDoCard(alvos.length, suave ? { passoMax: PASSO_SUAVE, pop } : {}), suspense);
+  const T = comSuspense(temposDoCard(alvos.length, suave ? { passoMax: emOrdem ? PASSO_EM_ORDEM : PASSO_SUAVE, pop } : {}), suspense);
   const partes = m.numero ? partesDoNumero(m.numero.texto) : null;
   const passo = alvos.length > 1 ? (T.acende[1] - pop - T.acende[0]) / (alvos.length - 1) : 0;
   const desenhar = (ctx: CanvasRenderingContext2D, t: number, escala: number) => {
@@ -264,7 +268,7 @@ export function roteiroQueAcende(cam: CamadasDoCard, largura: number, altura: nu
     ctx.drawImage(cam.fundo, 0, 0, largura, altura);
     // o esqueleto da prova (o calendário apagado) chega
     const pa = saiCubico(prog(t, T.apagado[0], T.apagado[1]));
-    if (pa > 0) { ctx.globalAlpha = pa; ctx.drawImage(cam.apagado, 0, (1 - pa) * 24, largura, altura); ctx.globalAlpha = 1; }
+    if (pa > 0 && !emOrdem) { ctx.globalAlpha = pa; ctx.drawImage(cam.apagado, 0, (1 - pa) * 24, largura, altura); ctx.globalAlpha = 1; }
     // as casas acendem, uma por uma, com um "pop"
     let acesas = 0;
     alvos.forEach((c, i) => {
@@ -529,6 +533,8 @@ export function roteiroDoCard(dados: DadosCard, cam: CamadasDoCard, formato: For
   if (dados.tipo === "poupanca") return roteiroDaAgua(cam, w, h, formato, false, s);
   if (dados.tipo === "retro-abertura") return roteiroDaAbertura(cam, w, h);
   if (dados.tipo === "retro-perfil") return roteiroQueAcende(cam, w, h, Math.max(s, SUSPENSE_DO_PERFIL), calmo);
+  // (16/12) o resumo de POSTAR: um clarão branco varria os blocos — agora eles entram em ordem, calmos (a tela cheia já era calma)
+  if (dados.tipo === "retro-resumo" && !calmo) return roteiroQueAcende(cam, w, h, s, true, true);
   return roteiroQueAcende(cam, w, h, s, calmo);
 }
 
@@ -541,10 +547,11 @@ const cache = new Map<string, Promise<CamadasDoCard | null>>();
 
 export function prepararRoteiroDoCard(dados: DadosCard, formato: Formato916, moeda?: ReactNode, onPasso?: (f: number, de: number) => void, opcoes: OpcoesDoRoteiro = {}): Promise<Roteiro | null> {
   const extra = Math.max(0, Math.round(opcoes.extra ?? 0));
-  const chave = JSON.stringify([formato, extra, dados]);
+  const semAssinatura = !!opcoes.semAssinatura;
+  const chave = JSON.stringify([formato, extra, semAssinatura, dados]);
   let p = cache.get(chave);
   if (!p) {
-    p = prepararCamadasDoCard(dados, formato, moeda, onPasso, extra);
+    p = prepararCamadasDoCard(dados, formato, moeda, onPasso, extra, semAssinatura);
     cache.set(chave, p);
     // cada card guarda 4 camadas de 1080×1920 (~33 MB): no máximo 2 na memória
     if (cache.size > 2) cache.delete(cache.keys().next().value!);

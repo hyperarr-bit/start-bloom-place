@@ -1,9 +1,10 @@
 import { perfilEmFrase } from "@/components/wrapped/temas";
-import type { Leitor } from "@/lib/retrospectiva";
+import { aguaDoMes, atividadeDoMes, lerDadosDaVida, lerFinancasDoMes, type Leitor } from "@/lib/retrospectiva";
+import { PERFIL_PESSOAL } from "@/lib/finance-perfil";
 import { montarRetroOutubro, type CardDaRetro, type RetroOutubro } from "./retro-outubro-dados";
 import { diasMarcadosNoMes } from "./calendario";
-import { nomeDoMes, numeroBR, palavra, UNIDADES } from "./textos";
-import type { DadosCard, DadosRetroAbertura, DadosRetroExtra, DadosRetroPerfil, ItemDoResumo, ModuloDaRetro } from "./tipos";
+import { diaDoMes, nomeDoMes, numeroBR, palavra, UNIDADES } from "./textos";
+import type { DadosCard, DadosRetroAbertura, DadosRetroExtra, DadosRetroPerfil, DestaqueDoAno, ItemDoResumo, ModuloDaRetro } from "./tipos";
 
 /**
  * O QUE SÓ A RETROSPECTIVA EM TELA CHEIA TEM (02/11, pedido do dono depois da pesquisa do Spotify Wrapped).
@@ -18,6 +19,8 @@ import type { DadosCard, DadosRetroAbertura, DadosRetroExtra, DadosRetroPerfil, 
  *     figurinhas ganhas no mês (`conquistas-desbloqueadas`). Só com dado; nunca "0".
  *  3. O "ADIVINHA": antes de UM card com número bom (treino, rotina, leitura ou água, nessa ordem), a pergunta
  *     com 3 opções (a certa + 2 perto dela). Só aparece se houver um número que valha a pergunta.
+ *  4. (16/12) O ANO ("Seu 2026, do seu jeito."): só em DEZEMBRO, logo antes do resumo. Os dias com registro no ano
+ *     + até 2 áreas. Só com registro em 2 meses ou mais (senão seria o mês repetido); pouco uso não ganha.
  */
 
 /* ------------------------------------------------------------------------- *
@@ -151,17 +154,65 @@ export function extrasDoPoucoUso(r: RetroOutubro, ler: Leitor): { antes: CardDaR
 }
 
 /* ------------------------------------------------------------------------- *
+ * 4. O ANO (16/12, só em dezembro)
+ * ------------------------------------------------------------------------- */
+
+/** O mínimo pra uma área entrar na tela do ano. */
+export const MINIMOS_DO_ANO = { treino: 5, leitura: 2, financas: 20, agua: 10 } as const;
+
+/**
+ * "Seu 2026, do seu jeito.": os dias com registro do ano inteiro (a MESMA conta dos dias com registro do mês,
+ * somada mês a mês) + as 2 primeiras áreas com o mínimo, na ordem treino, leitura, Finanças, água. Nunca R$.
+ * null = não é dezembro, pouco uso, registro num mês só, ou nenhuma área com o mínimo.
+ */
+export function cardDoAno(r: RetroOutubro, ler: Leitor, agora: Date = new Date()): DadosRetroAbertura | null {
+  if (r.mesIdx !== 11 || r.poucoDado) return null;
+  const abertura = r.cards.find((c) => c.dados.tipo === "retro-abertura")?.dados as DadosRetroAbertura | undefined;
+  if (!abertura) return null;
+  const { ano, hoje } = abertura;
+  const noAno = (d: unknown): d is string => ehDia(d) && d.startsWith(`${ano}-`) && d.slice(0, 10) <= hoje;
+  const dados = lerDadosDaVida(ler);
+  const perfilAtivo = ler("finance-perfil-ativo");
+  const perfil = (typeof perfilAtivo === "string" && perfilAtivo.trim()) || PERFIL_PESSOAL;
+  const meta = dados.metaAgua && dados.metaAgua > 0 ? dados.metaAgua : 8;
+
+  const dias: string[] = [];
+  let meses = 0, lancamentos = 0, naMeta = 0;
+  for (let m = 0; m <= 11; m++) {
+    const fin = lerFinancasDoMes(ano, m, ler, perfil, agora);
+    const doMes = atividadeDoMes(ano, m, dados, fin).dias.map((d) => diaDoMes(ano, m, d)).filter((d) => d <= hoje);
+    if (doMes.length) meses++;
+    dias.push(...doMes);
+    const prefixo = diaDoMes(ano, m, 1).slice(0, 8);
+    lancamentos += [...(fin.lancados ?? fin.expenses), ...fin.incomes].filter((i) => noAno(i?.date) && i.date.startsWith(prefixo)).length;
+    for (const [d, copos] of aguaDoMes(ano, m, dados).porDia) if (copos >= meta && diaDoMes(ano, m, d) <= hoje) naMeta++;
+  }
+  if (meses < 2) return null;
+
+  const treinos = new Set(dados.treinos.filter(noAno).map((d) => d.slice(0, 10))).size;
+  const livros = dados.acervo.filter((b) => b?.status === "lido" && noAno(b.endDate)).length;
+  const areas: DestaqueDoAno[] = [];
+  if (treinos >= MINIMOS_DO_ANO.treino) areas.push({ modulo: "treino", numero: numeroBR(treinos), rotulo: "dias de treino" });
+  if (livros >= MINIMOS_DO_ANO.leitura) areas.push({ modulo: "leitura", numero: numeroBR(livros), rotulo: "livros lidos" });
+  if (lancamentos >= MINIMOS_DO_ANO.financas) areas.push({ modulo: "financas", numero: numeroBR(lancamentos), rotulo: "lançamentos anotados" });
+  if (naMeta >= MINIMOS_DO_ANO.agua) areas.push({ modulo: "agua", numero: numeroBR(naMeta), rotulo: "dias na meta de água" });
+  if (!areas.length) return null;
+  return { ...abertura, dias, destaques: undefined, pouco: false, doAno: [{ modulo: null, numero: numeroBR(dias.length), rotulo: "dias com registro" }, ...areas.slice(0, 2)] };
+}
+
+/* ------------------------------------------------------------------------- *
  * A sequência da tela cheia
  * ------------------------------------------------------------------------- */
 
-/** A retrospectiva do mês com o que só a tela cheia tem (o perfil; os extras do pouco uso). */
-export function comExtrasDaTelaCheia(r: RetroOutubro, ler: Leitor): RetroOutubro {
+/** A retrospectiva do mês com o que só a tela cheia tem (o perfil; o ano, em dezembro; os extras do pouco uso). */
+export function comExtrasDaTelaCheia(r: RetroOutubro, ler: Leitor, agora?: Date): RetroOutubro {
   if (!r.poucoDado) {
     const perfil = perfilDoOutubro(r);
-    if (!perfil) return r;
+    const doAno = cardDoAno(r, ler, agora);
     const k = r.cards.findIndex((c) => c.id === "resumo");
-    if (k < 0) return r;
-    return { ...r, cards: [...r.cards.slice(0, k), { id: "perfil", dados: perfil }, ...r.cards.slice(k)] };
+    if (k < 0 || (!perfil && !doAno)) return r;
+    const novos: CardDaRetro[] = [...(perfil ? [{ id: "perfil" as const, dados: perfil }] : []), ...(doAno ? [{ id: "ano" as const, dados: doAno }] : [])];
+    return { ...r, cards: [...r.cards.slice(0, k), ...novos, ...r.cards.slice(k)] };
   }
   const { antes, depois } = extrasDoPoucoUso(r, ler);
   if (!antes.length && !depois.length) return r;
@@ -176,7 +227,7 @@ export function comExtrasDaTelaCheia(r: RetroOutubro, ler: Leitor): RetroOutubro
 
 export function montarRetroTelaCheia(ler: Leitor, opts: Parameters<typeof montarRetroOutubro>[1]): RetroOutubro | null {
   const r = montarRetroOutubro(ler, opts);
-  return r ? comExtrasDaTelaCheia(r, ler) : null;
+  return r ? comExtrasDaTelaCheia(r, ler, opts.agora) : null;
 }
 
 /* ------------------------------------------------------------------------- *

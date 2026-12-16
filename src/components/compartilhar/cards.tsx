@@ -44,6 +44,23 @@ const useCamada = () => useContext(CamadaCtx);
 export const AlturaExtraCtx = createContext(0);
 const useExtra = () => useContext(AlturaExtraCtx);
 
+/**
+ * (16/12) Na tela cheia, com a pílula "Compartilhar" embaixo, a assinatura encostava no botão: lá ela não aparece.
+ * A imagem e o vídeo de postar nunca ligam isto — a assinatura continua neles.
+ */
+export const SemAssinaturaCtx = createContext(false);
+
+/** (16/12) O que fica reservado no pé do conteúdo dos Stories: a linha de estatísticas (~128 px) + um respiro. */
+const PE_DO_CONTEUDO = 184;
+/** A altura livre (px do card) entre `topo` e as estatísticas, com o card esticado da tela cheia. */
+const alturaLivre = (topo: number, extra: number) => CAIXA.stories.fim - CAIXA.stories.conteudo + extra - PE_DO_CONTEUDO - topo;
+/**
+ * (16/12) A altura da linha do calendário NA TELA CHEIA (extra > 0): cresce até ocupar o que sobrou (o meio da tela
+ * ficava vazio), até 124 px (a coluna tem 130). Fora da tela cheia é a `base` de sempre.
+ */
+export const linhaDoCalendario = (base: number, topo: number, linhas: number, extra: number) =>
+  extra ? Math.max(base, Math.min(124, Math.floor((alturaLivre(topo, extra) - 62) / linhas))) : base;
+
 /** Mostra os filhos só na camada `de` (e sempre no "tudo"). Sem `de`: só no "tudo". */
 const Na = ({ de = [], children, style, bloco }: { de?: Camada | Camada[]; children: ReactNode; style?: CSSProperties; bloco?: string }) => {
   const c = useCamada();
@@ -96,6 +113,7 @@ interface PropsMoldura {
 export const Moldura = ({ tipo, formato, tema = TEMAS[tipo], periodo, modulo, children, cenario, cenarioVivo, tomAssinatura, marcaDagua = true, assinaturaDoMes = false, icone }: PropsMoldura) => {
   const c = useCamada();
   const extra = useExtra();
+  const semAssinatura = useContext(SemAssinaturaCtx);
   const { w } = FORMATOS[formato];
   const h = FORMATOS[formato].h + extra;
   const cx = CAIXA[formato];
@@ -120,20 +138,20 @@ export const Moldura = ({ tipo, formato, tema = TEMAS[tipo], periodo, modulo, ch
         <Rotulo cor={tema.suave} tam={24}>{periodo}</Rotulo>
       </Na>
       <div style={{ position: "absolute", left: MARGEM, right: MARGEM, top: cx.conteudo, height: cx.fim - cx.conteudo + extra }}>{children}</div>
-      <Na de="textos" bloco="assinatura" style={{ position: "absolute", left: MARGEM, top: cx.assinatura + extra }}>
+      {!semAssinatura && <Na de="textos" bloco="assinatura" style={{ position: "absolute", left: MARGEM, top: cx.assinatura + extra }}>
         {assinaturaDoMes ? <AssinaturaDoMes tom={tomAssinatura ?? tema.tinta} icone={formato === "feed" ? 58 : 63} /> : <AssinaturaCore tom={tomAssinatura ?? tema.tinta} tamanho={formato === "feed" ? 54 : 58} />}
-      </Na>
+      </Na>}
     </div>
   );
 };
 
 /** A assinatura do Codex (abertura, pouco uso, fechamento): o ícone + "CORE" grande + "seu mês, do seu jeito". */
-const AssinaturaDoMes = ({ tom, icone }: { tom: string; icone: number }) => (
+const AssinaturaDoMes = ({ tom, icone, frase = "seu mês, do seu jeito" }: { tom: string; icone: number; frase?: string }) => (
   <div style={{ display: "flex", alignItems: "center", gap: Math.round(icone * 0.32) }}>
     <IconeCore tamanho={icone} borda={tom !== "#ffffff" && tom !== "#fffdf8"} />
     <div style={{ display: "flex", flexDirection: "column", gap: 2, lineHeight: 1.1, color: tom }}>
       <span style={{ fontSize: Math.round(icone * 0.67), fontWeight: 800, letterSpacing: "-0.02em" }}>CORE</span>
-      <span style={{ fontSize: Math.round(icone * 0.46), fontWeight: 500 }}>seu mês, do seu jeito</span>
+      <span style={{ fontSize: Math.round(icone * 0.46), fontWeight: 500 }}>{frase}</span>
     </div>
   </div>
 );
@@ -197,6 +215,7 @@ const CalendarioEmCamada = (p: Omit<Parameters<typeof CalendarioDoMes>[0], "so">
  * ------------------------------------------------------------------------- */
 
 export const CardTreinos = ({ d, formato }: { d: DadosTreinos; formato: "stories" | "feed" }) => {
+  const extra = useExtra();
   const tema = TEMAS.treinos;
   const stories = formato === "stories";
   if (d.periodo === "total") {
@@ -229,7 +248,7 @@ export const CardTreinos = ({ d, formato }: { d: DadosTreinos; formato: "stories
         <>
           <Heroi numero={String(feitos.length)} rotulo={<>{palavra(feitos.length, UNIDADES.treino)} em {nomeDoMes(d.mesIdx)}</>} base={380} tema={tema} />
           <Na de={["apagado", "aceso"]} bloco="prova" style={{ position: "absolute", left: 0, right: 0, top: 468 }}>
-            <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={912} alturaLinha={linhas > 5 ? 80 : 96} cores={coresDoCalendario(tema)} />
+            <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={912} alturaLinha={linhaDoCalendario(linhas > 5 ? 80 : 96, 468, linhas, extra)} cores={coresDoCalendario(tema)} />
           </Na>
         </>
       ) : (
@@ -512,6 +531,7 @@ const LequeDeCapas = ({ livros, w, passo, desce, sobrepoe }: { livros: Livro[]; 
 };
 
 export const CardLivros = ({ d, formato }: { d: DadosLivros; formato: "stories" | "feed" }) => {
+  const extra = useExtra();
   const tema = TEMAS.livros;
   const stories = formato === "stories";
   const n = d.livros.length;
@@ -519,12 +539,19 @@ export const CardLivros = ({ d, formato }: { d: DadosLivros; formato: "stories" 
   const quando = d.periodo === "mes" ? `em ${nomeDoMes(d.mesIdx)}` : `em ${d.ano}`;
   const mostrar = d.livros.slice(0, 5);
   // 5 capas de 230 passavam da borda do Stories; 196 cabe com o giro das de fora
-  const cw = stories ? (mostrar.length <= 3 ? 300 : mostrar.length === 4 ? 230 : 196) : 190;
+  const cwBase = stories ? (mostrar.length <= 3 ? 300 : mostrar.length === 4 ? 230 : 196) : 190;
+  // (16/12) na tela cheia as capas crescem: até o leque encostar na largura, ou até a altura que sobrou
+  const giroDeFora = Math.sin((((mostrar.length - 1) / 2) * 5 * Math.PI) / 180);
+  const cabeNaLargura = 912 / (mostrar.length - 0.08 * (mostrar.length - 1) + 1.5 * giroDeFora);
+  const cabeNaAltura = (alturaLivre(500, extra) - 100) / (1.5 + giroDeFora);
+  const cw = stories && extra ? Math.round(Math.max(cwBase, Math.min(400, cabeNaLargura, cabeNaAltura))) : cwBase;
   const ch = Math.round(cw * 1.5);
+  // o leque fica no meio do espaço que sobrou (na imagem de postar, onde sempre esteve)
+  const sobra = stories && extra ? Math.max(0, Math.round((alturaLivre(500, extra) - (ch + 80)) / 2)) : 0;
   return (
     <Moldura tipo="livros" formato={formato} periodo={d.periodo === "mes" ? mesAno(d.mesIdx, d.ano) : String(d.ano)}>
       <Heroi numero={String(n)} rotulo={<>{palavra(n, UNIDADES.livro)} {n === 1 ? "lido" : "lidos"} {quando}</>} base={stories ? 400 : 300} tema={tema} />
-      <Na de="aceso" bloco="prova" style={{ position: "absolute", left: -20, right: -20, top: stories ? 500 : 330, height: ch + 80, display: "flex", justifyContent: "center", alignItems: "center" }}>
+      <Na de="aceso" bloco="prova" style={{ position: "absolute", left: -20, right: -20, top: (stories ? 500 : 330) + sobra, height: ch + 80, display: "flex", justifyContent: "center", alignItems: "center" }}>
         <LequeDeCapas livros={mostrar} w={cw} passo={5} desce={18} sobrepoe={0.08} />
       </Na>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
@@ -597,6 +624,7 @@ const Gota = ({ fracao, lado, cor, trilho, id }: { fracao: number; lado: number;
 };
 
 export const CardAgua = ({ d, formato }: { d: DadosAgua; formato: "stories" | "feed" }) => {
+  const extra = useExtra();
   const tema = TEMAS.agua;
   const stories = formato === "stories";
   const total = diasNoMes(d.ano, d.mesIdx);
@@ -604,7 +632,12 @@ export const CardAgua = ({ d, formato }: { d: DadosAgua; formato: "stories" | "f
   const passo = stories ? 912 / 7 : 700 / 7;
   const inicio = (new Date(d.ano, d.mesIdx, 1).getDay() + 6) % 7;
   // (16/12) Stories em mês de 6 semanas: as 6 linhas ocupam a altura de 5 (a gota do dia 30 caía em cima dos números de baixo)
-  const seis = stories && linhasDoCalendario(d.ano, d.mesIdx) > 5;
+  const linhas = linhasDoCalendario(d.ano, d.mesIdx);
+  const seis = stories && linhas > 5;
+  // (16/12) na tela cheia as gotas crescem com o espaço que sobrou (linhaDoCalendario)
+  const altoBase = passo * (seis ? 0.615 : 0.74);
+  const alto = stories ? linhaDoCalendario(altoBase, 500, linhas, extra) : altoBase;
+  const ladoDaGota = alto > altoBase ? alto * 0.9 : passo * (seis ? 0.56 : 0.66);
   const c = useCamada();
   return (
     <Moldura tipo="agua" formato={formato} periodo={mesAno(d.mesIdx, d.ano)}>
@@ -620,8 +653,8 @@ export const CardAgua = ({ d, formato }: { d: DadosAgua; formato: "stories" | "f
           const cheia = c === "apagado" ? 0 : f;
           const visivel = c === "aceso" ? f > 0 : true;
           return (
-            <div key={i} data-cel={i + 1} data-feito={f > 0 ? "" : undefined} style={{ width: passo, height: passo * (seis ? 0.615 : 0.74), display: "grid", placeItems: "center", visibility: visivel ? undefined : "hidden" }}>
-              <Gota fracao={cheia} lado={passo * (seis ? 0.56 : 0.66)} cor="#ffffff" trilho={c === "aceso" ? "transparent" : dia > d.hoje ? "rgba(255,255,255,.06)" : tema.apagado} id={`${formato}-${i}`} />
+            <div key={i} data-cel={i + 1} data-feito={f > 0 ? "" : undefined} style={{ width: passo, height: alto, display: "grid", placeItems: "center", visibility: visivel ? undefined : "hidden" }}>
+              <Gota fracao={cheia} lado={ladoDaGota} cor="#ffffff" trilho={c === "aceso" ? "transparent" : dia > d.hoje ? "rgba(255,255,255,.06)" : tema.apagado} id={`${formato}-${i}`} />
             </div>
           );
         })}
@@ -683,17 +716,19 @@ export const CardSono = ({ d, formato }: { d: DadosSono; formato: "stories" | "f
  * ------------------------------------------------------------------------- */
 
 export const CardHabitos = ({ d, formato }: { d: DadosHabitos; formato: "stories" | "feed" }) => {
+  const extra = useExtra();
   const tema = TEMAS.habitos;
   const stories = formato === "stories";
   const feitos = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias);
   const corrida = maiorCorrida(feitos);
   // (16/12) Stories em mês de 6 semanas (novembro/2026): a linha encolhe, como no Treino e nas Finanças — senão o dia 30 caía em cima dos números de baixo
-  const seis = stories && linhasDoCalendario(d.ano, d.mesIdx) > 5;
+  const linhas = linhasDoCalendario(d.ano, d.mesIdx);
+  const seis = stories && linhas > 5;
   return (
     <Moldura tipo="habitos" formato={formato} periodo={mesAno(d.mesIdx, d.ano)}>
       <Heroi numero={String(feitos.length)} rotulo={<>{palavra(feitos.length, UNIDADES.dia)} de {d.habito.toLowerCase()}</>} sub={`em ${nomeDoMes(d.mesIdx)}`} base={stories ? 360 : 270} tema={tema} />
       <Na de={["apagado", "aceso"]} bloco="prova" style={{ position: "absolute", left: stories ? 0 : 60, right: stories ? 0 : 60, top: stories ? 520 : 350 }}>
-        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={seis ? 76 : stories ? 92 : 62} cores={coresDoCalendario(tema)} />
+        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={stories ? linhaDoCalendario(seis ? 76 : 92, 520, linhas, extra) : 62} cores={coresDoCalendario(tema)} />
       </Na>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
         <Estatisticas tema={tema} tam={stories ? 64 : 54} itens={[
@@ -868,6 +903,7 @@ export const CardNumero = ({ d, formato }: { d: DadosNumero; formato: "stories" 
 
 /** Finanças quando os gastos do mês não fecham a conta: só o que foi anotado (quantos e em que dias). */
 export const CardLancamentos = ({ d, formato }: { d: DadosLancamentos; formato: "stories" | "feed" }) => {
+  const extra = useExtra();
   const tema = TEMAS.lancamentos;
   const stories = formato === "stories";
   const feitos = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias);
@@ -877,7 +913,7 @@ export const CardLancamentos = ({ d, formato }: { d: DadosLancamentos; formato: 
     <Moldura tipo="lancamentos" formato={formato} periodo={mesAno(d.mesIdx, d.ano)}>
       <Heroi numero={numeroBR(d.lancamentos)} rotulo={<>{d.lancamentos === 1 ? "lançamento anotado" : "lançamentos anotados"}</>} sub={`em ${nomeDoMes(d.mesIdx)}`} base={stories ? 360 : 260} tema={tema} />
       <Na de={["apagado", "aceso"]} bloco="prova" style={{ position: "absolute", left: stories ? 0 : 60, right: stories ? 0 : 60, top: stories ? 540 : 360 }}>
-        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={stories ? (linhas > 5 ? 80 : 92) : (linhas > 5 ? 54 : 62)} cores={coresDoCalendario(tema)} />
+        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={stories ? linhaDoCalendario(linhas > 5 ? 80 : 92, 540, linhas, extra) : (linhas > 5 ? 54 : 62)} cores={coresDoCalendario(tema)} />
       </Na>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
         <Estatisticas tema={tema} tam={stories ? 64 : 54} itens={[
@@ -918,6 +954,7 @@ export interface PecaDaAbertura { numero: string; rotulo: string; cor: string }
 
 /** O que vai nos mini-cards: os destaques (cor do módulo) ou, sem nenhum, os dias com registro. */
 export const pecasDaAbertura = (d: DadosRetroAbertura): PecaDaAbertura[] => {
+  if (d.doAno) return d.doAno.slice(0, 3).map((it) => ({ numero: it.numero, rotulo: it.rotulo, cor: it.modulo ? MODULOS_DA_RETRO[it.modulo].cor : MODULOS_DA_RETRO.metas.cor }));
   const destaques = (d.destaques ?? []).slice(0, 3);
   if (destaques.length) return destaques.map((it) => ({ numero: it.numero, rotulo: it.rotulo, cor: MODULOS_DA_RETRO[it.modulo].cor }));
   const n = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias).length;
@@ -926,13 +963,14 @@ export const pecasDaAbertura = (d: DadosRetroAbertura): PecaDaAbertura[] => {
 
 interface LugarDaPeca { cx: number; cy: number; w: number; h: number; giro: number }
 
-/** Onde fica cada mini-card (centro, tamanho, giro em graus), por formato e quantidade — o leque do Codex. */
+/** Onde fica cada mini-card (centro, tamanho, giro em graus), por formato e quantidade — o leque do Codex.
+ *  (16/12) Com 3, mais abertos e menos inclinados: o da direita tapava o "dias de treino" do meio. */
 export const LUGARES_DAS_PECAS: Record<"stories" | "feed", Record<1 | 2 | 3, LugarDaPeca[]>> = {
   stories: {
     3: [
-      { cx: 258, cy: 1112, w: 292, h: 384, giro: -7.5 },
-      { cx: 548, cy: 1168, w: 292, h: 384, giro: 4.5 },
-      { cx: 812, cy: 1094, w: 292, h: 384, giro: 10 },
+      { cx: 236, cy: 1112, w: 292, h: 384, giro: -4 },
+      { cx: 541, cy: 1168, w: 292, h: 384, giro: 2 },
+      { cx: 846, cy: 1094, w: 292, h: 384, giro: 5 },
     ],
     2: [
       { cx: 366, cy: 1118, w: 318, h: 416, giro: -7 },
@@ -942,9 +980,9 @@ export const LUGARES_DAS_PECAS: Record<"stories" | "feed", Record<1 | 2 | 3, Lug
   },
   feed: {
     3: [
-      { cx: 270, cy: 806, w: 276, h: 350, giro: -7.5 },
-      { cx: 546, cy: 852, w: 276, h: 350, giro: 4.5 },
-      { cx: 806, cy: 792, w: 276, h: 350, giro: 10 },
+      { cx: 252, cy: 806, w: 276, h: 350, giro: -4 },
+      { cx: 541, cy: 852, w: 276, h: 350, giro: 2 },
+      { cx: 830, cy: 792, w: 276, h: 350, giro: 5 },
     ],
     2: [
       { cx: 378, cy: 816, w: 296, h: 370, giro: -7 },
@@ -1001,25 +1039,26 @@ export const CardRetroAbertura = ({ d, formato }: { d: DadosRetroAbertura; forma
   const lugares = (pecas.length ? LUGARES_DAS_PECAS[formato][pecas.length as 1 | 2 | 3] : []).map((l) => (extra ? { ...l, cy: l.cy + Math.round(extra * 0.6) } : l));
   const comFundo = c === "tudo" || c === "fundo";
   // (16/12) "Seu novembro," é mais largo que "Seu outubro,": no Stories e na tela cheia a vírgula furava a margem
-  const tamTitulo = formato === "stories" && nomeDoMes(d.mesIdx).length >= 8 ? 126 : m.tamTitulo;
+  const tamTitulo = formato === "stories" && !d.doAno && nomeDoMes(d.mesIdx).length >= 8 ? 126 : m.tamTitulo;
+  const semAssinatura = useContext(SemAssinaturaCtx);
   const linha = { fontSize: tamTitulo, fontWeight: 900, letterSpacing: "-0.032em", lineHeight: 1.2, whiteSpace: "nowrap" } as const;
   return (
     <div data-cartao-share="retro-abertura" data-formato={formato} data-camada={c} style={{ position: "relative", width: w, height: h, overflow: "hidden", fontFamily: INTER, WebkitFontSmoothing: "antialiased", background: comFundo ? "linear-gradient(172deg, #2c2b31 0%, #232228 55%, #1d1c21 100%)" : "transparent", color: tema.tinta }}>
       <Na de="fundo" bloco="cabecalho" style={{ position: "absolute", left: MARGEM, right: MARGEM, top: m.topo, height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", color: "#d6d0d8" }}>
         <span style={{ fontSize: formato === "stories" ? 32 : 28, fontWeight: 800, letterSpacing: ".1em" }}>RETROSPECTIVA</span>
-        <span style={{ fontSize: formato === "stories" ? 30 : 26, fontWeight: 700, letterSpacing: ".01em" }}>{mesCurto(d.mesIdx)} / {String(d.ano).slice(-2)}</span>
+        <span style={{ fontSize: formato === "stories" ? 30 : 26, fontWeight: 700, letterSpacing: ".01em" }}>{d.doAno ? d.ano : <>{mesCurto(d.mesIdx)} / {String(d.ano).slice(-2)}</>}</span>
       </Na>
       <div style={{ position: "absolute", left: MARGEM - 6, top: m.titulo }}>
-        <Na de="textos" bloco="titulo1" style={{ ...linha, color: "#fffdf8" }}>Seu {nomeDoMes(d.mesIdx)},</Na>
+        <Na de="textos" bloco="titulo1" style={{ ...linha, color: "#fffdf8" }}>Seu {d.doAno ? d.ano : nomeDoMes(d.mesIdx)},</Na>
         <Na de="textos" bloco="titulo2" style={{ ...linha, color: MAGENTA }}>do seu jeito.</Na>
       </div>
       <Na de="textos" bloco="sub" style={{ position: "absolute", left: MARGEM, right: MARGEM, top: m.sub, fontSize: m.tamSub, fontWeight: 500, letterSpacing: "-0.01em", lineHeight: 1.2, color: "#e4dee6" }}>
-        {d.pouco ? "O que você registrou também conta." : "Os detalhes que fizeram o seu mês."}
+        {d.pouco ? "O que você registrou também conta." : `Os detalhes que fizeram o seu ${d.doAno ? "ano" : "mês"}.`}
       </Na>
       {pecas.map((p, i) => <MiniCard key={i} peca={p} lugar={lugares[i]} indice={i} />)}
-      <Na de="textos" bloco="assinatura" style={{ position: "absolute", left: MARGEM, top: m.assinatura + extra }}>
-        <AssinaturaDoMes tom="#fffdf8" icone={m.icone} />
-      </Na>
+      {!semAssinatura && <Na de="textos" bloco="assinatura" style={{ position: "absolute", left: MARGEM, top: m.assinatura + extra }}>
+        <AssinaturaDoMes tom="#fffdf8" icone={m.icone} frase={d.doAno ? "seu ano, do seu jeito" : undefined} />
+      </Na>}
     </div>
   );
 };
@@ -1362,7 +1401,7 @@ export const resumoDoAdesivo = (d: DadosCard): ResumoDoAdesivo => {
     case "figurinha": return { ...base, numero: d.titulo, rotulo: `figurinha ${NOME_RARIDADE[d.raridade]}`, sub: d.descricao };
     case "numero": return { ...base, cor: temaDaCor(d.cor, d.modulo).destaque, modulo: d.modulo, numero: d.numero, rotulo: d.rotulo, sub: d.sub };
     case "lancamentos": return { ...base, numero: numeroBR(d.lancamentos), rotulo: d.lancamentos === 1 ? "lançamento" : "lançamentos", sub: `anotados em ${nomeDoMes(d.mesIdx)}` };
-    case "retro-abertura": { const n = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias).length; return { ...base, numero: String(n), rotulo: `${palavra(n, UNIDADES.dia)} com registro`, sub: `em ${nomeDoMes(d.mesIdx)}` }; }
+    case "retro-abertura": { if (d.doAno?.[0]) return { ...base, numero: d.doAno[0].numero, rotulo: d.doAno[0].rotulo, sub: `em ${d.ano}` }; const n = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias).length; return { ...base, numero: String(n), rotulo: `${palavra(n, UNIDADES.dia)} com registro`, sub: `em ${nomeDoMes(d.mesIdx)}` }; }
     case "retro-resumo": return { ...base, numero: String(d.diasComRegistro), rotulo: `${palavra(d.diasComRegistro, UNIDADES.dia)} com registro`, sub: `em ${nomeDoMes(d.mesIdx)}` };
     case "retro-pouco": { const m = MODULOS_DA_RETRO[d.modulo]; return { ...base, cor: TEMA_DO_MODULO[d.modulo].destaque, Icone: m.Icone, modulo: m.nome, numero: d.numero, rotulo: d.rotulo.replace(/\.$/, ""), sub: `em ${nomeDoMes(d.mesIdx)}` }; }
     case "retro-fechamento": return { ...base, numero: String(d.diasComRegistro), rotulo: `${palavra(d.diasComRegistro, UNIDADES.dia)} com registro`, sub: `em ${nomeDoMes(d.mesIdx)}` };

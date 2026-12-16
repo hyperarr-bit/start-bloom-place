@@ -50,7 +50,7 @@ interface Props {
   onProximoPasso?: (rota: string) => void;
 }
 
-const rotulosDe = (mesIdx: number): Record<CardDaRetro["id"], string> => ({ abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas", resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas" });
+const rotulosDe = (mesIdx: number): Record<CardDaRetro["id"], string> => ({ abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas", resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", ano: "Seu ano", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas" });
 
 const CardEscalado = memo(({ elemento, largura, w, h }: { elemento: ReactElement; largura: number; w: number; h: number }) => {
   const s = largura / w;

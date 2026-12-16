@@ -86,7 +86,7 @@ export const SUSPENSE = 0.7;
 
 /** Quanto o card fica na tela antes de passar sozinho (ms). `duracaoAnimacao` em segundos. */
 export function tempoDoCard(id: string, duracaoAnimacao?: number | null): number {
-  if (id === "abertura") return Math.max(TEMPOS.abertura, duracaoAnimacao ? Math.round(duracaoAnimacao * 1000) + 600 : 0);
+  if (id === "abertura" || id === "ano") return Math.max(TEMPOS.abertura, duracaoAnimacao ? Math.round(duracaoAnimacao * 1000) + 600 : 0);
   if (!duracaoAnimacao) return TEMPOS.padrao;
   return Math.min(TEMPOS.maximo, Math.max(TEMPOS.minimo, Math.round(duracaoAnimacao * 1000) + TEMPOS.respiro));
 }

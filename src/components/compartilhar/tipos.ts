@@ -238,6 +238,15 @@ export interface DadosRetroAbertura {
   destaques?: ItemDoResumo[];
   /** Retrospectiva curta (pouco dado): a frase de baixo muda, nada é inventado. */
   pouco?: boolean;
+  /** (16/12) "Seu 2026, do seu jeito." — a mesma tela contando o ANO (só dezembro; retro-tela-cheia-dados.ts › cardDoAno). */
+  doAno?: DestaqueDoAno[];
+}
+
+/** Um número do ano. `modulo` null = os dias com registro, de qualquer área. */
+export interface DestaqueDoAno {
+  modulo: ModuloDaRetro | null;
+  numero: string;
+  rotulo: string;
 }
 
 export interface ItemDoResumo {

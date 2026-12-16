@@ -6,7 +6,7 @@ import { trackEvent, trackEventBeacon } from "@/lib/analytics";
 import { suporteVideo } from "@/components/conquistas/video/suporte";
 import { useFaixaDoRelogioTransparente } from "@/components/app/faixaDoRelogio";
 import { aplicarBarraDeStatus } from "@/lib/status-bar";
-import { AlturaExtraCtx, CardDeCompartilhar, CORES_AGUA, TEMA_DO_MODULO } from "./cards";
+import { AlturaExtraCtx, CardDeCompartilhar, CORES_AGUA, SemAssinaturaCtx, TEMA_DO_MODULO } from "./cards";
 import { postarCardImagem, postarCardVideo, prepararCapas } from "./postar";
 import { comEscolhas, type CardDaRetro, type RetroOutubro as DadosDaRetro } from "./retro-outubro-dados";
 import { adivinhaDaRetro, type Adivinha } from "./retro-tela-cheia-dados";
@@ -32,7 +32,7 @@ const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
  *    (retro-tela-cheia-dados.ts › adivinhaDaRetro); sem toque, revela sozinho em 8 s;
  *  · PERFIL: o card "Seu outubro foi…" antes do resumo (e os extras de quem usou pouco) —
  *    vêm prontos em `retro.cards` (RetroOutubro › montarRetroTelaCheia);
- *  · a pílula "Compartilhar" embaixo dos cards bons de postar (Finanças, Treino, Leitura, Perfil);
+ *  · a pílula "Compartilhar" embaixo dos cards bons de postar (Finanças, Treino, Leitura, Perfil, o Ano);
  *  · o PRÓXIMO PASSO no fim: "Novembro começa agora → registrar algo hoje" leva pro módulo mais usado.
  *
  * Compartilhar: o ícone do canto, a pílula e o botão grande do último card
@@ -52,11 +52,11 @@ const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
 const VERSAO = "tela-cheia";
 const rotulosDe = (mesIdx: number): Record<CardDaRetro["id"] | "adivinha", string> => ({
   abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas",
-  resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas", adivinha: "Adivinha",
+  resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", ano: "Seu ano", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas", adivinha: "Adivinha",
 });
 const FUNDO_ESCURO = "#0e0e11";
 /** Os cards bons de postar ganham a pílula "Compartilhar" embaixo (os outros, só o ícone do canto). */
-export const COM_PILULA: ReadonlySet<CardDaRetro["id"]> = new Set(["financas", "treino", "leitura", "perfil"]);
+export const COM_PILULA: ReadonlySet<CardDaRetro["id"]> = new Set(["financas", "treino", "leitura", "perfil", "ano"]);
 /** Pra onde o "registrar algo hoje" leva (o módulo mais usado; sem rota própria, a Home). */
 export const ROTA_DO_MODULO: Record<ModuloDaRetro, string> = { financas: "/financas", treino: "/treino", rotina: "/rotina", agua: "/saude", leitura: "/biblioteca", metas: "/home" };
 
@@ -405,14 +405,15 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
   const kProx = telas[i + 1]?.tipo === "adivinha" ? i + 2 : i + 1;
   const proximo = telas[kProx];
   const extraProx = proximo ? encDe(kProx).extra : 0;
+  const semAssinaturaProx = !!proximo && reservaDe(kProx) === "pilula";
   useEffect(() => {
     if (!animado || !relogio || !proximo || proximo.tipo !== "card") return;
     const prox = proximo.card.id === "leitura" && capas ? capas : proximo.card.dados;
     const t = window.setTimeout(() => {
-      import("./video-card").then((m) => m.prepararRoteiroDoCard(comEscolhas(prox, { valores, textosDasMetas }), "stories", undefined, undefined, { extra: extraProx, suspense: SUSPENSE, calmo: true })).catch(() => { /* prepara na hora */ });
+      import("./video-card").then((m) => m.prepararRoteiroDoCard(comEscolhas(prox, { valores, textosDasMetas }), "stories", undefined, undefined, { extra: extraProx, suspense: SUSPENSE, calmo: true, semAssinatura: semAssinaturaProx })).catch(() => { /* prepara na hora */ });
     }, 700); // (03/11) depois da troca: fotografar o próximo no meio dela engasgava o deslize
     return () => window.clearTimeout(t);
-  }, [animado, relogio, proximo, capas, valores, textosDasMetas, extraProx]);
+  }, [animado, relogio, proximo, capas, valores, textosDasMetas, extraProx, semAssinaturaProx]);
 
   const folhaAberta = !!folha && !folhaSaindo;
   const pausado = segurando || folhaAberta || oculto || !!enviando || arrasto > 0 || fechando;
@@ -561,16 +562,16 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
               className="absolute"
               style={{ left: t.enc.x, top: t.enc.y, width: t.enc.w, height: t.enc.h }}
             >
-              <AlturaExtraCtx.Provider value={t.enc.extra}>
+              <AlturaExtraCtx.Provider value={t.enc.extra}><SemAssinaturaCtx.Provider value={t.pilula}>
                 {/* o card cheio aparece com fade (ex.: a animação não veio a tempo e o card entra parado) */}
                 <div key={t.soFundo ? "fundo" : "tudo"} style={{ animation: !t.soFundo && !reduzir ? "retroTcEntra .3s ease-out both" : undefined }}>
                   <CardEscalado elemento={<CardDeCompartilhar dados={t.dados} formato="stories" camada={t.soFundo ? "fundo" : "tudo"} />} largura={t.enc.w} w={FORMATOS.stories.w} h={FORMATOS.stories.h + t.enc.extra} />
                 </div>
-              </AlturaExtraCtx.Provider>
+              </SemAssinaturaCtx.Provider></AlturaExtraCtx.Provider>
               {t.animar && (
                 <div className="absolute inset-0" data-testid={vivo ? "retro-ao-vivo" : undefined}>
                   <Suspense fallback={null}>
-                    <AnimacaoDoCard dados={t.dados} formato="stories" largura={t.enc.w} laco={false} pausado={saindo || pausado} onPronto={vivo ? animacaoPronta : undefined} alturaExtra={t.enc.extra} suspense={t.suspense} calmo />
+                    <AnimacaoDoCard dados={t.dados} formato="stories" largura={t.enc.w} laco={false} pausado={saindo || pausado} onPronto={vivo ? animacaoPronta : undefined} alturaExtra={t.enc.extra} suspense={t.suspense} calmo semAssinatura={t.pilula} />
                   </Suspense>
                 </div>
               )}

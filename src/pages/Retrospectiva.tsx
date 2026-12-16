@@ -49,7 +49,7 @@ const RESUMO_DE = (r: RetroMes): string => {
   if (v && v.diasAtivos > 0) partes.push(plural(v.diasAtivos, "dia ativo", "dias ativos"));
   if (v && v.livros.length > 0) partes.push(plural(v.livros.length, "livro", "livros"));
   if (v && v.treinos > 0) partes.push(plural(v.treinos, "treino", "treinos"));
-  if (r.financas && r.financas.txCount > 0) partes.push(plural(r.financas.txCount, "lançamento", "lançamentos"));
+  if (r.financas && r.financas.txCount > 0) partes.push(plural(r.financas.txCount, "gasto", "gastos")); // txCount = só gastos e fixos; a capa do mês conta entradas também
   // fallbacks: um mês pode existir só por diário, humor ou água — sem eles a
   // linha caía num texto genérico que não dizia nada.
   if (partes.length === 0 && v && v.diasDeDiario > 0) partes.push(plural(v.diasDeDiario, "dia de diário", "dias de diário"));

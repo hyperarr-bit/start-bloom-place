@@ -1270,7 +1270,7 @@ export const CardRetroPerfil = ({ d, formato }: { d: DadosRetroPerfil; formato: 
 
 const EXTRAS: Record<DadosRetroExtra["extra"], { Icone: LucideIcon; modulo: string; fim: string }> = {
   dias: { Icone: CalendarCheck, modulo: "Seus dias", fim: "Cada dia anotado conta." },
-  figurinhas: { Icone: Sticker, modulo: "Figurinhas", fim: "Coladas no seu álbum." },
+  figurinhas: { Icone: Sticker, modulo: "Figurinhas", fim: "Guardadas no seu álbum." },
   primeiro: { Icone: Footprints, modulo: "Começo", fim: "Foi aqui que o mês começou." },
 };
 

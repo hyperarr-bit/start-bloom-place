@@ -8,7 +8,7 @@ import { UserDataContext, type UserDataContextType } from "@/hooks/use-user-data
 import { FORMATOS, type DadosCard, type Formato } from "@/components/compartilhar/tipos";
 import { DIRECOES } from "./compartilhar-direcoes";
 import { RetroOutubro } from "@/components/compartilhar/RetroOutubro";
-import { RETRO_POUCO_0, RETRO_POUCO_1, RETRO_POUCO_3, SEMENTE_POUCO_0, SEMENTE_POUCO_1, SEMENTE_POUCO_3, AGORA_EXEMPLO, RETRO_DUAS_AREAS, RETRO_EXEMPLO, RETRO_FIN_INCOMPLETA, RETRO_POUCA, RETRO_SO_DIAS, RETRO_UMA_AREA, SEMENTE_COMPLETA, SEMENTE_DUAS_AREAS, SEMENTE_FIN_INCOMPLETA, SEMENTE_POUCA, SEMENTE_SO_DIAS, SEMENTE_UMA_AREA, leitorDe } from "./retro-outubro-exemplo";
+import { RETRO_POUCO_0, RETRO_POUCO_1, RETRO_POUCO_3, SEMENTE_POUCO_0, SEMENTE_POUCO_1, SEMENTE_POUCO_3, AGORA_EXEMPLO, MES_EXEMPLO, RETRO_DUAS_AREAS, RETRO_EXEMPLO, RETRO_FIN_INCOMPLETA, RETRO_POUCA, RETRO_SO_DIAS, RETRO_UMA_AREA, SEMENTE_COMPLETA, SEMENTE_DUAS_AREAS, SEMENTE_FIN_INCOMPLETA, SEMENTE_POUCA, SEMENTE_SO_DIAS, SEMENTE_UMA_AREA, leitorDe } from "./retro-outubro-exemplo";
 import { AGUA, AZUL_1, AZUL_3, FIGURINHA_LENDARIA, HABITOS, INSIGNIA_OURO, LIVROS_MES, LIVROS_5, METAS, POUPANCA, SEQUENCIA, SONO, TREINOS_MES, TREINOS_TOTAL } from "./compartilhar-exemplos";
 
 /**
@@ -202,7 +202,7 @@ const DevCompartilhar = () => {
   // 23/10: /dev/compartilhar?retro=1|pouca|incompleta — a tela da retrospectiva de outubro com a conta de exemplo (01/11)
   if (params.get("retro")) {
     const semente = SEMENTES_RETRO[params.get("retro")!] ?? SEMENTE_COMPLETA;
-    return <RetroOutubro ler={leitorDe(semente)} agora={AGORA_EXEMPLO} onClose={() => {}} semDados={<div style={{ padding: 24 }}>Sem dados.</div>} />;
+    return <RetroOutubro ler={leitorDe(semente)} {...MES_EXEMPLO} agora={AGORA_EXEMPLO} onClose={() => {}} semDados={<div style={{ padding: 24 }}>Sem dados.</div>} />;
   }
   if (params.get("previa")) {
     const ex = EXEMPLOS.find((e) => e.id === params.get("previa"));

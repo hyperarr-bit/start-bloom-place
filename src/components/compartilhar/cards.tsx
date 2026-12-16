@@ -5,7 +5,7 @@ import { AnelRaridadeSvg } from "@/components/conquistas/adesivos-raridade";
 import { AssinaturaCore, IconeCore, INTER, SERIF } from "./marca";
 import { CalendarioDoMes, FaixaDeSemanas, Numero, Rotulo, type CoresDoCalendario } from "./pecas";
 import { caminhoDaOnda } from "./onda";
-import { LETRAS_DA_SEMANA, diasMarcadosNoMes, maiorCorrida } from "./calendario";
+import { LETRAS_DA_SEMANA, diasMarcadosNoMes, maiorCorrida, semanasDoMes } from "./calendario";
 import { TEMAS, fundoDo, temaDaCor, type TemaDoCard } from "./temas";
 import { FORMATOS, type DadosRetroExtra, type DadosRetroFechamento, type DadosRetroPerfil, type DadosRetroPouco, type DadosRetroVazio, type DadosLancamentos, type DadosRetroAbertura, type DadosRetroResumo, type ModuloDaRetro, type DadosNumero, type DadosAgua, type DadosAzul, type DadosCard, type DadosFigurinha, type DadosHabitos, type DadosInsignia, type DadosLivros, type DadosMetas, type DadosPoupanca, type DadosSequencia, type DadosSono, type DadosTreinos, type Formato, type Livro, type NivelMoeda } from "./tipos";
 import { capitalizar, desdeMes, diaDoMes, diasNoMes, lerMesId, mesAno, mesCurto, nomeDoMes, numeroBR, palavra, plural, porcento, reais, UNIDADES } from "./textos";
@@ -181,6 +181,9 @@ const coresDoCalendario = (tema: TemaDoCard): CoresDoCalendario => ({
   futuro: "rgba(255,255,255,.05)",
   futuroTexto: "rgba(255,255,255,.38)",
 });
+
+/** Quantas semanas (linhas, de segunda a domingo) o mês ocupa no calendário: 4 a 6. */
+const linhasDoCalendario = (ano: number, mesIdx: number) => semanasDoMes(ano, mesIdx).length;
 
 /** O calendário numa camada: "apagado" mostra tudo sem acender; "aceso" só as casas feitas. */
 const CalendarioEmCamada = (p: Omit<Parameters<typeof CalendarioDoMes>[0], "so">) => {
@@ -600,6 +603,8 @@ export const CardAgua = ({ d, formato }: { d: DadosAgua; formato: "stories" | "f
   const naMeta = d.porDia.filter((f) => f >= 1).length;
   const passo = stories ? 912 / 7 : 700 / 7;
   const inicio = (new Date(d.ano, d.mesIdx, 1).getDay() + 6) % 7;
+  // (16/12) Stories em mês de 6 semanas: as 6 linhas ocupam a altura de 5 (a gota do dia 30 caía em cima dos números de baixo)
+  const seis = stories && linhasDoCalendario(d.ano, d.mesIdx) > 5;
   const c = useCamada();
   return (
     <Moldura tipo="agua" formato={formato} periodo={mesAno(d.mesIdx, d.ano)}>
@@ -615,8 +620,8 @@ export const CardAgua = ({ d, formato }: { d: DadosAgua; formato: "stories" | "f
           const cheia = c === "apagado" ? 0 : f;
           const visivel = c === "aceso" ? f > 0 : true;
           return (
-            <div key={i} data-cel={i + 1} data-feito={f > 0 ? "" : undefined} style={{ width: passo, height: passo * 0.74, display: "grid", placeItems: "center", visibility: visivel ? undefined : "hidden" }}>
-              <Gota fracao={cheia} lado={passo * 0.66} cor="#ffffff" trilho={c === "aceso" ? "transparent" : dia > d.hoje ? "rgba(255,255,255,.06)" : tema.apagado} id={`${formato}-${i}`} />
+            <div key={i} data-cel={i + 1} data-feito={f > 0 ? "" : undefined} style={{ width: passo, height: passo * (seis ? 0.615 : 0.74), display: "grid", placeItems: "center", visibility: visivel ? undefined : "hidden" }}>
+              <Gota fracao={cheia} lado={passo * (seis ? 0.56 : 0.66)} cor="#ffffff" trilho={c === "aceso" ? "transparent" : dia > d.hoje ? "rgba(255,255,255,.06)" : tema.apagado} id={`${formato}-${i}`} />
             </div>
           );
         })}
@@ -682,11 +687,13 @@ export const CardHabitos = ({ d, formato }: { d: DadosHabitos; formato: "stories
   const stories = formato === "stories";
   const feitos = diasMarcadosNoMes(d.ano, d.mesIdx, d.dias);
   const corrida = maiorCorrida(feitos);
+  // (16/12) Stories em mês de 6 semanas (novembro/2026): a linha encolhe, como no Treino e nas Finanças — senão o dia 30 caía em cima dos números de baixo
+  const seis = stories && linhasDoCalendario(d.ano, d.mesIdx) > 5;
   return (
     <Moldura tipo="habitos" formato={formato} periodo={mesAno(d.mesIdx, d.ano)}>
       <Heroi numero={String(feitos.length)} rotulo={<>{palavra(feitos.length, UNIDADES.dia)} de {d.habito.toLowerCase()}</>} sub={`em ${nomeDoMes(d.mesIdx)}`} base={stories ? 360 : 270} tema={tema} />
       <Na de={["apagado", "aceso"]} bloco="prova" style={{ position: "absolute", left: stories ? 0 : 60, right: stories ? 0 : 60, top: stories ? 520 : 350 }}>
-        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={stories ? 92 : 62} cores={coresDoCalendario(tema)} />
+        <CalendarioEmCamada ano={d.ano} mesIdx={d.mesIdx} feitos={new Set(feitos)} hoje={d.hoje} largura={stories ? 912 : 792} alturaLinha={seis ? 76 : stories ? 92 : 62} cores={coresDoCalendario(tema)} />
       </Na>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
         <Estatisticas tema={tema} tam={stories ? 64 : 54} itens={[
@@ -993,7 +1000,9 @@ export const CardRetroAbertura = ({ d, formato }: { d: DadosRetroAbertura; forma
   // tela cheia (extra > 0): os mini-cards descem 60% do que sobrou, a assinatura vai pro pé
   const lugares = (pecas.length ? LUGARES_DAS_PECAS[formato][pecas.length as 1 | 2 | 3] : []).map((l) => (extra ? { ...l, cy: l.cy + Math.round(extra * 0.6) } : l));
   const comFundo = c === "tudo" || c === "fundo";
-  const linha = { fontSize: m.tamTitulo, fontWeight: 900, letterSpacing: "-0.032em", lineHeight: 1.2, whiteSpace: "nowrap" } as const;
+  // (16/12) "Seu novembro," é mais largo que "Seu outubro,": no Stories e na tela cheia a vírgula furava a margem
+  const tamTitulo = formato === "stories" && nomeDoMes(d.mesIdx).length >= 8 ? 126 : m.tamTitulo;
+  const linha = { fontSize: tamTitulo, fontWeight: 900, letterSpacing: "-0.032em", lineHeight: 1.2, whiteSpace: "nowrap" } as const;
   return (
     <div data-cartao-share="retro-abertura" data-formato={formato} data-camada={c} style={{ position: "relative", width: w, height: h, overflow: "hidden", fontFamily: INTER, WebkitFontSmoothing: "antialiased", background: comFundo ? "linear-gradient(172deg, #2c2b31 0%, #232228 55%, #1d1c21 100%)" : "transparent", color: tema.tinta }}>
       <Na de="fundo" bloco="cabecalho" style={{ position: "absolute", left: MARGEM, right: MARGEM, top: m.topo, height: 60, display: "flex", alignItems: "center", justifyContent: "space-between", color: "#d6d0d8" }}>

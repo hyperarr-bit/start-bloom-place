@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { retroOutubroAtiva } from "@/lib/retro-outubro";
+import { retroNovaAtiva } from "@/lib/retro-outubro";
 import { CartaoRetroNova } from "./CartaoRetroNova";
 import { motion } from "framer-motion";
 import { ChevronRight, X } from "lucide-react";
@@ -48,7 +48,7 @@ export const WrappedBanner = () => {
 
   // 02/11: com a nova ligada pro mês, a faixa ganha a cara dela e leva pra página da retrospectiva.
   // Na DEMO sem conta (/preview, funis) a página é protegida e mandaria pro login: lá fica a de sempre, que abre ali mesmo.
-  if (user?.id && retroOutubroAtiva(retro.ano, retro.mesIdx)) {
+  if (user?.id && retroNovaAtiva(retro.ano, retro.mesIdx)) {
     return (
       <CartaoRetroNova variante="banner" mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx}
         // o wrapped_open sai da página (origem=banner) — contar aqui também dobrava (revisor 02/11)

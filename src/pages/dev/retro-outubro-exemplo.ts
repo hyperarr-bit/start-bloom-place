@@ -14,6 +14,8 @@ import type { Leitor } from "@/lib/retrospectiva";
  * a capa tipográfica.
  */
 
+/** O mês da conta de exemplo. */
+export const MES_EXEMPLO = { ano: 2026, mesIdx: 9 } as const;
 export const AGORA_EXEMPLO = new Date(2026, 10, 1, 10, 0, 0);
 const out = (d: number) => diaDoMes(2026, 9, d);
 const dias = (ns: number[]) => ns.map(out);
@@ -113,12 +115,12 @@ export const SEMENTE_POUCO_0: Record<string, unknown> = { "mood-log": { [out(12)
 
 export const leitorDe = (semente: Record<string, unknown>): Leitor => (k) => semente[k];
 
-export const RETRO_EXEMPLO: RetroOutubro = montarRetroOutubro(leitorDe(SEMENTE_COMPLETA), { agora: AGORA_EXEMPLO })!;
-export const RETRO_POUCA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCA), { agora: AGORA_EXEMPLO });
-export const RETRO_FIN_INCOMPLETA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_FIN_INCOMPLETA), { agora: AGORA_EXEMPLO });
-export const RETRO_UMA_AREA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_UMA_AREA), { agora: AGORA_EXEMPLO });
-export const RETRO_DUAS_AREAS: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_DUAS_AREAS), { agora: AGORA_EXEMPLO });
-export const RETRO_SO_DIAS: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_SO_DIAS), { agora: AGORA_EXEMPLO });
-export const RETRO_POUCO_1: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_1), { agora: AGORA_EXEMPLO });
-export const RETRO_POUCO_3: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_3), { agora: AGORA_EXEMPLO });
-export const RETRO_POUCO_0: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_0), { agora: AGORA_EXEMPLO });
+export const RETRO_EXEMPLO: RetroOutubro = montarRetroOutubro(leitorDe(SEMENTE_COMPLETA), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO })!;
+export const RETRO_POUCA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCA), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_FIN_INCOMPLETA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_FIN_INCOMPLETA), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_UMA_AREA: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_UMA_AREA), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_DUAS_AREAS: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_DUAS_AREAS), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_SO_DIAS: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_SO_DIAS), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_POUCO_1: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_1), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_POUCO_3: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_3), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });
+export const RETRO_POUCO_0: RetroOutubro | null = montarRetroOutubro(leitorDe(SEMENTE_POUCO_0), { ...MES_EXEMPLO, agora: AGORA_EXEMPLO });

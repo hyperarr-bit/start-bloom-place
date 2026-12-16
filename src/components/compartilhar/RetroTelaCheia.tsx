@@ -18,7 +18,7 @@ import { FORMATOS, type DadosCard, type ModuloDaRetro } from "./tipos";
 const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
 
 /**
- * A RETROSPECTIVA DE OUTUBRO EM TELA CHEIA (02/11, protótipo — chave em
+ * A RETROSPECTIVA NOVA EM TELA CHEIA (02/11 pra outubro; desde 16/12 pra qualquer mês, o de `retro.mesIdx` — chave em
  * retro-tela-cheia.ts). O principal é VER o mês: cada card de ponta a ponta
  * (o conteúdo logo abaixo das barrinhas, o card esticado até o pé da tela —
  * retro-tela-cheia.ts › encaixeDoCard), barrinhas no topo, passa sozinho;
@@ -40,7 +40,7 @@ const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
  * "Salvar" e — no card de Finanças com valor — "Mostrar valores em R$").
  * A folha aberta pausa.
  *
- * Eventos (todos com mes: "outubro", versao: "tela-cheia", sem e-mail/uid):
+ * Eventos (todos com o mes aberto, ex.: "novembro"; versao: "tela-cheia", sem e-mail/uid):
  * wrapped_cards · wrapped_tela (+ como chegou: inicio/auto/toque/deslizou/
  * tecla/voltou) · wrapped_auto_avancou · wrapped_pausou ·
  * wrapped_compartilhar_aberto (origem icone/pilula/final) · wrapped_share ·
@@ -49,12 +49,11 @@ const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
  * (destino) · wrapped_fechou (+ como: x/arrastou/esc/proximo/saiu).
  */
 
-const MES = "outubro";
 const VERSAO = "tela-cheia";
-const ROTULOS: Record<CardDaRetro["id"] | "adivinha", string> = {
+const rotulosDe = (mesIdx: number): Record<CardDaRetro["id"] | "adivinha", string> => ({
   abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas",
-  resumo: "Meu outubro", fechamento: "Até novembro", perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas", adivinha: "Adivinha",
-};
+  resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas", adivinha: "Adivinha",
+});
 const FUNDO_ESCURO = "#0e0e11";
 /** Os cards bons de postar ganham a pílula "Compartilhar" embaixo (os outros, só o ícone do canto). */
 export const COM_PILULA: ReadonlySet<CardDaRetro["id"]> = new Set(["financas", "treino", "leitura", "perfil"]);
@@ -156,6 +155,8 @@ interface Props {
 }
 
 export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
+  const MES = nomeDoMes(retro.mesIdx);
+  const ROTULOS = useMemo(() => rotulosDe(retro.mesIdx), [retro.mesIdx]);
   const reduzir = !!useReducedMotion();
   const telas = useMemo(() => telasDaRetro(retro.cards), [retro.cards]);
   const total = telas.length;

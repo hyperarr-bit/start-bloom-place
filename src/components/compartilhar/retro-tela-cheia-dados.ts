@@ -31,7 +31,7 @@ const diasAteHojeDe = (a: DadosRetroAbertura) => Math.max(1, Number(a.hoje.slice
 /** O que cada card de módulo diz sobre a pessoa (null = o card não sustenta um perfil). */
 export function leituraDoCard(card: CardDaRetro, diasDoMes: number): Leitura | null {
   const d = card.dados;
-  const mes = d.tipo !== "azul" && "mesIdx" in d ? nomeDoMes(d.mesIdx) : "outubro";
+  const mes = d.tipo !== "azul" && "mesIdx" in d ? nomeDoMes(d.mesIdx) : ""; // (o azul guarda o mês nos `meses`; os outros têm mesIdx)
   switch (d.tipo) {
     case "azul": {
       const u = d.meses[d.meses.length - 1];
@@ -154,7 +154,7 @@ export function extrasDoPoucoUso(r: RetroOutubro, ler: Leitor): { antes: CardDaR
  * A sequência da tela cheia
  * ------------------------------------------------------------------------- */
 
-/** A retrospectiva de outubro com o que só a tela cheia tem (o perfil; os extras do pouco uso). */
+/** A retrospectiva do mês com o que só a tela cheia tem (o perfil; os extras do pouco uso). */
 export function comExtrasDaTelaCheia(r: RetroOutubro, ler: Leitor): RetroOutubro {
   if (!r.poucoDado) {
     const perfil = perfilDoOutubro(r);
@@ -174,7 +174,7 @@ export function comExtrasDaTelaCheia(r: RetroOutubro, ler: Leitor): RetroOutubro
   return { ...r, cards: [r.cards[0], ...antes, ...meio, ...depois, ...finais] };
 }
 
-export function montarRetroTelaCheia(ler: Leitor, opts: Parameters<typeof montarRetroOutubro>[1] = {}): RetroOutubro | null {
+export function montarRetroTelaCheia(ler: Leitor, opts: Parameters<typeof montarRetroOutubro>[1]): RetroOutubro | null {
   const r = montarRetroOutubro(ler, opts);
   return r ? comExtrasDaTelaCheia(r, ler) : null;
 }
@@ -214,8 +214,9 @@ export function opcoesDoAdivinha(certo: number, teto: number, passoMinimo = 2): 
 
 export function adivinhaDaRetro(cards: CardDaRetro[]): Adivinha | null {
   const abertura = cards.find((c) => c.dados.tipo === "retro-abertura")?.dados as DadosRetroAbertura | undefined;
-  const teto = abertura ? diasAteHojeDe(abertura) : 31;
-  const mes = abertura ? nomeDoMes(abertura.mesIdx) : "outubro";
+  if (!abertura) return null;
+  const teto = diasAteHojeDe(abertura);
+  const mes = nomeDoMes(abertura.mesIdx);
   const ordem: ModuloDaRetro[] = ["treino", "rotina", "leitura", "agua"];
   for (const modulo of ordem) {
     const card = cards.find((c) => c.id === modulo);

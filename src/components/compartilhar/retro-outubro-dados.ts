@@ -4,19 +4,18 @@ import { computeMonthlyOutflow } from "@/lib/finance-totals";
 import { somaParcelasDoMes } from "@/lib/finance-parcelas";
 import { aguaDoMes, atividadeDoMes, ehRetroCurta, habitoCampeao, lerDadosDaVida, lerFinancasDoMes, DIAS_MINIMOS_COMPLETA, REGISTROS_MINIMOS_COMPLETA, type AtividadeDoMes, type DadosDaVida, type FinancasDoMes, type Leitor } from "@/lib/retrospectiva";
 import { lerMesesArquivados } from "@/components/gamification/badges-financas";
-import { RETRO_OUTUBRO } from "@/lib/retro-outubro";
 import { maiorCorrida } from "./calendario";
 import { diaDoMes, diasNoMes, numeroBR, porcento } from "./textos";
 import type { DadosRetroFechamento, DadosRetroPouco, DadosAgua, DadosAzul, DadosCard, DadosHabitos, DadosLancamentos, DadosLivros, DadosMetas, DadosRetroAbertura, DadosRetroResumo, DadosTreinos, ItemDoResumo, Livro, ModuloDaRetro } from "./tipos";
 
 /**
- * OS DADOS DA RETROSPECTIVA DE OUTUBRO (23/10) — conta pura, testada em
+ * OS DADOS DA RETROSPECTIVA NOVA (23/10 pra outubro; desde 16/12 pra qualquer mês) — conta pura, testada em
  * src/test/retro-outubro.test.tsx. Lê as MESMAS chaves e as MESMAS contas da
  * retrospectiva de setembro (lib/retrospectiva.ts) e dos cards de 29/09.
  *
  * REGRAS (não quebrar):
- *  1. JANELA: só o que tem data de 01/10 a 31/10 (dia local "AAAA-MM-DD"
- *     começando com "2026-10-"). Antes de 01/11 (só o QA vê) o "hoje" corta
+ *  1. JANELA: só o que tem data do dia 1 ao último do mês pedido (dia local
+ *     "AAAA-MM-DD"). Antes de o mês acabar (só o QA vê) o "hoje" corta
  *     os dias que ainda não chegaram.
  *  2. SÓ MÓDULO COM REGISTRO DE VERDADE, com o mínimo abaixo (MINIMOS_RETRO).
  *     Módulo sem o mínimo NÃO tem card — nunca card vazio, nunca "0 treinos".
@@ -117,13 +116,12 @@ export function avaliarFinancas(fin: FinancasDoMes, prefixo: string, hoje: strin
 }
 
 /**
- * Monta a retrospectiva de outubro. `agora` decide o "hoje" (antes de 01/11,
- * só o QA, corta os dias que não chegaram). null = nada pra mostrar.
+ * Monta a retrospectiva do mês pedido (`ano` e `mesIdx` obrigatórios: sem mês de padrão, quem esquecer não
+ * compila). `agora` decide o "hoje" (antes de o mês acabar, só o QA, corta os dias que não chegaram). null = nada pra mostrar.
  */
-export function montarRetroOutubro(ler: Leitor, opts: { agora?: Date; valoresLigados?: boolean; mostrarTextosDasMetas?: boolean; ano?: number; mesIdx?: number } = {}): RetroOutubro | null {
+export function montarRetroOutubro(ler: Leitor, opts: { ano: number; mesIdx: number; agora?: Date; valoresLigados?: boolean; mostrarTextosDasMetas?: boolean }): RetroOutubro | null {
   const agora = opts.agora ?? new Date();
-  const ano = opts.ano ?? RETRO_OUTUBRO.ano;
-  const mesIdx = opts.mesIdx ?? RETRO_OUTUBRO.mesIdx;
+  const { ano, mesIdx } = opts;
   const ultimo = diaDoMes(ano, mesIdx, diasNoMes(ano, mesIdx));
   const hojeLocal = localDayKey(agora);
   const hoje = hojeLocal < ultimo ? hojeLocal : ultimo;

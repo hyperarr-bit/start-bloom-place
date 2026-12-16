@@ -4,7 +4,6 @@ import { Clapperboard, Download, Loader2, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { trackEvent, trackEventBeacon } from "@/lib/analytics";
 import { suporteVideo } from "@/components/conquistas/video/suporte";
-import { RETRO_OUTUBRO } from "@/lib/retro-outubro";
 import type { Leitor } from "@/lib/retrospectiva";
 import { CardDeCompartilhar } from "./cards";
 import { postarCardImagem, postarCardVideo, prepararCapas } from "./postar";
@@ -18,7 +17,7 @@ import { montarRetroTelaCheia } from "./retro-tela-cheia-dados";
 const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
 
 /**
- * A RETROSPECTIVA DE OUTUBRO NA TELA (23/10): os cards animados de
+ * A RETROSPECTIVA NOVA NA TELA (23/10; desde 16/12 de QUALQUER mês: quem abre passa `ano` e `mesIdx`): os cards animados de
  * compartilhar em sequência — abertura → um card por módulo com dado →
  * resumo. Toque à direita avança, à esquerda volta (e as setas do
  * teclado). Embaixo de cada card: "Postar nos Stories" (o VÍDEO, gerado no
@@ -28,13 +27,16 @@ const AnimacaoDoCard = lazy(() => import("./AnimacaoDoCard"));
  * no card de Finanças que tem valor, começa DESLIGADO e vale só nesta
  * abertura. O texto das metas idem ("Mostrar o texto das metas").
  *
- * Eventos (todos com `mes: "outubro"`): wrapped_cards (quais cards a pessoa
+ * Eventos (todos com o `mes` aberto, ex.: "novembro"): wrapped_cards (quais cards a pessoa
  * tem), wrapped_tela (cada card visto), wrapped_share (postou/salvou, por
  * card, com o resultado do compartilhar), wrapped_fechou (até onde foi).
  */
 
 interface Props {
   ler: Leitor;
+  /** O mês da retrospectiva. Obrigatório de propósito: com outubro de padrão, novembro sairia com os dados e o nome de outubro. */
+  ano: number;
+  mesIdx: number;
   onClose: () => void;
   /**
    * 30/10: NÃO é mais mostrado — sem nenhum registro no mês, a tela é a
@@ -44,12 +46,11 @@ interface Props {
   semDados?: ReactNode;
   /** Só testes/dev: o relógio. */
   agora?: Date;
-  /** (02/11, tela cheia) "Novembro começa agora → registrar algo hoje": leva pra rota (o módulo mais usado). Sem isto, só fecha. */
+  /** (02/11, tela cheia) "<mês seguinte> começa agora → registrar algo hoje": leva pra rota (o módulo mais usado). Sem isto, só fecha. */
   onProximoPasso?: (rota: string) => void;
 }
 
-const MES = "outubro";
-const ROTULOS: Record<CardDaRetro["id"], string> = { abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas", resumo: "Meu outubro", fechamento: "Até novembro", perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas" };
+const rotulosDe = (mesIdx: number): Record<CardDaRetro["id"], string> => ({ abertura: "Abertura", financas: "Finanças", treino: "Treino", rotina: "Rotina", agua: "Água", leitura: "Leitura", metas: "Metas", resumo: `Meu ${nomeDoMes(mesIdx)}`, fechamento: `Até ${nomeDoMes(mesIdx + 1)}`, perfil: "Seu perfil", primeiro: "O começo", dias: "Seus dias", figurinhas: "Figurinhas" });
 
 const CardEscalado = memo(({ elemento, largura, w, h }: { elemento: ReactElement; largura: number; w: number; h: number }) => {
   const s = largura / w;
@@ -65,14 +66,15 @@ const temReais = (d: DadosCard) => d.tipo === "azul" && d.meses.some((m) => (m.s
 const temTextos = (d: DadosCard) => d.tipo === "metas" && (d.textos ?? []).some(Boolean);
 
 /** Sem nenhum registro no mês: o card acolhedor do Codex, parado, só com o Fechar (nada pra compartilhar). */
-const TelaSemRegistros = ({ onClose }: { onClose: () => void }) => {
+const TelaSemRegistros = ({ ano, mesIdx, onClose }: { ano: number; mesIdx: number; onClose: () => void }) => {
+  const MES = nomeDoMes(mesIdx);
   const palco = useRef<HTMLDivElement>(null);
   const [caixa, setCaixa] = useState({ w: 340, h: 600 });
   useLayoutEffect(() => {
     const el = palco.current;
     if (el && el.clientWidth > 0 && el.clientHeight > 0) setCaixa({ w: el.clientWidth - 32, h: el.clientHeight - 8 });
   }, []);
-  useEffect(() => { trackEvent("wrapped_cards", { mes: MES, month: capitalizar(MES), cards: "vazio", n: 0, pouco_dado: true, financas: "sem" }); }, []);
+  useEffect(() => { trackEvent("wrapped_cards", { mes: MES, month: capitalizar(MES), cards: "vazio", n: 0, pouco_dado: true, financas: "sem" }); }, [MES]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", tecla);
@@ -90,11 +92,11 @@ const TelaSemRegistros = ({ onClose }: { onClose: () => void }) => {
       </header>
       <div ref={palco} className="flex-1 min-h-0 grid place-items-center px-4" data-testid="retro-palco">
         <div className="relative rounded-[18px] overflow-hidden" style={{ boxShadow: "0 24px 60px -24px rgba(0,0,0,.8)" }}>
-          <CardEscalado elemento={<CardDeCompartilhar dados={{ tipo: "retro-vazio", ano: RETRO_OUTUBRO.ano, mesIdx: RETRO_OUTUBRO.mesIdx }} formato="stories" />} largura={largura} w={W} h={H} />
+          <CardEscalado elemento={<CardDeCompartilhar dados={{ tipo: "retro-vazio", ano, mesIdx }} formato="stories" />} largura={largura} w={W} h={H} />
         </div>
       </div>
       <footer className="shrink-0 px-4 pt-3 pb-[calc(0.9rem+env(safe-area-inset-bottom))]">
-        <button type="button" onClick={onClose} className="w-full h-12 rounded-xl bg-white text-black font-extrabold text-[14px]" data-testid="retro-vazio-ok">Começar novembro</button>
+        <button type="button" onClick={onClose} className="w-full h-12 rounded-xl bg-white text-black font-extrabold text-[14px]" data-testid="retro-vazio-ok">Começar {nomeDoMes(mesIdx + 1)}</button>
       </footer>
     </div>
   );
@@ -110,25 +112,27 @@ export const RetroOutubro = (props: Props) => {
   return cheia ? <RetroOutubroTelaCheia {...props} /> : <RetroOutubroClassica {...props} />;
 };
 
-const RetroOutubroTelaCheia = ({ ler, onClose, agora, onProximoPasso }: Props) => {
+const RetroOutubroTelaCheia = ({ ler, ano, mesIdx, onClose, agora, onProximoPasso }: Props) => {
   // o store muda com a tela aberta (a marca "abriu a nova", a sincronização): com o MESMO conteúdo, o MESMO objeto —
   // senão a animação do card recomeçava do zero no meio
   const ultima = useRef<{ json: string; r: ReturnType<typeof montarRetroOutubro> } | null>(null);
   const retro = useMemo(() => {
     // (02/11) a tela cheia tem o perfil e os extras do pouco uso (a clássica não: continua a de antes)
-    const r = montarRetroTelaCheia(ler, { agora });
+    const r = montarRetroTelaCheia(ler, { ano, mesIdx, agora });
     const json = JSON.stringify(r);
     if (ultima.current?.json === json) return ultima.current.r;
     ultima.current = { json, r };
     return r;
-  }, [ler, agora]);
-  if (!retro || retro.cards.length === 0) return <TelaSemRegistros onClose={onClose} />;
+  }, [ler, ano, mesIdx, agora]);
+  if (!retro || retro.cards.length === 0) return <TelaSemRegistros ano={ano} mesIdx={mesIdx} onClose={onClose} />;
   return <RetroTelaCheia retro={retro} onClose={onClose} onProximoPasso={onProximoPasso} />;
 };
 
-const RetroOutubroClassica = ({ ler, onClose, agora }: Props) => {
+const RetroOutubroClassica = ({ ler, ano, mesIdx, onClose, agora }: Props) => {
+  const MES = nomeDoMes(mesIdx);
+  const ROTULOS = rotulosDe(mesIdx);
   const reduzir = useReducedMotion();
-  const retro = useMemo(() => montarRetroOutubro(ler, { agora }), [ler, agora]);
+  const retro = useMemo(() => montarRetroOutubro(ler, { ano, mesIdx, agora }), [ler, ano, mesIdx, agora]);
   const [i, setI] = useState(0);
   const [formato, setFormato] = useState<"stories" | "feed">("stories");
   const [valores, setValores] = useState(false);
@@ -207,7 +211,7 @@ const RetroOutubroClassica = ({ ler, onClose, agora }: Props) => {
     return () => ro.disconnect();
   }, [retro]);
 
-  if (!retro || !atual) return <TelaSemRegistros onClose={onClose} />;
+  if (!retro || !atual) return <TelaSemRegistros ano={ano} mesIdx={mesIdx} onClose={onClose} />;
 
   const base = atual.id === "leitura" && capas ? capas : atual.dados;
   const dados = comEscolhas(base, { valores, textosDasMetas });

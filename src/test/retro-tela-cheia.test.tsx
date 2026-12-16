@@ -12,7 +12,7 @@ import {
   ALTURA_CONTROLES, CHAVE_FORCA_TELA_CHEIA, CONTEUDO, FOLGA_TOPO, MARGEM_LADO, PROPORCAO_COLUNA, RESERVA_BASE, RETRO_TELA_CHEIA, TEMPOS,
   encaixeDoCard, fundoClaro, fundoEsticado, guardarForcaTelaCheia, lerFundoDoCard, telaCheiaLigada, tempoDoCard, texturaEsticada, type ReservaBase,
 } from "@/components/compartilhar/retro-tela-cheia";
-import { SEMENTE_COMPLETA, SEMENTE_POUCO_1, AGORA_EXEMPLO, leitorDe } from "@/pages/dev/retro-outubro-exemplo";
+import { SEMENTE_COMPLETA, SEMENTE_POUCO_1, AGORA_EXEMPLO, MES_EXEMPLO, leitorDe } from "@/pages/dev/retro-outubro-exemplo";
 
 const nativo = vi.hoisted(() => ({ v: false }));
 vi.mock("@/lib/native-shell", async (orig) => ({ ...(await orig<typeof import("@/lib/native-shell")>()), isNativeShell: () => nativo.v }));
@@ -32,7 +32,7 @@ const de = (nome: string) => eventos.filter((e) => e.nome === nome);
 
 const abrir = async (semente: Record<string, unknown> = SEMENTE_COMPLETA, onClose = vi.fn()) => {
   const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
-  const r = render(<RetroOutubro ler={leitorDe(semente)} agora={NOV} onClose={onClose} />);
+  const r = render(<RetroOutubro ler={leitorDe(semente)} {...MES_EXEMPLO} agora={NOV} onClose={onClose} />);
   await act(async () => { await Promise.resolve(); }); // o suporteVideo responde
   return { ...r, tela: screen.getByTestId("retro-outubro"), onClose };
 };
@@ -299,7 +299,7 @@ describe("5. a tela cheia", () => {
 
   it("sem nenhum registro: a mesma tela acolhedora de sempre", async () => {
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
-    render(<RetroOutubro ler={leitorDe({})} agora={NOV} onClose={() => {}} />);
+    render(<RetroOutubro ler={leitorDe({})} {...MES_EXEMPLO} agora={NOV} onClose={() => {}} />);
     expect(screen.getByTestId("retro-outubro").getAttribute("data-card-atual")).toBe("vazio");
     expect(screen.getByText("Seu mês não")).toBeTruthy();
     expect(screen.getByTestId("retro-vazio-ok")).toBeTruthy();
@@ -459,7 +459,7 @@ describe("6. rodada 2 (02/11): pílula, adivinha, perfil, próximo passo", () =>
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
     const ir = vi.fn();
     const onClose = vi.fn();
-    const { unmount } = render(<RetroOutubro ler={leitorDe(SEMENTE_COMPLETA)} agora={NOV} onClose={onClose} onProximoPasso={ir} />);
+    const { unmount } = render(<RetroOutubro ler={leitorDe(SEMENTE_COMPLETA)} {...MES_EXEMPLO} agora={NOV} onClose={onClose} onProximoPasso={ir} />);
     await act(async () => { await Promise.resolve(); });
     ate("resumo");
     const passo = screen.getByTestId("retro-proximo-passo");

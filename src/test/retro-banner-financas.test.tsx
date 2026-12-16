@@ -13,7 +13,7 @@ const conta = vi.hoisted(() => ({ user: { id: "u1", user_metadata: {} } as { id:
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: conta.user }) }));
 vi.mock("@/hooks/use-user-data", () => ({ useUserData: () => ({ get: (_k: string, f: unknown) => f, set: () => {}, loaded: true }) }));
 vi.mock("@/hooks/use-persisted-state", () => ({ usePersistedState: (_k: string, v: unknown) => [v, () => {}] }));
-vi.mock("@/lib/retro-outubro", async (orig) => ({ ...(await orig<typeof import("@/lib/retro-outubro")>()), retroOutubroAtiva: () => ativa.v }));
+vi.mock("@/lib/retro-outubro", async (orig) => ({ ...(await orig<typeof import("@/lib/retro-outubro")>()), retroNovaAtiva: () => ativa.v }));
 vi.mock("@/lib/retrospectiva", async (orig) => ({
   ...(await orig<typeof import("@/lib/retrospectiva")>()),
   construirRetroMes: () => ({ mes: "Outubro", ano: 2026, mesIdx: 9 }),

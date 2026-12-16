@@ -18,7 +18,7 @@
  * escrita da conta subir — o mesmo padrão do convite da Home nova.
  */
 import { localDayKey } from "@/lib/utils";
-import { retroOutubroAtiva, RETRO_OUTUBRO } from "@/lib/retro-outubro";
+import { retroNovaAtiva, RETRO_OUTUBRO } from "@/lib/retro-outubro";
 
 /** Na conta: { em } — a retrospectiva de outubro já abriu no visual NOVO (cards). */
 export const CHAVE_RETRO_NOVA_ABERTA = "retro-outubro-nova-aberta";
@@ -65,7 +65,7 @@ const avisoRetroLigado = (): boolean => {
 
 /** A janela do aviso: a chave ligada, a nova de outubro ativa e hoje ≤ 10/11. */
 export const janelaDoAvisoRetro = (agora: Date = new Date()): boolean =>
-  avisoRetroLigado() && retroOutubroAtiva(RETRO_OUTUBRO.ano, RETRO_OUTUBRO.mesIdx, agora) && localDayKey(agora) <= ULTIMO_DIA_AVISO_RETRO;
+  avisoRetroLigado() && retroNovaAtiva(RETRO_OUTUBRO.ano, RETRO_OUTUBRO.mesIdx, agora) && localDayKey(agora) <= ULTIMO_DIA_AVISO_RETRO;
 
 export interface EntradaAvisoRetro {
   userId: string | null;

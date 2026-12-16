@@ -14,11 +14,11 @@ import { CardDeCompartilhar, MODULOS_DA_RETRO, pecasDaAbertura } from "@/compone
 import type { DadosRetroAbertura, DadosRetroResumo, ItemDoResumo, ModuloDaRetro } from "@/components/compartilhar/tipos";
 import { TEMAS, contraste } from "@/components/compartilhar/temas";
 import {
-  RETRO_OUTUBRO_APP, RETRO_OUTUBRO_WEB, CHAVE_FORCA_RETRO_OUTUBRO, retroOutubroAtiva, retroOutubroLigada, outubroJaAcabou,
+  RETRO_OUTUBRO_APP, RETRO_OUTUBRO_WEB, CHAVE_FORCA_RETRO_OUTUBRO, retroNovaAtiva, retroOutubroLigada, mesJaAcabou,
   registrarRetroOutubroRemoto, _zerarRetroOutubroRemoto, guardarForcaRetroOutubro, lerChaveRemotaRetroOutubro,
 } from "@/lib/retro-outubro";
 import { CHAVE_FORCA_TELA_CHEIA } from "@/components/compartilhar/retro-tela-cheia";
-import { SEMENTE_POUCO_0, SEMENTE_POUCO_1, SEMENTE_POUCO_3, SEMENTE_COMPLETA, SEMENTE_DUAS_AREAS, SEMENTE_FIN_INCOMPLETA, SEMENTE_POUCA, SEMENTE_SO_DIAS, SEMENTE_UMA_AREA, AGORA_EXEMPLO, leitorDe } from "@/pages/dev/retro-outubro-exemplo";
+import { SEMENTE_POUCO_0, SEMENTE_POUCO_1, SEMENTE_POUCO_3, SEMENTE_COMPLETA, SEMENTE_DUAS_AREAS, SEMENTE_FIN_INCOMPLETA, SEMENTE_POUCA, SEMENTE_SO_DIAS, SEMENTE_UMA_AREA, AGORA_EXEMPLO, MES_EXEMPLO, leitorDe } from "@/pages/dev/retro-outubro-exemplo";
 
 const nativo = vi.hoisted(() => ({ v: false }));
 vi.mock("@/lib/native-shell", async (orig) => ({ ...(await orig<typeof import("@/lib/native-shell")>()), isNativeShell: () => nativo.v }));
@@ -32,7 +32,7 @@ vi.mock("@/components/conquistas/video/suporte", () => ({ suporteVideo: async ()
 
 const NOV = AGORA_EXEMPLO; // 01/11/2026 10h
 const out = (d: number) => `2026-10-${String(d).padStart(2, "0")}`;
-const montar = (s: Record<string, unknown>, agora = NOV) => montarRetroOutubro(leitorDe(s), { agora });
+const montar = (s: Record<string, unknown>, agora = NOV) => montarRetroOutubro(leitorDe(s), { ...MES_EXEMPLO, agora });
 const ids = (s: Record<string, unknown>, agora = NOV) => montar(s, agora)?.cards.map((c) => c.id) ?? null;
 /** 20 dias de treino: tira a conta do pouco uso (pra testar as regras da sequência completa). */
 const MES_USADO = { "saude-workout-log": Array.from({ length: 20 }, (_, i) => out(i + 1)) };
@@ -211,9 +211,9 @@ describe("7. a chave retro_outubro e a data", () => {
     expect(RETRO_OUTUBRO_APP).toBe("on");
     expect(RETRO_OUTUBRO_WEB).toBe("on");
     expect(retroOutubroLigada()).toBe(true);
-    expect(retroOutubroAtiva(2026, 9, NOV)).toBe(true);
-    expect(retroOutubroAtiva(2026, 9, new Date(2026, 9, 31, 23, 59))).toBe(false); // outubro ainda não acabou
-    expect(retroOutubroAtiva(2026, 8, NOV)).toBe(false); // setembro segue o de sempre
+    expect(retroNovaAtiva(2026, 9, NOV)).toBe(true);
+    expect(retroNovaAtiva(2026, 9, new Date(2026, 9, 31, 23, 59))).toBe(false); // outubro ainda não acabou
+    expect(retroNovaAtiva(2026, 8, NOV)).toBe(false); // setembro segue o de sempre
   });
   it("rollback pela RevenueCat no app: retro_outubro 'off' desliga mesmo com a constante ligada", () => {
     nativo.v = true;
@@ -223,10 +223,10 @@ describe("7. a chave retro_outubro e a data", () => {
   it("ligada pelo RevenueCat: só a partir de 01/11 no relógio do aparelho, e só pra outubro de 2026", () => {
     registrarRetroOutubroRemoto({ current: { metadata: { retro_outubro: "on" } }, all: {} });
     expect(retroOutubroLigada()).toBe(true);
-    expect(retroOutubroAtiva(2026, 9, new Date(2026, 9, 31, 23, 59))).toBe(false);
-    expect(retroOutubroAtiva(2026, 9, new Date(2026, 10, 1, 0, 0))).toBe(true);
-    expect(retroOutubroAtiva(2026, 8, NOV)).toBe(false); // setembro continua o de sempre
-    expect(outubroJaAcabou(new Date(2026, 9, 31, 23, 59))).toBe(false);
+    expect(retroNovaAtiva(2026, 9, new Date(2026, 9, 31, 23, 59))).toBe(false);
+    expect(retroNovaAtiva(2026, 9, new Date(2026, 10, 1, 0, 0))).toBe(true);
+    expect(retroNovaAtiva(2026, 8, NOV)).toBe(false); // setembro continua o de sempre
+    expect(mesJaAcabou(2026, 9, new Date(2026, 9, 31, 23, 59))).toBe(false);
   });
   it("a current vence; metadata estranha não liga", () => {
     expect(lerChaveRemotaRetroOutubro({ current: { metadata: { retro_outubro: "off" } }, all: { x: { metadata: { retro_outubro: "on" } } } })).toBe("off");
@@ -234,9 +234,9 @@ describe("7. a chave retro_outubro e a data", () => {
   });
   it("?retro=outubro (QA na web) liga e abre antes de 01/11; ?retro=auto apaga; no app das lojas a força é ignorada", () => {
     guardarForcaRetroOutubro("?retro=outubro");
-    expect(retroOutubroAtiva(2026, 9, new Date(2026, 9, 23))).toBe(true);
+    expect(retroNovaAtiva(2026, 9, new Date(2026, 9, 23))).toBe(true);
     guardarForcaRetroOutubro("?retro=auto");
-    expect(retroOutubroAtiva(2026, 9, new Date(2026, 9, 23))).toBe(false); // sem força, a data volta a valer
+    expect(retroNovaAtiva(2026, 9, new Date(2026, 9, 23))).toBe(false); // sem força, a data volta a valer
     guardarForcaRetroOutubro("?retro=off");
     expect(retroOutubroLigada()).toBe(false); // QA na web desliga
     nativo.v = true;
@@ -249,7 +249,7 @@ describe("8. a tela", () => {
   it("sem nenhum registro: a tela acolhedora do Codex (sem dado, sem botão de postar), não a antiga", async () => {
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
     const fechou = vi.fn();
-    render(<RetroOutubro ler={leitorDe({})} agora={NOV} onClose={fechou} semDados={<div>a de sempre</div>} />);
+    render(<RetroOutubro ler={leitorDe({})} {...MES_EXEMPLO} agora={NOV} onClose={fechou} semDados={<div>a de sempre</div>} />);
     expect(screen.queryByText("a de sempre")).toBeNull();
     expect(screen.getByTestId("retro-outubro").getAttribute("data-card-atual")).toBe("vazio");
     expect(screen.getByText("Seu mês não")).toBeTruthy();
@@ -263,7 +263,7 @@ describe("8. a tela", () => {
   it("conta completa (tela CLÁSSICA, o rollback da tela cheia): abre na abertura, avança, conta os cards e as telas com mes: 'outubro'; R$ começa desligado", async () => {
     localStorage.setItem(CHAVE_FORCA_TELA_CHEIA, "off");
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
-    render(<RetroOutubro ler={leitorDe(SEMENTE_COMPLETA)} agora={NOV} onClose={() => {}} semDados={null} />);
+    render(<RetroOutubro ler={leitorDe(SEMENTE_COMPLETA)} {...MES_EXEMPLO} agora={NOV} onClose={() => {}} semDados={null} />);
     const tela = screen.getByTestId("retro-outubro");
     expect(tela.getAttribute("data-card-atual")).toBe("abertura");
     expect(screen.getByTestId("retro-postar").textContent).toMatch(/Postar nos Stories/);
@@ -438,7 +438,7 @@ describe("10. pouco uso (30/10): o critério, 0/1/2/3 módulos, o fechamento, se
   it("a tela (clássica): pouco uso abre na abertura, o último é o fechamento (compartilhável) e o evento conta pouco_dado", async () => {
     localStorage.setItem(CHAVE_FORCA_TELA_CHEIA, "off");
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
-    render(<RetroOutubro ler={leitorDe(SEMENTE_POUCO_1)} agora={NOV} onClose={() => {}} />);
+    render(<RetroOutubro ler={leitorDe(SEMENTE_POUCO_1)} {...MES_EXEMPLO} agora={NOV} onClose={() => {}} />);
     const tela = screen.getByTestId("retro-outubro");
     expect(eventos.find((e) => e.nome === "wrapped_cards")!.dados).toMatchObject({ cards: "abertura,treino,fechamento", pouco_dado: true });
     fireEvent.click(screen.getByTestId("retro-proximo"));

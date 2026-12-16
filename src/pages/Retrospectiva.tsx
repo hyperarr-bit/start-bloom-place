@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { forcaRetroOutubro, guardarForcaRetroOutubro, PARAM_QA_RETRO, retroOutubroAtiva } from "@/lib/retro-outubro";
+import { forcaRetroOutubro, guardarForcaRetroOutubro, PARAM_QA_RETRO, RETRO_OUTUBRO, retroNovaAtiva } from "@/lib/retro-outubro";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useVoltarDaSubpagina } from "@/lib/volta-da-demo";
 import { motion } from "framer-motion";
@@ -33,9 +33,9 @@ import { Espiral, Fita, P3, creme, kicker, linho, relevo, serif, vinheta } from 
  */
 
 /**
- * (23/10) A RETROSPECTIVA DE OUTUBRO em cards animados (src/components/compartilhar/RetroOutubro):
- * atrás da chave `retro_outubro` (lib/retro-outubro — padrão off, liga pelo RevenueCat), só a partir de
- * 01/11 no relógio do aparelho. Desligada, esta tela é a de sempre (o componente nem baixa).
+ * (23/10) A RETROSPECTIVA NOVA em cards animados (src/components/compartilhar/RetroOutubro): TODO mês a partir
+ * de outubro/2026 (16/12: antes só outubro, e novembro abria na antiga), atrás da chave `retro_outubro`
+ * (lib/retro-outubro). Setembro/2026 e antes, ou com a chave desligada: a de sempre (o componente nem baixa).
  * QA: `/retrospectiva?retro=outubro` liga neste navegador e abre direto (com os dados até hoje).
  */
 const RetroOutubro = lazy(() => import("@/components/compartilhar/RetroOutubro"));
@@ -210,6 +210,8 @@ const Retrospectiva = () => {
         <MarcaRetroNovaAberta />
         <RetroOutubro
           ler={lerRetro}
+          ano={RETRO_OUTUBRO.ano}
+          mesIdx={RETRO_OUTUBRO.mesIdx}
           onClose={() => setQaOutubro(false)}
           onProximoPasso={(rota) => navigate(rota, { replace: true })}
           semDados={
@@ -231,12 +233,12 @@ const Retrospectiva = () => {
       setAbertoId(null);
     };
     const antiga = <MonthlyWrapped retro={aberto} nome={nome} onClose={fechar} />;
-    // (23/10) outubro com a chave ligada (e o mês acabado): os cards animados; sem nada pra mostrar neles, a de sempre
-    if (retroOutubroAtiva(aberto.ano, aberto.mesIdx)) {
+    // outubro/2026 em diante, com a chave ligada (e o mês acabado): os cards animados do mês ABERTO
+    if (retroNovaAtiva(aberto.ano, aberto.mesIdx)) {
       return (
         <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: "#0e0e11" }} />}>
           <MarcaRetroNovaAberta />
-          <RetroOutubro ler={lerRetro} onClose={fechar} semDados={antiga} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
+          <RetroOutubro ler={lerRetro} ano={aberto.ano} mesIdx={aberto.mesIdx} onClose={fechar} semDados={antiga} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
         </Suspense>
       );
     }

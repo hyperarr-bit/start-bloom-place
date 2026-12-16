@@ -1,7 +1,10 @@
 /**
- * RETROSPECTIVA DE OUTUBRO (23/10, estreia 1º/11) — A CHAVE E A DATA.
+ * A RETROSPECTIVA NOVA — A CHAVE E A DATA. Nasceu como "a de outubro" (23/10, estreia 1º/11); desde 16/12 vale pra
+ * TODO mês a partir de outubro/2026 (`retroNovaAtiva`). Até aí a trava aceitava só outubro/2026, e em dezembro a
+ * retrospectiva de novembro abria na ANTIGA. Setembro/2026 e os meses de antes continuam na antiga. O nome do
+ * arquivo e da chave (`retro_outubro`) ficou: as versões já instaladas leem essa chave no RevenueCat.
  *
- * A retrospectiva de outubro troca o "wrapped" de setembro (MonthlyWrapped,
+ * A retrospectiva nova troca o "wrapped" de setembro (MonthlyWrapped,
  * os 3 temas de planner) pela SEQUÊNCIA DE CARDS animados de compartilhar
  * (src/components/compartilhar): abertura → um card por módulo com dado →
  * resumo, cada um com "Postar nos Stories" (vídeo) e "Salvar".
@@ -20,8 +23,8 @@
  *      `registrarChavesDasOfferings` de lib/revenuecat.ts (só no app);
  *   3. a constante local: "off" no app E na web.
  *
- * E A DATA: mesmo ligada, outubro só abre a partir de 01/11/2026 no relógio
- * (fuso) do aparelho da pessoa — antes disso o mês não acabou.
+ * E A DATA: mesmo ligada, cada mês só abre a partir do dia 1º do mês seguinte no
+ * relógio (fuso) do aparelho da pessoa — antes disso o mês não acabou.
  */
 import { isNativeShell } from "@/lib/native-shell";
 import { localDayKey } from "@/lib/utils";
@@ -36,8 +39,8 @@ export const CHAVE_REMOTA_RETRO_OUTUBRO = "retro_outubro";
 export const CHAVE_FORCA_RETRO_OUTUBRO = "retro-outubro-force";
 export const PARAM_QA_RETRO = "retro";
 
-/** O mês e o dia em que ele abre (o 1º dia DEPOIS de 31/10, no fuso do aparelho). */
-export const RETRO_OUTUBRO = { ano: 2026, mesIdx: 9, libera: "2026-11-01" } as const;
+/** O PRIMEIRO mês da retrospectiva nova (e o mês do link de QA `?retro=outubro` e do aviso de 01/11, lib/retro-aviso). */
+export const RETRO_OUTUBRO = { ano: 2026, mesIdx: 9 } as const;
 
 const ls = {
   get: (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -93,15 +96,16 @@ export function retroOutubroLigada(): boolean {
   return (isNativeShell() ? RETRO_OUTUBRO_APP : RETRO_OUTUBRO_WEB) === "on";
 }
 
-/** Outubro já acabou no relógio do aparelho? (01/11 00:00 local em diante.) */
-export const outubroJaAcabou = (agora: Date = new Date()): boolean => localDayKey(agora) >= RETRO_OUTUBRO.libera;
+/** O mês já acabou no relógio do aparelho? (do dia 1º do mês seguinte, 00:00 local, em diante; dezembro → 1º de janeiro.) */
+export const mesJaAcabou = (ano: number, mesIdx: number, agora: Date = new Date()): boolean =>
+  localDayKey(agora) >= localDayKey(new Date(ano, mesIdx + 1, 1));
 
 /**
- * A retrospectiva de outubro NOVA vale pra este mês, aqui, agora?
- * Chave ligada E (outubro acabou OU a força de QA está ligada — o QA vê antes, com os dados até hoje).
+ * A retrospectiva NOVA vale pra este mês, aqui, agora?
+ * Outubro/2026 em diante E chave ligada E (o mês acabou OU a força de QA está ligada — o QA vê antes, com os dados até hoje).
  */
-export function retroOutubroAtiva(ano: number, mesIdx: number, agora: Date = new Date()): boolean {
-  if (ano !== RETRO_OUTUBRO.ano || mesIdx !== RETRO_OUTUBRO.mesIdx) return false;
+export function retroNovaAtiva(ano: number, mesIdx: number, agora: Date = new Date()): boolean {
+  if (ano * 12 + mesIdx < RETRO_OUTUBRO.ano * 12 + RETRO_OUTUBRO.mesIdx) return false;
   if (!retroOutubroLigada()) return false;
-  return outubroJaAcabou(agora) || forcaRetroOutubro() === "on";
+  return mesJaAcabou(ano, mesIdx, agora) || forcaRetroOutubro() === "on";
 }

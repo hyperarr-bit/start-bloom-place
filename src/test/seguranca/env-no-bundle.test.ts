@@ -89,7 +89,9 @@ describe("cabeçalhos de segurança do site (vercel.json)", () => {
     // 23/11 (ramo pagina-dia): + /dia e /dia/ → /dia.html (a página "um dia inteiro no app", chave PAGINA_DIA)
     // 24/11 (main 52c32b23): + /2027 e /2027/ → /2027.html (a página do carrossel 2027; a conta daqui tinha ficado em 36)
     // 26/11 (ramo pagina-sem-financas-26-11): + /planner e /planner/ → /planner.html (a /tudo com outra vitrine, chave PAGINA_PLANNER)
-    expect(cfg.rewrites).toHaveLength(40);
+    // 16/12 (ramo link-bio): + /download e /download/ → /download.html (o link da bio do Instagram)
+    expect(cfg.rewrites).toHaveLength(42);
+    expect(rotas0(cfg).find((r) => r.source === "/download")?.destination).toBe("/download.html");
     expect(rotas0(cfg).find((r) => r.source === "/2027")?.destination).toBe("/2027.html");
     expect(rotas0(cfg).find((r) => r.source === "/planner")?.destination).toBe("/planner.html");
     expect(rotas0(cfg).find((r) => r.source === "/tudo")?.destination).toBe("/tudo.html");

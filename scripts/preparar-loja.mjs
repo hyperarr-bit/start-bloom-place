@@ -55,7 +55,9 @@ const MORTO = ["v3-hero.mp4", "v3-hero-poster.jpg", "videos", "hero-phones.png",
   "guia",
   // 11/11 (revisão da 1.0.25): a /vitalicio (conhecer.html, com o checkout Pix/cartão do vitalício), a /instalar e as
   // duas demos entraram no build como entradas próprias (vite.config) em 09–10/11 — nenhuma rota do app chega nelas
-  "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html",
+  "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html", "download.html",
+  // 16/12: as imagens da /download (o link da bio do Instagram) — só no site
+  "bio",
   // 04/11: a página de obrigado da Hotmart (/vida/obrigado) — só no site
   "vida-obrigado.html",
   // 16/11 (1.0.28/140): as páginas do vitalício na web com checkout Stripe (/completo, /pra-sempre, /pra-sempre-67)
@@ -67,7 +69,7 @@ const MORTO = ["v3-hero.mp4", "v3-hero-poster.jpg", "videos", "hero-phones.png",
   // 23/11: a /dia (página de venda com o checkout Stripe) — só no site
   "dia.html", "dia"];
 // as páginas do site que NUNCA podem ir no binário (a trava do fim confere)
-const SO_SITE = ["landing.html", "vendas.html", "vida-obrigado.html", "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html",
+const SO_SITE = ["landing.html", "vendas.html", "vida-obrigado.html", "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html", "download.html",
   "completo.html", "pra-sempre.html", "pra-sempre-67.html", "tudo.html", "dia.html"];
 
 // Rastreadores de anúncio que moram no index.html da WEB e vinham de carona
@@ -299,7 +301,7 @@ for (const alvo of MORTO) {
 // casa com dialog-/diario-, e o pedaço adiado da /dia chama dia-carga-* de propósito).
 const tirados = [];
 for (const f of readdirSync(join(ASSETS, "assets"))) {
-  if (!/^(landing|vendas|conhecer|conhecerDemo|instalar|instalarDemo|Journey|Checkout|completo|praSempre|praSempre67|tudo|dia)-[\w-]+\.(js|css)$/.test(f)) continue;
+  if (!/^(landing|vendas|conhecer|conhecerDemo|instalar|instalarDemo|download|Journey|Checkout|completo|praSempre|praSempre67|tudo|dia)-[\w-]+\.(js|css)$/.test(f)) continue;
   console.log(`  − assets/${f}`);
   rmSync(join(ASSETS, "assets", f), { force: true });
   tirados.push(f);

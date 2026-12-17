@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- 16/12: /download, o LINK DA BIO do Instagram. Página leve (HTML + CSS + src/download/main.ts, sem React). Só leva pras lojas. -->
+    <title>Baixe o CORE: sua vida inteira, num app só</title>
+    <meta name="description" content="Dinheiro, rotina, treino, saúde e mais 12 áreas num app só. Baixe na App Store ou no Google Play." />
+    <link rel="canonical" href="https://www.coreaplicativo.com.br/download" />
+    <meta property="og:title" content="CORE: sua vida inteira, num app só" />
+    <meta property="og:description" content="Baixe na App Store ou no Google Play." />
+    <meta property="og:image" content="https://www.coreaplicativo.com.br/icon-512.png" />
+    <meta name="theme-color" content="#6dbdf3" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/bio/modulos.webp" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin />
+    <style>
+      @font-face { font-family: Inter; src: url(/fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+      :root { --tinta: #1b1b1f; --texto: #44464f; --claro: #5c5f69; }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+      body { margin: 0; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--tinta); background: #fbfdff; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+      h1, h2, p, figure, blockquote { margin: 0; }
+      img { display: block; max-width: 100%; }
+      a { color: inherit; }
+      a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #1b1b1f; outline-offset: 3px; border-radius: 8px; }
+      h2 { font-size: clamp(32px, 8.6vw, 46px); line-height: 1.05; letter-spacing: -.045em; font-weight: 800; text-wrap: balance; }
+
+      .topo { position: relative; overflow: hidden; background: linear-gradient(#6dbdf3, #b5ddf9 46%, #fbfdff 92%); text-align: center; padding: calc(18px + env(safe-area-inset-top)) 20px 0; }
+      .sol { position: absolute; right: -70px; top: -80px; width: 300px; height: 300px; border-radius: 50%; background: radial-gradient(circle, #fff 0 24%, rgba(255, 249, 220, .8) 38%, rgba(255, 249, 220, 0) 70%); }
+      .logo { position: relative; display: block; margin: 0 auto; width: 84px; height: auto; mix-blend-mode: multiply; }
+      h1 { position: relative; margin: 20px auto 0; font-size: clamp(36px, 12.2vw, 72px); line-height: .98; letter-spacing: -.055em; font-weight: 850; white-space: nowrap; }
+      .sub { position: relative; margin: 14px auto 0; font-size: 17px; line-height: 1.4; letter-spacing: -.012em; color: #2c3a47; max-width: 21em; text-wrap: balance; }
+      .selos { --h: 52px; position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; }
+      .selos a { display: block; border-radius: 10px; transition: transform .15s; }
+      .selos a:active { transform: scale(.96); }
+      .selos img { max-width: none; width: auto; }
+      .selos .ios img { height: var(--h); }
+      /* o selo do Google já vem com respiro em volta: a altura maior e a margem negativa igualam os dois */
+      .selos .play img { height: calc(var(--h) * 1.302); margin: calc(var(--h) * -0.151) calc(var(--h) * -0.000) calc(var(--h) * -0.151) calc(var(--h) * -0.000); }
+      [data-aparelho="android"] .selos .play { order: -1; }
+      .notas { position: relative; display: flex; justify-content: center; gap: 22px; margin-top: 18px; font-size: 13.5px; color: #2c3a47; }
+      .notas div { display: flex; align-items: center; gap: 8px; text-align: left; line-height: 1.25; }
+      [data-aparelho="android"] .notas .play { order: -1; }
+      .notas .est { width: max-content; background: linear-gradient(90deg, #b45f00 var(--p), #8fbfe2 var(--p)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .notas b { font-size: 25px; letter-spacing: -.04em; color: var(--tinta); }
+      .est { color: #d98a00; letter-spacing: 1px; font-size: 12px; display: block; }
+      #palco { position: relative; width: min(290px, 74vw); margin: 34px auto 0; }
+      .fone { position: relative; border: 9px solid #17181b; border-bottom: 0; border-radius: 46px 46px 0 0; background: #fafafa; box-shadow: 0 0 0 2px #b9b4ad, 0 30px 60px rgba(30, 60, 100, .25); }
+      .barra { display: flex; justify-content: space-between; align-items: center; padding: 12px 24px 6px; font-size: 13px; font-weight: 650; }
+      .barra i { width: 70px; height: 20px; border-radius: 20px; background: #17181b; }
+      .barra svg { width: 34px; }
+      .tela { position: relative; aspect-ratio: 1206 / 1630; }
+      .tela img { width: 100%; height: 100%; }
+      .vaga, .areas i { position: absolute; left: calc((87% + 279.75% * var(--c)) / 12.06); top: calc((182% + 312% * var(--l)) / 16.3); width: 15.92%; aspect-ratio: 1; }
+      .vaga { background: #fafafa; }
+      .vaga::after { content: ""; position: absolute; inset: 0; border-radius: 24%; border: 1.5px dashed #cfd6dd; background: #f3f6f9; transition: opacity .3s 1.7s; }
+      .no-lugar .vaga::after { opacity: 0; }
+      .areas i { border-radius: 24%; background: url(/bio/areas.webp) calc(var(--i) * 100% / 15) 0 / 1600% 100%; transition: transform .95s cubic-bezier(.3, 1.25, .5, 1) calc(var(--i) * 55ms), box-shadow .5s calc(.8s + var(--i) * 55ms); will-change: transform; }
+      #palco:not(.no-lugar) .areas i { transform: translate(var(--x), var(--y)) rotate(var(--g)) scale(1.12); box-shadow: 0 10px 22px rgba(30, 60, 100, .22); }
+      .chao { position: absolute; left: -100vw; right: -100vw; bottom: 0; height: 64px; background: linear-gradient(rgba(251, 253, 255, 0), #fbfdff); }
+
+      section { padding: 64px 20px 0; max-width: 1060px; margin: 0 auto; }
+      section > h2 { text-align: center; }
+      .telas { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 28px -20px 0; padding: 4px 20px 18px; scrollbar-width: none; }
+      .telas::-webkit-scrollbar { display: none; }
+      .tl { flex: 0 0 232px; scroll-snap-align: center; }
+      .mini { height: 372px; overflow: hidden; border-radius: 30px; border: 7px solid #17181b; background: #fff; }
+      .mini img { width: 100%; height: auto; }
+      .tl figcaption { margin-top: 14px; font-size: 16px; line-height: 1.4; color: var(--texto); padding: 0 4px; }
+      .tl b { display: block; color: var(--tinta); font-size: 18px; letter-spacing: -.02em; }
+
+      #rolo { position: relative; max-width: 520px; margin: 28px auto 0; height: 430px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+      .trilho { animation: sobe 46s linear infinite; }
+      .parado .trilho, #rolo:active .trilho { animation-play-state: paused; }
+      #rolo.solto { height: auto; -webkit-mask: none; mask: none; }
+      .solto .trilho { animation: none; }
+      @keyframes sobe { to { transform: translateY(-50%); } }
+      .faixa { padding-bottom: 14px; display: grid; gap: 14px; }
+      .rev { background: #fff; border-radius: 24px; padding: 20px 22px; box-shadow: 0 1px 0 #e9eef3, 0 10px 30px rgba(40, 80, 120, .07); border: 1px solid #edf2f6; }
+      .rev .est { font-size: 15px; }
+      .rev blockquote { font-size: 17px; line-height: 1.42; letter-spacing: -.012em; margin: 8px 0 10px; }
+      .rev figcaption { font-size: 14px; color: var(--claro); }
+      #pausa { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 10px auto 0; border: 0; border-radius: 50%; background: #eef4f9; color: var(--tinta); cursor: pointer; }
+      #pausa[hidden] { display: none; }
+      #pausa .ir, #pausa[aria-pressed="true"] .para { display: none; }
+      #pausa[aria-pressed="true"] .ir { display: block; }
+
+      .duvidas { max-width: 640px; }
+      .lista { margin-top: 22px; }
+      details { border-bottom: 1px solid #e3eaf0; }
+      summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 19px 2px; font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
+      summary::-webkit-details-marker { display: none; }
+      summary::after { content: ""; flex: none; width: 10px; height: 10px; border: solid #8a93a0; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+      details[open] summary::after { transform: translateY(3px) rotate(225deg); }
+      details p { padding: 0 30px 20px 2px; font-size: 16.5px; line-height: 1.5; color: var(--texto); }
+      details a { color: #135f99; font-weight: 600; text-underline-offset: 3px; }
+
+      .noite { position: relative; overflow: hidden; margin-top: 64px; padding: 60px 20px calc(96px + env(safe-area-inset-bottom)); text-align: center; color: #fff; background: linear-gradient(#fbfdff, #fbd3bf 11%, #d99fae 21%, #7d74b3 33%, #2b3a78 54%, #141c42); }
+      .noite .miolo { position: relative; padding-top: 170px; }
+      .lua { position: absolute; right: 12%; top: 236px; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 40%, #fff, #dfe4fb 70%, #c3cbef); box-shadow: 0 0 40px rgba(255, 255, 255, .5); }
+      .estrelas { position: absolute; inset: 300px 0 0; background: radial-gradient(1.5px 1.5px at 22px 40px, #fff, transparent), radial-gradient(1px 1px at 130px 90px, #fff, transparent), radial-gradient(1.5px 1.5px at 90px 170px, rgba(255, 255, 255, .7), transparent), radial-gradient(1px 1px at 210px 220px, #fff, transparent); background-size: 240px 260px; opacity: .7; }
+      .noite .ic { width: 92px; height: 92px; border-radius: 22px; margin: 0 auto 24px; box-shadow: 0 18px 46px rgba(0, 0, 0, .35); }
+      .noite h2 { font-size: clamp(38px, 10.6vw, 60px); }
+      .noite p { margin: 14px auto 6px; font-size: 17px; line-height: 1.45; color: #dfe4fb; max-width: 22em; text-wrap: balance; }
+      .qr { display: none; }
+      .ja { display: inline-block; margin-top: 26px; padding: 12px; font-size: 16px; color: #dfe4fb; text-underline-offset: 4px; }
+      footer { margin-top: 54px; font-size: 13px; line-height: 1.8; color: #b9c1e6; }
+      footer a { display: inline-block; padding: 13px 6px; }
+
+      #fixo { position: fixed; z-index: 5; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: 24px; background: #fff; box-shadow: 0 10px 40px rgba(20, 40, 80, .24); transform: translateY(160%); visibility: hidden; transition: transform .3s, visibility 0s .3s; }
+      #fixo[data-on] { transform: none; visibility: visible; transition: transform .3s; }
+      #fixo img { width: 44px; height: 44px; border-radius: 11px; border: 1px solid #e8ecf0; }
+      #fixo div { flex: 1; min-width: 0; font-size: 13px; color: var(--claro); text-align: left; }
+      #fixo b { display: block; font-size: 16px; letter-spacing: -.02em; color: var(--tinta); }
+      #fixo a { background: var(--tinta); color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; letter-spacing: -.01em; padding: 14px 24px; border-radius: 16px; }
+
+      @media (min-width: 900px) {
+        .topo { padding-top: 34px; }
+        .sub { font-size: 20px; }
+        #palco { width: 330px; }
+        .telas { margin-inline: 0; padding-inline: 0; gap: 14px; justify-content: space-between; }
+        .tl { flex: 0 1 196px; }
+        .mini { height: 340px; }
+        #fixo { display: none; }
+        .qr { display: block; width: 168px; margin: 28px auto 0; padding: 14px; background: #fff; border-radius: 20px; color: #1b1b1f; font-size: 13px; }
+        .qr img { margin-bottom: 8px; }
+      }
+      @media (max-width: 380px) { .selos { --h: 47px; } }
+      @media (max-width: 350px) { .selos { --h: 41px; } }
+      @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .areas i, #fixo { transition: none !important; } }
+    </style>
+    <noscript><style>#palco .areas i { transform: none !important; } #pausa { display: none !important; }</style></noscript>
+  </head>
+  <body>
+    <main>
+      <header class="topo" data-bloco="topo">
+        <div class="sol" aria-hidden="true"></div>
+        <img class="logo" src="/tudo/core-logo-black.webp" width="360" height="98" alt="CORE" />
+        <h1>Sua vida inteira, <br />num app só.</h1>
+        <p class="sub">Dinheiro, rotina, treino, saúde e mais 12 áreas no mesmo lugar.</p>
+        <div class="selos">
+          <a class="ios" href="https://apps.apple.com/br/app/id6806913181?pt=129384060&amp;ct=ig_bio&amp;mt=8" data-loja="ios" data-onde="topo"><img src="/selos/app-store.svg" width="168" height="56" alt="Baixar na App Store" /></a>
+          <a class="play" href="https://play.google.com/store/apps/details?id=br.com.coreaplicativo.app&amp;referrer=utm_source%3Dig%26utm_medium%3Dbio%26utm_campaign%3Dig_bio" data-loja="android" data-onde="topo"><img src="/selos/google-play.png" width="189" height="73" alt="Disponível no Google Play" /></a>
+        </div>
+        <div class="notas">
+          <div><b>4,7</b><span><span class="est" style="--p: 94%" aria-hidden="true">★★★★★</span>App Store</span></div>
+          <div class="play"><b>4,9</b><span><span class="est" style="--p: 98%" aria-hidden="true">★★★★★</span>Google Play</span></div>
+        </div>
+        <div id="palco" role="img" aria-label="As 16 áreas do CORE organizadas na tela do app">
+          <div class="fone">
+            <div class="barra"><span>9:41</span><i></i><svg viewBox="0 0 34 12" fill="#17181b"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="4.500" y="4.500" width="3" height="7.500" rx="1"/><rect x="9" y="2" width="3" height="10" rx="1"/><rect x="17" y="1" width="15" height="10" rx="3"/></svg></div>
+            <div class="tela"><img id="tela-areas" src="/bio/modulos.webp" width="804" height="1087" alt="" /><span class="vaga" style="--c:0;--l:0"></span><span class="vaga" style="--c:1;--l:0"></span><span class="vaga" style="--c:2;--l:0"></span><span class="vaga" style="--c:3;--l:0"></span><span class="vaga" style="--c:0;--l:1"></span><span class="vaga" style="--c:1;--l:1"></span><span class="vaga" style="--c:2;--l:1"></span><span class="vaga" style="--c:3;--l:1"></span><span class="vaga" style="--c:0;--l:2"></span><span class="vaga" style="--c:1;--l:2"></span><span class="vaga" style="--c:2;--l:2"></span><span class="vaga" style="--c:3;--l:2"></span><span class="vaga" style="--c:0;--l:3"></span><span class="vaga" style="--c:1;--l:3"></span><span class="vaga" style="--c:2;--l:3"></span><span class="vaga" style="--c:3;--l:3"></span><div class="areas"><i style="--i:0;--c:0;--l:0;--x:-130%;--y:-20%;--g:-16deg"></i><i style="--i:1;--c:1;--l:0;--x:-60%;--y:-165%;--g:10deg"></i><i style="--i:2;--c:2;--l:0;--x:70%;--y:-150%;--g:-9deg"></i><i style="--i:3;--c:3;--l:0;--x:150%;--y:-35%;--g:15deg"></i><i style="--i:4;--c:0;--l:1;--x:-175%;--y:60%;--g:12deg"></i><i style="--i:5;--c:1;--l:1;--x:-70%;--y:-60%;--g:-20deg"></i><i style="--i:6;--c:2;--l:1;--x:60%;--y:-75%;--g:14deg"></i><i style="--i:7;--c:3;--l:1;--x:180%;--y:70%;--g:-12deg"></i><i style="--i:8;--c:0;--l:2;--x:-150%;--y:90%;--g:-10deg"></i><i style="--i:9;--c:1;--l:2;--x:-260%;--y:-120%;--g:18deg"></i><i style="--i:10;--c:2;--l:2;--x:265%;--y:-150%;--g:-16deg"></i><i style="--i:11;--c:3;--l:2;--x:155%;--y:60%;--g:11deg"></i><i style="--i:12;--c:0;--l:3;--x:-190%;--y:-130%;--g:9deg"></i><i style="--i:13;--c:1;--l:3;--x:-115%;--y:-10%;--g:-14deg"></i><i style="--i:14;--c:2;--l:3;--x:115%;--y:-30%;--g:16deg"></i><i style="--i:15;--c:3;--l:3;--x:185%;--y:-120%;--g:-18deg"></i></div></div>
+          </div>
+          <div class="chao"></div>
+        </div>
+      </header>
+
+      <section data-bloco="telas">
+        <h2>Você abre e já vê o que importa.</h2>
+        <div class="telas" tabindex="0" aria-label="Telas do CORE"><figure class="tl"><div class="mini"><img src="/bio/financas.webp" width="560" height="1131" loading="lazy" alt="Tela de Dinheiro do CORE" /></div><figcaption><b>Dinheiro</b>Quanto dá pra gastar hoje, sem fazer conta.</figcaption></figure><figure class="tl"><div class="mini"><img src="/bio/rotina.webp" width="560" height="1131" loading="lazy" alt="Tela de Rotina do CORE" /></div><figcaption><b>Rotina</b>Seus hábitos da semana, marcados num toque.</figcaption></figure><figure class="tl"><div class="mini"><img src="/bio/treino.webp" width="560" height="1131" loading="lazy" alt="Tela de Treino do CORE" /></div><figcaption><b>Treino</b>A carga da última vez já aparece na tela.</figcaption></figure><figure class="tl"><div class="mini"><img src="/bio/saude.webp" width="560" height="1131" loading="lazy" alt="Tela de Saúde do CORE" /></div><figcaption><b>Saúde</b>Água, remédios e o estoque de cada um.</figcaption></figure><figure class="tl"><div class="mini"><img src="/bio/dieta.webp" width="560" height="1131" loading="lazy" alt="Tela de Dieta do CORE" /></div><figcaption><b>Dieta</b>O cardápio da semana inteira num lugar.</figcaption></figure></div>
+      </section>
+
+      <section data-bloco="avaliacoes">
+        <h2>Quem usa conta.</h2>
+        <div id="rolo"><div class="trilho"><div class="faixa"><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Que app incrível! Tudo que eu sempre quis num planner online. É maravilhoso pra se organizar e motivar. Vale cada centavo.”</blockquote><figcaption>Elisa M. · Google Play</figcaption></figure><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Gente, que aplicativo incrível!!! Era tudo que eu precisava, eu amei demais. Vale muito a pena pagar”</blockquote><figcaption>Sabryna1610 · App Store</figcaption></figure><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Estou adorando o Core! Super prático, fácil de usar e está me ajudando muito a organizar melhor minha rotina. Recomendo!”</blockquote><figcaption>Susam M. · Google Play</figcaption></figure><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Simplesmente perfeito! Muito prático, completo e o melhor organizador que já tive.”</blockquote><figcaption>eumilley · App Store</figcaption></figure><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Acho muito legal reunir várias áreas da vida em um só lugar, como rotina, finanças, treino, alimentação, estudos, metas e até cuidados com os pets […]”</blockquote><figcaption>Rebeca G. · Google Play</figcaption></figure><figure class="rev"><span class="est" aria-label="5 estrelas">★★★★★</span><blockquote>“Um aplicativo completo, com várias funcionalidades e que realmente ajuda na organização.”</blockquote><figcaption>Rosane121 · App Store</figcaption></figure></div></div></div>
+        <button id="pausa" type="button" aria-pressed="false" aria-label="Pausar as avaliações"><svg class="para" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.500" height="12" rx="1"/><rect x="9.500" y="2" width="3.500" height="12" rx="1"/></svg><svg class="ir" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2l10 6-10 6z"/></svg></button>
+      </section>
+
+      <section class="duvidas" data-bloco="duvidas">
+        <h2>Ficou com dúvida?</h2>
+        <div class="lista"><details><summary>É um app de verdade?</summary><p>Sim. O CORE está na App Store e no Google Play, e também abre no computador. É a mesma conta em todos.</p></details><details><summary>É pago?</summary><p>Sim. É assinatura, mensal ou anual. O preço aparece no app antes de você confirmar.</p></details><details><summary>Tem versão grátis?</summary><p>Não. Mas, se você não gostar, tem 7 dias pra pedir o dinheiro de volta.</p></details><details><summary>E se eu não gostar?</summary><p>Comprou? Você tem 7 dias pra decidir. Se não gostar, devolvemos 100%. É só escrever pra <a href="mailto:contato@coreaplicativo.com.br">contato@coreaplicativo.com.br</a>.</p></details><details><summary>Conecta no meu banco?</summary><p>Não, e nunca pede a senha do seu banco. Você anota o gasto em segundos ou importa o extrato.</p></details><details><summary>Conecta no Google Agenda?</summary><p>Não. O CORE já tem agenda: você marca o compromisso e ele avisa antes, no celular.</p></details><details><summary>E se eu trocar de celular?</summary><p>Entre com o mesmo e-mail e está tudo lá.</p></details><details><summary>São 16 áreas. Preciso usar todas?</summary><p>Não. Use só as que quiser e esconda o resto.</p></details><details><summary>Como eu cancelo?</summary><p>A assinatura se cancela na própria loja: nos Ajustes do iPhone ou no Google Play. Você continua usando até o fim do período pago.</p></details><details><summary>Já comprei. Como entro?</summary><p>Baixe o app, toque em “Já tenho conta? Entrar” e use o e-mail da compra. <a href="/como-entrar" data-site="duvida_entrar">Ver o passo a passo</a>.</p></details><details><summary>Como falo com vocês?</summary><p>Pelo e-mail <a href="mailto:contato@coreaplicativo.com.br">contato@coreaplicativo.com.br</a> ou pelo direct do Instagram.</p></details></div>
+      </section>
+    </main>
+
+    <div class="noite" data-bloco="fim">
+      <div class="estrelas" aria-hidden="true"></div><div class="lua" aria-hidden="true"></div>
+      <div class="miolo">
+        <img class="ic" src="/bio/icone.webp" width="192" height="192" loading="lazy" alt="" />
+        <h2>Comece por uma área.</h2>
+        <p>O resto você organiza um dia de cada vez.</p>
+        <div class="selos">
+          <a class="ios" href="https://apps.apple.com/br/app/id6806913181?pt=129384060&amp;ct=ig_bio&amp;mt=8" data-loja="ios" data-onde="fim"><img src="/selos/app-store.svg" width="168" height="56" alt="Baixar na App Store" /></a>
+          <a class="play" href="https://play.google.com/store/apps/details?id=br.com.coreaplicativo.app&amp;referrer=utm_source%3Dig%26utm_medium%3Dbio%26utm_campaign%3Dig_bio" data-loja="android" data-onde="fim"><img src="/selos/google-play.png" width="189" height="73" alt="Disponível no Google Play" /></a>
+        </div>
+        <div class="qr"><img src="/selos/qr-baixar.svg" width="140" height="140" loading="lazy" alt="QR code pra baixar o CORE no celular" />Aponte a câmera do celular</div>
+        <a class="ja" href="/como-entrar" data-site="ja_comprei">Já comprei. Como entro?</a>
+        <footer>CORE · CNPJ 55.041.112/0001-82<br /><a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a> · <a href="mailto:contato@coreaplicativo.com.br">contato@coreaplicativo.com.br</a></footer>
+      </div>
+    </div>
+
+    <div id="fixo" aria-hidden="true">
+      <img src="/bio/icone.webp" width="192" height="192" alt="" />
+      <div><b>CORE</b><span id="fixo-nota">iPhone e Android</span></div>
+      <a href="/baixar?origem=ig_bio" data-auto data-onde="fixo" data-loja="auto" tabindex="-1">Baixar</a>
+    </div>
+    <script type="module" src="/src/download/main.ts"></script>
+  </body>
+</html>

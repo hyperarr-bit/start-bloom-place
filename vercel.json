@@ -65,6 +65,8 @@
     { "source": "/dia/", "destination": "/dia.html" },
     { "source": "/2027", "destination": "/2027.html" },
     { "source": "/2027/", "destination": "/2027.html" },
+    { "source": "/download", "destination": "/download.html" },
+    { "source": "/download/", "destination": "/download.html" },
     { "source": "/instalar", "destination": "/instalar.html" },
     { "source": "/instalar/", "destination": "/instalar.html" },
     { "source": "/instalar/demo", "destination": "/instalar-demo.html" },

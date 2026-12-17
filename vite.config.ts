@@ -53,6 +53,8 @@ const rotaDaMissao = () => {
   const reescrever = (req: { url?: string }, res: { writeHead: (status: number, headers: Record<string, string>) => void; end: () => void }, next: () => void) => {
     if (/^\/conhecer\/?(\?|$)/.test(req.url ?? "")) { res.writeHead(302, { Location: (req.url ?? "").replace(/^\/conhecer\/?/, "/vitalicio") }); res.end(); return; }
     if (/^\/instalar\/demo\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/instalar\/demo\/?/, "/instalar-demo.html");
+    // 16/12: /download = o link da bio do Instagram (download.html + src/download/)
+    else if (/^\/download\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/download\/?/, "/download.html");
     else if (/^\/instalar\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/instalar\/?/, "/instalar.html");
     else if (/^\/pra-sempre-67\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/pra-sempre-67\/?/, "/pra-sempre-67.html");
     else if (/^\/pra-sempre\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/pra-sempre\/?/, "/pra-sempre.html");
@@ -171,6 +173,7 @@ export default defineConfig(({ mode }) => ({
         missao: path.resolve(__dirname, "missao.html"),
         // 28/10: a LANDING NOVA (/organizar, chave LANDING_NOVA "off" no próprio HTML) — HTML + CSS + src/landing/landing.ts
         landing: path.resolve(__dirname, "landing.html"),
+        download: path.resolve(__dirname, "download.html"),
         instalar: path.resolve(__dirname, "instalar.html"),
         instalarDemo: path.resolve(__dirname, "instalar-demo.html"),
         // 04/11: /vida/obrigado — a "página de obrigado" do checkout Hotmart da /vida (HTML estático, sem bundle)

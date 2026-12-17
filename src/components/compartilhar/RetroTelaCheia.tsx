@@ -6,7 +6,7 @@ import { trackEvent, trackEventBeacon } from "@/lib/analytics";
 import { suporteVideo } from "@/components/conquistas/video/suporte";
 import { useFaixaDoRelogioTransparente } from "@/components/app/faixaDoRelogio";
 import { aplicarBarraDeStatus } from "@/lib/status-bar";
-import { AlturaExtraCtx, CardDeCompartilhar, CORES_AGUA, SemAssinaturaCtx, TEMA_DO_MODULO } from "./cards";
+import { AguaDosLados, AlturaExtraCtx, CardDeCompartilhar, CORES_AGUA, SemAssinaturaCtx, TEMA_DO_MODULO } from "./cards";
 import { postarCardImagem, postarCardVideo, prepararCapas } from "./postar";
 import { comEscolhas, type CardDaRetro, type RetroOutubro as DadosDaRetro } from "./retro-outubro-dados";
 import { adivinhaDaRetro, type Adivinha } from "./retro-tela-cheia-dados";
@@ -97,6 +97,9 @@ const temTextos = (d: DadosCard) => d.tipo === "metas" && (d.textos ?? []).some(
 /** Cards com a água até o pé (Finanças no azul): embaixo do card a água continua, na cor do fundo dela. */
 const temAguaNoPe = (d: DadosCard) => d.tipo === "azul" || d.tipo === "poupanca";
 
+/** 16/12: em tela baixinha o card fica mais estreito que a tela — quanto falta de água de cada lado (px de tela). */
+const ladosDaAgua = (t: { dados: DadosCard | null; enc: { x: number } }) => (t.dados && temAguaNoPe(t.dados) ? Math.max(0, t.enc.x) : 0);
+
 /** A folha é sempre escura: o interruptor com cores fixas (no modo escuro do app o padrão sumia no fundo). */
 const SWITCH_NA_FOLHA = "data-[state=unchecked]:bg-white/25 data-[state=checked]:bg-[#db2777] [&>span]:bg-white";
 
@@ -152,10 +155,15 @@ interface Props {
   onClose: () => void;
   /** O "Novembro começa agora → registrar algo hoje": quem abriu a retrospectiva leva pra rota (sem isto, só fecha). */
   onProximoPasso?: (rota: string) => void;
+  /** O relógio (testes); padrão: agora. */
+  agora?: Date;
 }
 
-export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
+export const RetroTelaCheia = ({ retro, onClose, onProximoPasso, agora }: Props) => {
   const MES = nomeDoMes(retro.mesIdx);
+  // "Novembro começa agora" só no mês seguinte ao da retrospectiva: quem abre outubro em dezembro lê só o convite
+  const hoje = agora ?? new Date();
+  const mesQueComeca = hoje.getFullYear() * 12 + hoje.getMonth() <= retro.ano * 12 + retro.mesIdx + 1 ? capitalizar(nomeDoMes((retro.mesIdx + 1) % 12)) : null;
   const ROTULOS = useMemo(() => rotulosDe(retro.mesIdx), [retro.mesIdx]);
   const reduzir = !!useReducedMotion();
   const telas = useMemo(() => telasDaRetro(retro.cards), [retro.cards]);
@@ -562,6 +570,9 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
               className="absolute"
               style={{ left: t.enc.x, top: t.enc.y, width: t.enc.w, height: t.enc.h }}
             >
+              {ladosDaAgua(t) > 0 && !t.soFundo && !t.animar && (
+                <div aria-hidden className="absolute top-0 bottom-0" style={{ left: -ladosDaAgua(t), right: -ladosDaAgua(t) }}><AguaDosLados extra={t.enc.extra} sangria={ladosDaAgua(t) / t.enc.escala} /></div>
+              )}
               <AlturaExtraCtx.Provider value={t.enc.extra}><SemAssinaturaCtx.Provider value={t.pilula}>
                 {/* o card cheio aparece com fade (ex.: a animação não veio a tempo e o card entra parado) */}
                 <div key={t.soFundo ? "fundo" : "tudo"} style={{ animation: !t.soFundo && !reduzir ? "retroTcEntra .3s ease-out both" : undefined }}>
@@ -571,7 +582,7 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
               {t.animar && (
                 <div className="absolute inset-0" data-testid={vivo ? "retro-ao-vivo" : undefined}>
                   <Suspense fallback={null}>
-                    <AnimacaoDoCard dados={t.dados} formato="stories" largura={t.enc.w} laco={false} pausado={saindo || pausado} onPronto={vivo ? animacaoPronta : undefined} alturaExtra={t.enc.extra} suspense={t.suspense} calmo semAssinatura={t.pilula} />
+                    <AnimacaoDoCard dados={t.dados} formato="stories" largura={t.enc.w} laco={false} pausado={saindo || pausado} onPronto={vivo ? animacaoPronta : undefined} alturaExtra={t.enc.extra} suspense={t.suspense} calmo semAssinatura={t.pilula} sangria={ladosDaAgua(t)} />
                   </Suspense>
                 </div>
               )}
@@ -641,7 +652,7 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso }: Props) => {
               style={{ color: t.claro ? "#25242a" : "rgba(255,255,255,.92)", ...entraFinal(0.45) }}
               data-testid={vivo ? "retro-proximo-passo" : undefined}
             >
-              {capitalizar(nomeDoMes((retro.mesIdx + 1) % 12))} começa agora <ArrowRight className="w-4 h-4" strokeWidth={2.6} aria-hidden /> registrar algo hoje
+              {mesQueComeca ? <>{mesQueComeca} começa agora <ArrowRight className="w-4 h-4" strokeWidth={2.6} aria-hidden /> registrar algo hoje</> : <>Registrar algo hoje <ArrowRight className="w-4 h-4" strokeWidth={2.6} aria-hidden /></>}
             </button>
           </div>
         )}

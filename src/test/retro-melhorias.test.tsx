@@ -9,6 +9,7 @@ import { cardDoAno, montarRetroTelaCheia } from "@/components/compartilhar/retro
 import { COM_PILULA, telasDaRetro } from "@/components/compartilhar/RetroTelaCheia";
 import { roteiroDoCard, type CamadasDoCard } from "@/components/compartilhar/video-card";
 import type { DadosRetroAbertura } from "@/components/compartilhar/tipos";
+import { caminhoDaOnda } from "@/components/compartilhar/onda";
 import { leitorDe } from "@/pages/dev/retro-outubro-exemplo";
 
 const dia = (m: number, d: number, ano = 2026) => `${ano}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -71,6 +72,13 @@ describe("5. Seu 2026", () => {
     const d = doAno(montar(s, 11, new Date(2028, 0, 2), 2027))!;
     expect(d.ano).toBe(2027);
     expect(d.doAno![0].numero).toBe("32");
+  });
+  it("Finanças conta o lançamento pela data: gasto de novembro anotado só em dezembro entra, e o lido duas vezes conta uma", () => {
+    const gasto = (id: string, date: string) => ({ id, date, value: 10, category: "outros", description: "x", perfil: "pessoal" });
+    const dez = Array.from({ length: 12 }, (_, i) => gasto(`d${i}`, dia(12, i + 1)));
+    const atrasados = Array.from({ length: 8 }, (_, i) => gasto(`a${i}`, dia(11, 20 + i)));
+    const r = montar({ ...ANO, "lib-books": [], "finance-perfil-ativo": "pessoal", "finance-2026-novembro-expenses": atrasados.slice(0, 2), "finance-2026-dezembro-expenses": [...dez, ...atrasados] });
+    expect(doAno(r)!.doAno!.find((a) => a.modulo === "financas")).toEqual({ modulo: "financas", numero: "20", rotulo: "lançamentos anotados" });
   });
   it("as outras telas continuam lendo a abertura do MÊS (o adivinha usa dezembro)", () => {
     const a = telasDaRetro(montar(ANO).cards).find((t) => t.tipo === "adivinha");
@@ -145,5 +153,17 @@ describe("4. o vídeo do resumo: um bloco de cada vez, sem clarão", () => {
     expect(new Set(n)).toEqual(new Set([0, 1, 2, 3, 4, 5, 6]));
     expect(n.every((v, i) => i === 0 || v >= n[i - 1])).toBe(true);
     expect(passos[0].duracao - n.indexOf(6) / 10).toBeGreaterThan(2.5);
+  });
+});
+
+describe("a água dos lados (tela baixinha)", () => {
+  it("é a mesma onda do card, só que começa antes da borda", () => {
+    const base = { altura: 1920, superficie: 862, amplitude: 16, comprimento: 520, fase: 0.9 };
+    const y = (d: string, x: string) => d.split(" ").find((p) => p.slice(1).startsWith(`${x},`))!.split(",")[1];
+    const card = caminhoDaOnda({ ...base, largura: 1000, passos: 100 });
+    const larga = caminhoDaOnda({ ...base, inicio: -50, largura: 1050, passos: 110 });
+    for (const x of ["0.0", "500.0", "1000.0"]) expect(y(larga, x)).toBe(y(card, x));
+    expect(larga.startsWith("M-50.0,")).toBe(true);
+    expect(larga).toContain("L-50,1920");
   });
 });

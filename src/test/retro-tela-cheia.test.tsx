@@ -455,6 +455,14 @@ describe("6. rodada 2 (02/11): pílula, adivinha, perfil, próximo passo", () =>
     expect(de("wrapped_perfil")[0].dados).toEqual({ mes: "outubro", perfil: "Modo atleta", modulo: "treino", versao: "tela-cheia" });
   });
 
+  it("abrir outubro em dezembro: o próximo passo não diz mais 'Novembro começa agora'", async () => {
+    const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
+    render(<RetroOutubro ler={leitorDe(SEMENTE_COMPLETA)} {...MES_EXEMPLO} agora={new Date(2026, 11, 16, 10)} onClose={() => {}} />);
+    await act(async () => { await Promise.resolve(); });
+    ate("resumo");
+    expect(screen.getByTestId("retro-proximo-passo").textContent!.trim()).toBe("Registrar algo hoje");
+  });
+
   it("o próximo passo no fim: 'Novembro começa agora → registrar algo hoje' leva pro módulo do perfil (wrapped_proximo_passo; fechou como 'proximo')", async () => {
     const { RetroOutubro } = await import("@/components/compartilhar/RetroOutubro");
     const ir = vi.fn();

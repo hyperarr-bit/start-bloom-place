@@ -343,6 +343,28 @@ const AguaDoCard = ({ formato }: { formato: "stories" | "feed" }) => {
   );
 };
 
+/**
+ * 16/12 (tela cheia): em celular baixinho o card fica mais estreito que a tela e a água acabava antes da borda (faixa
+ * creme dos lados). Esta é a MESMA água, desenhada por trás do card com `sangria` px de card a mais de cada lado.
+ */
+export const AguaDosLados = ({ extra, sangria }: { extra: number; sangria: number }) => {
+  const { w } = FORMATOS.stories;
+  const h = FORMATOS.stories.h + extra;
+  const superficie = AGUA_FINAL.stories;
+  const d = caminhoDaOnda({ inicio: -sangria, largura: w + sangria, altura: h, superficie, amplitude: ONDA.amplitude, comprimento: ONDA.comprimento, fase: ONDA.faseFinal });
+  return (
+    <svg data-agua-lados="" viewBox={`${-sangria} 0 ${w + 2 * sangria} ${h}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }} aria-hidden>
+      <defs>
+        <linearGradient id="agua-lados" x1="0" y1={superficie} x2="0" y2={h} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor={CORES_AGUA.azul[0]} />
+          <stop offset="1" stopColor={CORES_AGUA.azul[1]} />
+        </linearGradient>
+      </defs>
+      <path d={d} fill="url(#agua-lados)" />
+    </svg>
+  );
+};
+
 /** As fichas dos meses no azul (JUN ✓ JUL ✓ AGO ✓), a prova da corrida. */
 const FichasDosMeses = ({ meses }: { meses: { mes: string }[] }) => {
   const ultimos = meses.slice(-6);

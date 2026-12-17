@@ -125,7 +125,7 @@ const RetroOutubroTelaCheia = ({ ler, ano, mesIdx, onClose, agora, onProximoPass
     return r;
   }, [ler, ano, mesIdx, agora]);
   if (!retro || retro.cards.length === 0) return <TelaSemRegistros ano={ano} mesIdx={mesIdx} onClose={onClose} />;
-  return <RetroTelaCheia retro={retro} onClose={onClose} onProximoPasso={onProximoPasso} />;
+  return <RetroTelaCheia retro={retro} onClose={onClose} onProximoPasso={onProximoPasso} agora={agora} />;
 };
 
 const RetroOutubroClassica = ({ ler, ano, mesIdx, onClose, agora }: Props) => {

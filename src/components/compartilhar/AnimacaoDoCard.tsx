@@ -27,10 +27,14 @@ interface Props {
   calmo?: boolean;
   /** 16/12 (tela cheia): o card com a pílula "Compartilhar" embaixo não leva a assinatura (OpcoesDoRoteiro.semAssinatura). */
   semAssinatura?: boolean;
+  /** 16/12 (tela cheia): px de tela que sobram de cada lado do card — a borda do quadro é espelhada ali (a água vai até a borda). */
+  sangria?: number;
 }
 
-const AnimacaoDoCard = ({ dados, formato, largura, pausado, moeda, laco = true, onPronto, alturaExtra = 0, suspense = 0, calmo = false, semAssinatura = false }: Props) => {
+const AnimacaoDoCard = ({ dados, formato, largura, pausado, moeda, laco = true, onPronto, alturaExtra = 0, suspense = 0, calmo = false, semAssinatura = false, sangria = 0 }: Props) => {
   const ref = useRef<HTMLCanvasElement>(null);
+  const esq = useRef<HTMLCanvasElement>(null);
+  const dir = useRef<HTMLCanvasElement>(null);
   const roteiro = useRef<Roteiro | null>(null);
   const t0 = useRef(0);
   /** 02/11: pausar CONGELA o tempo (antes, ao voltar, a animação pulava o trecho pausado). */
@@ -71,26 +75,43 @@ const AnimacaoDoCard = ({ dados, formato, largura, pausado, moeda, laco = true, 
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+    // os lados: as mesmas colunas da borda do quadro, espelhadas (ali só há fundo e água, nunca texto)
+    const s = Math.ceil(sangria * dpr);
+    const lados = s > 0 ? [esq.current, dir.current].map((c) => {
+      if (!c) return null;
+      if (c.width !== s || c.height !== h) { c.width = s; c.height = h; }
+      const x = c.getContext("2d", { alpha: false });
+      x?.setTransform(-1, 0, 0, 1, s, 0);
+      return x;
+    }) : [];
     let raf = 0;
     const ciclo = r.duracao + 1;
     const passo = () => {
       const corrido = (performance.now() - t0.current) / 1000;
       const t = laco ? corrido % ciclo : corrido;
       r.desenhar(ctx, Math.min(t, r.duracao - 1 / 30), w / W);
+      lados[0]?.drawImage(canvas, 0, 0, s, h, 0, 0, s, h);
+      lados[1]?.drawImage(canvas, w - s, 0, s, h, 0, 0, s, h);
       if (!laco && corrido >= r.duracao) return; // tocou uma vez: fica o último quadro
       raf = requestAnimationFrame(passo);
     };
     passo();
     return () => cancelAnimationFrame(raf);
-  }, [pronto, largura, pausado, laco, W, H]);
+  }, [pronto, largura, pausado, laco, W, H, sangria]);
 
+  const altura = Math.round((largura * H) / W);
+  const aparece = { opacity: pronto ? 1 : 0, transition: "opacity .25s" } as const;
   return (
-    <canvas
-      ref={ref}
-      aria-hidden
-      data-aovivo={pronto ? (pausado ? "pausado" : "tocando") : "preparando"}
-      style={{ display: "block", width: largura, height: Math.round((largura * H) / W), opacity: pronto ? 1 : 0, transition: "opacity .25s" }}
-    />
+    <>
+      <canvas
+        ref={ref}
+        aria-hidden
+        data-aovivo={pronto ? (pausado ? "pausado" : "tocando") : "preparando"}
+        style={{ display: "block", width: largura, height: altura, ...aparece }}
+      />
+      {sangria > 0 && <canvas ref={esq} aria-hidden data-lado="esq" style={{ position: "absolute", top: 0, left: -sangria, width: sangria, height: altura, ...aparece }} />}
+      {sangria > 0 && <canvas ref={dir} aria-hidden data-lado="dir" style={{ position: "absolute", top: 0, left: largura, width: sangria, height: altura, ...aparece }} />}
+    </>
   );
 };
 

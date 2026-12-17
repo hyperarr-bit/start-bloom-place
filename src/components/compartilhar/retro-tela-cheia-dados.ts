@@ -177,18 +177,27 @@ export function cardDoAno(r: RetroOutubro, ler: Leitor, agora: Date = new Date()
   const meta = dados.metaAgua && dados.metaAgua > 0 ? dados.metaAgua : 8;
 
   const dias: string[] = [];
-  let meses = 0, lancamentos = 0, naMeta = 0;
+  const anotados = new Set<string>();
+  let meses = 0, semId = 0, naMeta = 0;
   for (let m = 0; m <= 11; m++) {
     const fin = lerFinancasDoMes(ano, m, ler, perfil, agora);
     const doMes = atividadeDoMes(ano, m, dados, fin).dias.map((d) => diaDoMes(ano, m, d)).filter((d) => d <= hoje);
     if (doMes.length) meses++;
     dias.push(...doMes);
-    const prefixo = diaDoMes(ano, m, 1).slice(0, 8);
-    lancamentos += [...(fin.lancados ?? fin.expenses), ...fin.incomes].filter((i) => noAno(i?.date) && i.date.startsWith(prefixo)).length;
+    // pela data no ANO, não no mês: o gasto de novembro anotado em dezembro mora na lista de dezembro e sumia da conta.
+    // O mesmo lançamento lido em dois meses conta uma vez (id + data).
+    for (const [tipo, itens] of [["g", fin.lancados ?? fin.expenses], ["e", fin.incomes]] as const) {
+      for (const i of itens) {
+        if (!noAno(i?.date)) continue;
+        if (i.id == null) semId++;
+        else anotados.add(`${tipo}:${i.id}:${i.date.slice(0, 10)}`);
+      }
+    }
     for (const [d, copos] of aguaDoMes(ano, m, dados).porDia) if (copos >= meta && diaDoMes(ano, m, d) <= hoje) naMeta++;
   }
   if (meses < 2) return null;
 
+  const lancamentos = anotados.size + semId;
   const treinos = new Set(dados.treinos.filter(noAno).map((d) => d.slice(0, 10))).size;
   const livros = dados.acervo.filter((b) => b?.status === "lido" && noAno(b.endDate)).length;
   const areas: DestaqueDoAno[] = [];

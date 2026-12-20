@@ -46,6 +46,7 @@ import { MAX_LINHAS_NOVATO } from "@/lib/pendencias-novato";
 import "../home-nova.css";
 import "./home-e.css";
 import { DEPOIS_DA_SAIDA_MS } from "./folha-arrasto";
+import { useComTrilho } from "@/lib/com-trilho";
 
 /**
  * A HOME NOVA — OPÇÃO E (1.0.19; a Home de hoje é pages/Home.tsx, que monta ESTA quando a chave `home_nova`
@@ -138,6 +139,8 @@ export const HomeE = ({ modulos = "grade", azulejo = "tinta", suave = SUAVIDADE_
   const [folhaPendencias, setFolhaPendencias] = useState(false);
   // rodada 3: a entrada escalonada/contagem só na 1ª Home da sessão — voltar pra Início pela barra não "pisca"
   const [animarEntrada] = useState(marcarEntradaDaHome);
+  // 20/12 (avaliação da Play: "no PC fica com aparência de celular"): no computador a coluna abre pra largura do PC
+  const largo = useComTrilho();
 
   const nomeCompleto = nomeDaHome(get) || user?.email?.split("@")[0] || "";
   const primeiroNome = nomeCompleto.trim().split(/\s+/)[0] || "";
@@ -189,7 +192,7 @@ export const HomeE = ({ modulos = "grade", azulejo = "tinta", suave = SUAVIDADE_
       <ContextoDaEntrada.Provider value={animarEntrada}>
       <div className="hn he min-h-dvh" data-testid="home-nova" data-layout="e" data-modulos={modulos} data-suave={suave} {...{ [ATRIBUTO_RAIZ]: "hoje" }}>
         {/* rodada 2 (dono: "a Home rola além do necessário"): embaixo só o respiro da barra de vidro (60 + folga) */}
-        <FadeDoConjunto><main className="max-w-lg mx-auto px-4 pt-2 pb-[calc(var(--app-safe-bottom,0px)+72px)]">
+        <FadeDoConjunto><main className={`${largo ? "max-w-[1120px] px-8 pt-6" : "max-w-lg px-4 pt-2"} mx-auto pb-[calc(var(--app-safe-bottom,0px)+72px)]`} data-largo={largo ? "1" : undefined}>
           <header className="flex items-center justify-between gap-3 pt-1" data-testid="hn-topo">
             <h1 className="text-[26px] leading-[1.15] font-bold tracking-[-0.025em] truncate min-w-0">
               {saudacao()}{primeiroNome ? `, ${primeiroNome}` : ""}

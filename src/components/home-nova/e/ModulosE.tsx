@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useComTrilho } from "@/lib/com-trilho";
 import { Settings2, Star } from "lucide-react";
 import { MODULOS, type Modulo } from "@/lib/modulos";
 import { modulosPorUso } from "./ordem-modulos";
@@ -63,6 +64,8 @@ interface Props {
 }
 
 export const ModulosE = ({ data, variante, azulejo = "tinta", onOrganizar, preferencias }: Props) => {
+  // 20/12: no computador (trilho lateral) a grade usa a largura toda — 8 azulejos por linha (cartões: 6)
+  const largo = useComTrilho();
   const navigate = useNavigate();
   const { isFavorite, isHidden, ordenar } = preferencias;
   // 26/10: sem ordem gravada, os mais usados primeiro (ordem-modulos.ts); com ordem/favoritos, manda o `ordenar`
@@ -86,11 +89,11 @@ export const ModulosE = ({ data, variante, azulejo = "tinta", onOrganizar, prefe
       </div>
 
       {variante === "grade" ? (
-        <div className="grid grid-cols-4 gap-x-2 gap-y-5 px-0.5">
+        <div className={`grid ${largo ? "grid-cols-8" : "grid-cols-4"} gap-x-2 gap-y-5 px-0.5`}>
           {visiveis.map((m, i) => <Azulejo key={m.id} m={m} favorito={isFavorite(m.id)} branco={azulejo === "branco"} onClick={() => abrir(m, i)} />)}
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className={`grid ${largo ? "grid-cols-6" : "grid-cols-3"} gap-2.5`}>
           {visiveis.map((m, i) => <Cartao3 key={m.id} m={m} estado={estadoDoModulo(m.id, data)} favorito={isFavorite(m.id)} onClick={() => abrir(m, i)} />)}
         </div>
       )}

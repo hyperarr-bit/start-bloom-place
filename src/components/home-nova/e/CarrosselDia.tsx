@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useComTrilho } from "@/lib/com-trilho";
 
 /**
  * O CARROSSEL DO DIA (opção E, 25/10) — como os cards de macros do Cal AI: páginas de largura cheia
@@ -23,6 +24,8 @@ interface Props {
 export const CarrosselDia = ({ paginas, rotulos, paginaInicial = 0, arrasto = null, onMudar, acoes }: Props) => {
   const trilho = useRef<HTMLDivElement>(null);
   const [pagina, setPagina] = useState(paginaInicial);
+  // 20/12: no computador (com o trilho lateral) as 3 páginas ficam LADO A LADO, sem arrastar nem bolinhas
+  const largo = useComTrilho();
 
   const posicaoDa = (el: HTMLDivElement, n: number) => {
     const alvo = el.children[n] as HTMLElement | undefined;
@@ -66,6 +69,21 @@ export const CarrosselDia = ({ paginas, rotulos, paginaInicial = 0, arrasto = nu
     if (!el) return;
     el.scrollTo({ left: posicaoDa(el, n), behavior: "smooth" });
   };
+
+  if (largo) {
+    return (
+      <section data-testid="he-carrossel" data-largo="1" aria-label="Seu dia">
+        <div className="he-grade-pc">
+          {paginas.map((p, i) => (
+            <div key={i} className="he-coluna-pc" aria-label={rotulos[i]}>
+              {p}
+              {acoes?.[i] && <div className="flex justify-end mt-2" data-testid="he-carrossel-acao">{acoes[i]}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section data-testid="he-carrossel" aria-roledescription="carrossel" aria-label="Seu dia">

@@ -1620,8 +1620,15 @@ function miniatura(id, m) {
       return null;
   }
 }
+let CUTUCAO = null; // onde o dedo bateu e há quanto tempo: é de lã, amassa e volta
 function grupo(ctx, g, x, y, alt, f = {}) {
-  const { dx = 0, dy = 0, sx = 1, sy = 1 } = f;
+  let { dx = 0, dy = 0, sx = 1, sy = 1 } = f;
+  const c = CUTUCAO;
+  if (c && Math.abs(c.x - x) < (g.w * alt) / 2 + 6 && c.y > y - alt - 8 && c.y < y + 8) {
+    const a = 0.2 * Math.exp(-4.6 * c.u) * Math.cos(c.u * 17);
+    sy *= 1 - a;
+    sx *= 1 + a * 0.55;
+  }
   ctx.save();
   ctx.translate(x + dx, y + dy);
   ctx.scale(sx, sy);
@@ -2322,7 +2329,9 @@ export function desenhar(ctx, d, q) {
     t = q.ms / 1000,
     ps = paredes(d),
     est = q.estado || {},
-    p = ps[q.tela] || T[q.tela].parede(d.mes);
+    p = ps[q.tela] || T[q.tela].parede(d.mes),
+    c = q.toque; // { x, y, ms }: opcional, só nas telas de prateleira
+  CUTUCAO = c && q.ms >= c.ms && q.ms - c.ms < 1200 ? { x: c.x, y: c.y, u: (q.ms - c.ms) / 1000 } : null;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'medium'; // 'high' amplia com filtro cúbico: 3 a 4 vezes mais caro e a trama fica igual
   const cena = (id, u) => {
@@ -2354,7 +2363,9 @@ export function desenhar(ctx, d, q) {
   }
   if (q.endereco && M.formato !== 'papel') pintarEndereco(ctx, M, String(q.endereco));
   const quedas = q.tela === 'meu2027' ? Object.values(est.escolhidoEm || {}) : []; // escolha tocada (ou marcada) mais tarde ainda vai cair
-  return { emRepouso: t > Math.max(T[q.tela].dur(d.mes) - 0.4, ...quedas.map((v) => v / 1000 + 1.4)) };
+  const mexendo = !!CUTUCAO;
+  CUTUCAO = null;
+  return { emRepouso: !mexendo && t > Math.max(T[q.tela].dur(d.mes) - 0.4, ...quedas.map((v) => v / 1000 + 1.4)) };
 }
 export const motor = { contrato: CONTRATO, versao: VERSAO, MAX_DESEJOS, configurar, desejos, sortear, roteiro, textos, preparar, desenhar, assentou, batidas, filme };
 export default motor;

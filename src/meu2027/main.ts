@@ -9,7 +9,7 @@ import * as motorJs from '@/components/compartilhar/prateleira/motor/index.js';
  * O desenho é o MESMO motor da tela "meu2027" da retrospectiva (canvas), com o endereço da página embaixo da tábua.
  */
 type Estado = { escolhas: string[]; escolhidoEm?: Record<string, number>; convite?: string };
-type Quadro = { tela: string; ms: number; largura: number; altura: number; topoSeguro: number; baseSegura: number; formato: string; estado: Estado; endereco?: string };
+type Quadro = { tela: string; ms: number; largura: number; altura: number; topoSeguro: number; baseSegura: number; formato: string; estado: Estado; endereco?: string; toque?: { x: number; y: number; ms: number } };
 type Desejo = { id: string; rotulo: string; imagem: string; imagens: string[]; rota: string | null };
 const motor = motorJs as unknown as {
   MAX_DESEJOS: number; desejos(): Desejo[]; sortear(o: { fora: string[] }): string[]; configurar(o: { base: string }): void; preparar(telas: string[], d: unknown): Promise<void>; carregar(nome: string): Promise<unknown>;
@@ -69,6 +69,7 @@ const trazer = (id: string) => Promise.all(desejos[indice(id)].imagens.map((n) =
 let W = 0, H = 0, pe = 0, peDe = 0, peAte = 0, peT = -1e4;
 let escolhas: string[] = [], quando: Record<string, number> = {};
 let modo: 'montar' | 'pronta' | 'olhando' = 'montar', jeito: 'sorteio' | 'escolha' = 'sorteio', vez = 0;
+let dedo: Quadro['toque'];
 let vivo = false, ate = 0, girando = false, arquivo: File | null = null, versao = 0;
 const zero = performance.now(), agora = () => performance.now() - zero;
 
@@ -83,7 +84,7 @@ function mudarPe(jaPronto = false) { peDe = jaPronto ? alturaDoPe() : pe; peAte 
 function pintar(ms: number, xs = escolhas, em = quando) {
   const p = Math.min(1, Math.max(0, (ms - peT) / 340)), s = p * p * (3 - 2 * p);
   pe = peDe + (peAte - peDe) * s;
-  motor.desenhar(ctx, DADOS, { tela: 'meu2027', ms, largura: W, altura: H, topoSeguro: Math.max(26, Math.min(64, H * 0.055)), baseSegura: pe + 6, formato: 'story', estado: { escolhas: xs, escolhidoEm: em, convite: 'toque e descubra' } });
+  motor.desenhar(ctx, DADOS, { tela: 'meu2027', ms, largura: W, altura: H, topoSeguro: Math.max(26, Math.min(64, H * 0.055)), baseSegura: pe + 6, formato: 'story', toque: dedo, estado: { escolhas: xs, escolhidoEm: em, convite: 'toque e descubra' } });
 }
 function quadro() {
   const ms = agora();
@@ -151,6 +152,14 @@ async function sortear(de: string) {
   girando = false; acordar(SORTEIO * 420 + 1500); contar(); marcar();
   setTimeout(() => void preparar(), calmo ? 60 : SORTEIO * 420 + 500);
 }
+
+/* ---- o dedo na prateleira: vazia, sorteia; cheia, cutuca (é de lã: amassa e volta) */
+tela.addEventListener('click', (e) => {
+  if (girando) return;
+  if (!escolhas.length) { void sortear('novelo'); return; }
+  const r = tela.getBoundingClientRect();
+  dedo = { x: e.clientX - r.left, y: e.clientY - r.top, ms: agora() }; treme(12); acordar(1300);
+});
 
 /* ---- as duas folhas de baixo */
 function trocarFolha() {

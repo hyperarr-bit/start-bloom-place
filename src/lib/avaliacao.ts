@@ -318,6 +318,9 @@ export function registrarRecusaDeValor(): void {
 export function podePedirAvaliacao(): boolean {
   // Só no app da loja: na web a caixa não existe (e o plugin rejeita).
   if (!isNativeShell()) return false;
+  // (22/12) app no fundo: ninguém vê a caixinha, mas o pedido contaria 1 dos 3 e fecharia a janela. 12 dias no iPhone:
+  // ~15 de 259 pedidos caíram colados na saída do app (salvou e saiu antes do 1,5 s).
+  try { if (document.visibilityState === "hidden") return false; } catch { /* noop */ }
   // Na DEMO do funil os módulos são os REAIS (/preview) — sem este guard, o
   // turista de 30s marcando a conta de exemplo seria convidado a avaliar: o
   // exato erro do pedido-no-funil que morreu em 28/08.
@@ -534,13 +537,19 @@ export const ATRASO_DEPOIS_DA_RETRO_MS = 1200;
 /**
  * A retrospectiva NOVA (tela cheia, out/2026 em diante) pede a nota DEPOIS de fechar, e só de quem viu até o último card.
  *
- * O pedido morava só na antiga (MonthlyWrapped, aos 12 s) e sumiu quando a nova entrou: em 01–03/12 umas 130 pessoas
- * abriram a retrospectiva no iPhone e saiu 1 pedido. Nunca por cima dela (a nova tem vídeo e folha de compartilhar).
- * As travas são as de sempre, em `pedirAvaliacaoSePuder` (loja, momento ruim, dias de uso, janela, 3 na vida).
+ * O pedido morava só na antiga (MonthlyWrapped, aos 12 s); a nova saiu sem. (Os poucos pedidos de 01–03/12 não vêm
+ * daqui: quase todo iPhone ainda abria a antiga, e o que barrava era a janela de 90 dias.) Nunca por cima da
+ * retrospectiva (tem vídeo e folha de compartilhar) nem do que ficou atrás dela: em 1,2 s dá tempo de abrir outro mês,
+ * e quem está sem acesso tem o paywall ali; o aviso de pagamento recusado também. Com outra tela na frente não pede e
+ * não gasta nada. As outras travas são as de sempre, em `pedirAvaliacaoSePuder`.
  */
 export function pedirAvaliacaoDepoisDaRetro(chegouAoFim: boolean): void {
   if (!chegouAoFim) return;
-  window.setTimeout(() => { void pedirAvaliacaoSePuder("retrospectiva", { forte: true }); }, ATRASO_DEPOIS_DA_RETRO_MS);
+  window.setTimeout(() => {
+    // [data-tela] = a retrospectiva antiga aberta (não é role="dialog")
+    if (outraTelaNaFrente() || document.querySelector("[data-tela]")) return;
+    void pedirAvaliacaoSePuder("retrospectiva", { forte: true });
+  }, ATRASO_DEPOIS_DA_RETRO_MS);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────

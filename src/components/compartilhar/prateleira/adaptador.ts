@@ -57,9 +57,9 @@ export const MINIMO_DA_CAMPEA = 4;
 export const PAUSA_MINIMA_DA_VOLTA = 10;
 /** Até quantos meses pra trás a volta procura o que ela fazia antes de sumir. */
 const MESES_ANTES_DA_VOLTA = 3;
-/** As categorias que podem virar tela (SPEC, "Campeã"). O resto conta na disputa, mas nunca aparece. */
+/** As categorias que podem virar tela, na ordem do desempate (a piada mais forte primeiro). O resto nunca aparece. */
 export const CATEGORIAS_DA_CAMPEA = [
-  "delivery", "mercado", "alimentacao", "restaurante", "transporte", "combustivel", "lazer", "vestuario", "beleza", "presente", "pets", "casa", "viagem", "educacao",
+  "delivery", "mercado", "vestuario", "transporte", "lazer", "presente", "beleza", "restaurante", "combustivel", "viagem", "pets", "casa", "alimentacao", "educacao",
 ] as const;
 /** Categorias que são a mesma coisa pra quem lê: as duas viram "o rolê". */
 const MESMA_CATEGORIA: Record<string, string> = { entretenimento: "lazer" };
@@ -274,10 +274,9 @@ function categoriasDe(gastos: Item[]): Pick<MesDaPrateleira, "campea" | "categor
   const permitidas = CATEGORIAS_DA_CAMPEA.filter((categoria) => vezes.has(categoria))
     .map((categoria) => ({ categoria: categoria as string, vezes: vezes.get(categoria)! }))
     .sort((a, b) => b.vezes - a.vezes);
+  // A tela diz "8 compras no mercado", nunca "o que você mais comprou": "saúde" ou "outros" na frente não tira a tela dela.
   const [primeira] = permitidas;
-  // a disputa é com TODAS: se "saúde" empata ou passa, não existe campeã
-  const venceu = !!primeira && primeira.vezes >= MINIMO_DA_CAMPEA && [...vezes].every(([cat, n]) => cat === primeira.categoria || n < primeira.vezes);
-  return { campea: venceu ? { ...primeira } : null, categorias: permitidas.length ? permitidas : null };
+  return { campea: primeira?.vezes >= MINIMO_DA_CAMPEA ? { ...primeira } : null, categorias: permitidas.length ? permitidas : null };
 }
 
 type Fixo = Item & { pagoEm?: unknown; cardName?: unknown };

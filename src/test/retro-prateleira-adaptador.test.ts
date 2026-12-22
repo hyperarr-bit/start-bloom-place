@@ -698,15 +698,15 @@ describe("6. cada área: com dado, sem dado e no limite", () => {
       expect(ver(...gastos("delivery", 4), ...gastos("pets", 1))).toEqual([c("delivery", 4), [c("delivery", 4), c("pets", 1)]]);
       expect(ver(...gastos("delivery", 3))).toEqual([null, [c("delivery", 3)]]);
     });
-    it("empate não tem campeã, nem com categoria que não pode aparecer", () => {
-      expect(ver(...gastos("delivery", 5), ...gastos("mercado", 5))).toEqual([null, [c("delivery", 5), c("mercado", 5)]]);
-      expect(ver(...gastos("delivery", 5), ...gastos("saude", 5))[0]).toBeNull();
-      expect(ver(...gastos("delivery", 5), ...gastos("c_terapia", 6))).toEqual([null, [c("delivery", 5)]]); // não promove a segunda
-      expect(ver(...gastos("delivery", 5), ...gastos("saude", 4))[0]).toEqual(c("delivery", 5));
+    it("no empate fica a primeira da lista; categoria que não aparece (saúde, a que ela criou) não tira a tela de ninguém", () => {
+      expect(ver(...gastos("mercado", 5), ...gastos("delivery", 5))).toEqual([c("delivery", 5), [c("delivery", 5), c("mercado", 5)]]);
+      expect(ver(...gastos("delivery", 5), ...gastos("saude", 9))[0]).toEqual(c("delivery", 5));
+      expect(ver(...gastos("delivery", 5), ...gastos("c_terapia", 6))).toEqual([c("delivery", 5), [c("delivery", 5)]]);
+      expect(ver(...gastos("delivery", 3), ...gastos("saude", 9))[0]).toBeNull();
     });
-    it("lazer e entretenimento são o mesmo rolê; sem categoria é 'outros' e só disputa", () => {
+    it("lazer e entretenimento são o mesmo rolê; sem categoria é 'outros' e não aparece", () => {
       expect(ver(...gastos("lazer", 2), ...gastos("entretenimento", 3), ...gastos("mercado", 4))).toEqual([c("lazer", 5), [c("lazer", 5), c("mercado", 4)]]);
-      expect(ver(...gastos("delivery", 4), ...gastos("", 4))).toEqual([null, [c("delivery", 4)]]);
+      expect(ver(...gastos("delivery", 4), ...gastos("", 9))).toEqual([c("delivery", 4), [c("delivery", 4)]]);
       expect(ver(...gastos("saude", 9))).toEqual([null, null]);
     });
   });

@@ -14,6 +14,9 @@
  * `"desligado": true` no versao.json é o botão de emergência: a prateleira não abre e fica a retrospectiva de antes. A
  * última resposta fica guardada, pra valer também na abertura sem rede.
  *
+ * `"meu2027": "coreaplicativo.com.br/meu2027"` põe esse endereço, miudinho, na peça do "meu2027" que a pessoa salva ou
+ * manda: é onde a amiga faz o dela. Só entra no versao.json DEPOIS que a página estiver no ar. Também fica guardado.
+ *
  * NO SITE, PRA ISTO FUNCIONAR NO APP (ainda não feito): `/retro/(.*)` precisa de `Access-Control-Allow-Origin: *` no
  * vercel.json (o app das lojas abre em capacitor://localhost e https://localhost, e módulo ES e imagem de canvas de outro
  * domínio só carregam com esse cabeçalho), `Cache-Control: no-cache` no versao.json e cache longo nas pastas de versão.
@@ -39,6 +42,8 @@ const VALIDADE_DA_CARGA_MS = 10 * 60_000;
 /** a última resposta do botão de emergência ("1") e a versão do site que quebrou neste aparelho */
 export const CHAVE_DESLIGADA = "retro-prateleira-desligada";
 export const CHAVE_MOTOR_RUIM = "retro-prateleira-motor-ruim";
+/** o último endereço do "meu2027" que o site mandou */
+export const CHAVE_ONDE_FAZER = "retro-prateleira-onde-fazer";
 
 /** as imagens do motor embutido vão no pacote do app (public/); as do motor do site ficam ao lado do módulo dele */
 export const PASTA_DO_EMBUTIDO = "/retro/objetos/";
@@ -81,6 +86,11 @@ export function enderecoDoModulo(arquivo: unknown): string | null {
   try { u = new URL(arquivo.trim(), ORIGEM_DO_MOTOR + PASTA); } catch { return null; }
   if (u.protocol !== "https:" || u.origin !== ORIGEM_DO_MOTOR || u.username || u.password) return null;
   return u.pathname.startsWith(PASTA) && /\.m?js$/.test(u.pathname) ? u.href : null;
+}
+
+/** O textinho da peça do "meu2027", se o site mandou um endereço curto do nosso domínio. Qualquer outra coisa: null. */
+export function ondeFazerDe(endereco: unknown): string | null {
+  return typeof endereco === "string" && /^coreaplicativo\.com\.br\/[a-z0-9-]{1,20}$/.test(endereco) ? `descubra o seu: ${endereco}` : null;
 }
 
 export type Decisao = { quem: "desligada" } | { quem: "embutido"; porque: string } | { quem: "site"; versao: number; url: string };
@@ -271,13 +281,20 @@ const deVerdade: Dependencias = {
 export async function buscarMotor(d: Dependencias = deVerdade): Promise<CargaDoMotor> {
   const embutido = soEmbutido(d.embutido);
   const fontes = () => garantirFontes();
-  try { d.embutido.configurar?.({ base: PASTA_DO_EMBUTIDO, fontes }); } catch { /* o motor desenha o que puder */ }
+  const configurarEmbutido = (endereco: unknown) => {
+    try { d.embutido.configurar?.({ base: PASTA_DO_EMBUTIDO, fontes, ondeFazer: ondeFazerDe(endereco) }); } catch { /* o motor desenha o que puder */ }
+  };
+  configurarEmbutido(ls.get(CHAVE_ONDE_FAZER));
   const ultimaResposta = (): CargaDoMotor => ({ motor: embutido, desligada: ls.get(CHAVE_DESLIGADA) === "1" });
   if (!d.temRede()) return ultimaResposta();
 
   let resposta: unknown;
   const corte = new AbortController();
   try { resposta = await comPrazo(d.buscar(URL_DA_VERSAO, corte.signal), PRAZO_DA_VERSAO_MS); } catch { corte.abort(); return ultimaResposta(); }
+
+  const endereco = (resposta as { meu2027?: unknown } | null)?.meu2027;
+  if (ondeFazerDe(endereco)) ls.set(CHAVE_ONDE_FAZER, String(endereco)); else ls.del(CHAVE_ONDE_FAZER);
+  configurarEmbutido(endereco);
 
   const ruim = Number(ls.get(CHAVE_MOTOR_RUIM) ?? NaN);
   const decisao = decidir(resposta, d.embutido, Number.isFinite(ruim) ? ruim : null);
@@ -287,7 +304,7 @@ export async function buscarMotor(d: Dependencias = deVerdade): Promise<CargaDoM
   try {
     const site = motorDoModulo(await comPrazo(d.importar(decisao.url), PRAZO_DO_MODULO_MS), d.embutido.contrato);
     const pasta = new URL("./objetos/", decisao.url).href;
-    site.configurar?.({ base: pasta, fontes });
+    site.configurar?.({ base: pasta, fontes, ondeFazer: ondeFazerDe(endereco) });
     const aoFalhar = (_onde: string, erro: unknown) => {
       emCurso = null; // a próxima abertura decide de novo
       if (!(erro instanceof Demorou)) ls.set(CHAVE_MOTOR_RUIM, String(decisao.versao));

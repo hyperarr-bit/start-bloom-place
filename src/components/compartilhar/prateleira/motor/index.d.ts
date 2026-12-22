@@ -6,7 +6,7 @@ import type { MotorDaPrateleira } from "../contrato";
 
 type Motor = Required<Omit<MotorDaPrateleira, "configurar">> & {
   /** base = pasta dos objetos, terminada em "/"; fontes = uma função que espera por elas, ou a pasta delas */
-  configurar(o: { base?: string; fontes?: string | (() => Promise<unknown>) }): void;
+  configurar(o: { base?: string; fontes?: string | (() => Promise<unknown>); ondeFazer?: string | null }): void;
 };
 
 export declare const CONTRATO: number;

@@ -53,6 +53,8 @@ export interface ConfiguracaoDoMotor {
   base: string;
   /** espera as letras do desenho estarem em uso no canvas. São as do app (fontes.ts), também pro motor que vem do site */
   fontes: () => Promise<unknown>;
+  /** o textinho embaixo da tábua na peça do "meu2027", dizendo onde a amiga faz o dela. null = sem ele */
+  ondeFazer?: string | null;
 }
 
 export interface MotorDaPrateleira {

@@ -160,8 +160,8 @@ describe("motor do site", () => {
     expect(desligada).toBe(false);
     expect(motor.quem()).toBe("site-7");
     expect(motor.versao).toBe(7);
-    expect(site.configurar).toHaveBeenCalledWith({ base: `${SITE}v7/objetos/`, fontes: expect.any(Function) });
-    expect(d.embutido.configurar).toHaveBeenCalledWith({ base: PASTA_DO_EMBUTIDO, fontes: expect.any(Function) });
+    expect(site.configurar).toHaveBeenCalledWith({ base: `${SITE}v7/objetos/`, fontes: expect.any(Function), ondeFazer: null });
+    expect(d.embutido.configurar).toHaveBeenCalledWith({ base: PASTA_DO_EMBUTIDO, fontes: expect.any(Function), ondeFazer: null });
     expect(motor.figura(motor.desejos()[0])).toBe(`${SITE}v7/objetos/livro1.webp`);
     const c = document.createElement("canvas");
     expect(motor.desenhar(c.getContext("2d")!, DADOS, quadro(100))).toEqual({ emRepouso: false });
@@ -297,6 +297,29 @@ describe("o botão de emergência do site", () => {
     expect((await buscarMotor(deps({ buscar: async () => { throw new Error("rede"); } }))).desligada).toBe(true);
     expect((await buscarMotor(deps({ resposta: { ...BOA, versao: 1 } }))).desligada).toBe(false);
     expect((await buscarMotor(deps({ temRede: () => false }))).desligada).toBe(false);
+  });
+});
+
+describe("o endereço embaixo da peça do meu2027: só depois que o site mandar", () => {
+  const ENDERECO = "coreaplicativo.com.br/meu2027", TEXTO = `descubra o seu: ${ENDERECO}`;
+  const ultimo = (m: MotorDaPrateleira) => (m.configurar as ReturnType<typeof vi.fn>).mock.lastCall?.[0].ondeFazer;
+  it("sem o campo, ou com qualquer coisa que não seja um endereço curto nosso, a peça sai sem nada", async () => {
+    for (const meu2027 of [undefined, null, "", 7, {}, "https://coreaplicativo.com.br/meu2027", "outrosite.com.br/meu2027", "coreaplicativo.com.br/", "coreaplicativo.com.br/meu 2027", `coreaplicativo.com.br/${"a".repeat(21)}`]) {
+      const d = deps({ resposta: { contrato: CONTRATO_DO_MOTOR, versao: 1, meu2027 } });
+      await buscarMotor(d);
+      expect(ultimo(d.embutido), String(meu2027)).toBeNull();
+    }
+  });
+  it("mandou: vale pro embutido e pro motor do site, fica guardado pra abrir sem rede, e some quando o site tira", async () => {
+    const site = motorQue("site", 7), d = deps({ resposta: { ...BOA, meu2027: ENDERECO }, modulo: { motor: site } });
+    await buscarMotor(d);
+    expect([ultimo(d.embutido), ultimo(site)]).toEqual([TEXTO, TEXTO]);
+    const semRede = deps({ temRede: () => false });
+    await buscarMotor(semRede);
+    expect(ultimo(semRede.embutido)).toBe(TEXTO);
+    const tirou = deps({ resposta: { contrato: CONTRATO_DO_MOTOR, versao: 1 } }), depois = deps({ temRede: () => false });
+    await buscarMotor(tirou); await buscarMotor(depois);
+    expect([ultimo(tirou.embutido), ultimo(depois.embutido)]).toEqual([null, null]);
   });
 });
 

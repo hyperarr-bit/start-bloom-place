@@ -328,8 +328,8 @@ const Retrospectiva = () => {
   const dezembroNoDia31 = prateleiraLigada() && new Date().getMonth() === 11 && mesDaPorta().mesIdx !== 11;
   return (
     <div className="min-h-[100dvh] bg-background">
-      <header className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/85 backdrop-blur border-b border-border
-                         pt-[max(0.75rem,env(safe-area-inset-top))]">
+      {/* (22/12) sem a folga do relógio aqui: o app inteiro já desce por ela (.app-safe-shell), e com as duas sobrava um vão em cima do título no iPhone */}
+      <header className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/85 backdrop-blur border-b border-border">
         <button
           onClick={voltar}
           aria-label="Voltar"

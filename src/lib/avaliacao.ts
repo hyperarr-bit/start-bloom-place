@@ -38,6 +38,10 @@ import type { TesteParaAvaliacao } from "@/lib/revenuecat";
 const CHAVE_ULTIMA = "core-avaliacao-ultima";
 const CHAVE_TOTAL = "core-avaliacao-total";
 const DIAS_ENTRE_PEDIDOS = 90;
+/** iPhone (22/12, dono: "quero chegar em 4,8"): 30 dias. Medido em 22/12: dos 860 pagantes que salvaram algo a partir do
+ *  2º dia, 789 já viram o pedido, e a janela de 90 dias segurava todos eles até março. A Apple mostra no máximo 3× por
+ *  ano, só pra quem ainda não avaliou, e recomenda ao menos 1 ou 2 semanas entre pedidos. As 3 na vida continuam. */
+const DIAS_ENTRE_PEDIDOS_IPHONE = 30;
 const MAXIMO_NA_VIDA = 3;
 
 /** Momentos em que vale pedir — todos são "acabei de conseguir algo". */
@@ -325,7 +329,7 @@ export function podePedirAvaliacao(): boolean {
   if (lerNumero(CHAVE_TOTAL) >= MAXIMO_NA_VIDA) return false;
   const ultima = lerNumero(CHAVE_ULTIMA);
   const dias = ultima ? (Date.now() - ultima) / 86_400_000 : Infinity;
-  return dias >= DIAS_ENTRE_PEDIDOS;
+  return dias >= (noIPhone() ? DIAS_ENTRE_PEDIDOS_IPHONE : DIAS_ENTRE_PEDIDOS);
 }
 
 const CHAVE_PRIMEIRO_GASTO = "core-avaliacao-primeiro-gasto";
@@ -522,6 +526,21 @@ export async function pedirAvaliacaoPlanoPronto(): Promise<boolean> {
   if (lerNumero(CHAVE_PLANO_PRONTO)) return false;
   try { localStorage.setItem(CHAVE_PLANO_PRONTO, "1"); } catch { /* modo privado */ }
   return pedirAvaliacaoSePuder("plano_pronto", { forte: true });
+}
+
+/** A tela de trás (a lista dos meses) termina de aparecer antes de a caixinha abrir. */
+export const ATRASO_DEPOIS_DA_RETRO_MS = 1200;
+
+/**
+ * A retrospectiva NOVA (tela cheia, out/2026 em diante) pede a nota DEPOIS de fechar, e só de quem viu até o último card.
+ *
+ * O pedido morava só na antiga (MonthlyWrapped, aos 12 s) e sumiu quando a nova entrou: em 01–03/12 umas 130 pessoas
+ * abriram a retrospectiva no iPhone e saiu 1 pedido. Nunca por cima dela (a nova tem vídeo e folha de compartilhar).
+ * As travas são as de sempre, em `pedirAvaliacaoSePuder` (loja, momento ruim, dias de uso, janela, 3 na vida).
+ */
+export function pedirAvaliacaoDepoisDaRetro(chegouAoFim: boolean): void {
+  if (!chegouAoFim) return;
+  window.setTimeout(() => { void pedirAvaliacaoSePuder("retrospectiva", { forte: true }); }, ATRASO_DEPOIS_DA_RETRO_MS);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────

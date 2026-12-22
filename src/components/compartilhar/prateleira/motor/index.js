@@ -735,7 +735,7 @@ export const CATEGORIAS = {
     jeito: 'monte',
     itens: ['burger', 'batata', 'lamen', 'milkshake'],
     frases: ['Nem tô com *tanta fome.*', 'Louça? *Não conheço.*'],
-    linha: (n, m) => `comi fora ${pl(n, 'vez', 'vezes')} em ${m}`,
+    linha: (n, m) => `${pl(n, 'conta', 'contas')} de restaurante em ${m}`,
   },
   alimentacao: {
     nome: 'comida boa',
@@ -760,7 +760,7 @@ export const CATEGORIAS = {
     grande: 'carro',
     itens: ['bomba'],
     frases: ['Meu carro come *mais que eu.*', 'Completa, *por favor.*'],
-    linha: (n, m) => `abasteci ${pl(n, 'vez', 'vezes')} em ${m}`,
+    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com combustível em ${m}`,
   },
   lazer: {
     nome: 'rolê',
@@ -817,14 +817,19 @@ const nomeCurto = (s, n = 22) => {
   s = String(s || '')
     .replace(/[*\s]+/g, ' ')
     .trim();
-  return [...s].length > n
-    ? [...s]
-        .slice(0, n - 1)
-        .join('')
-        .trim() + '…'
-    : s;
+  const ls = [...s];
+  if (ls.length <= n) return s;
+  const c = ls.slice(0, n - 1).join(''),
+    i = ls[n - 1] === ' ' ? -1 : c.lastIndexOf(' '); // corta na palavra, e sem deixar um "de" pendurado
+  return (
+    (i > n * 0.35 ? c.slice(0, i) : c)
+      .trim()
+      .replace(/\s+(d[aeo]s?|e|a|o|as|os|com|sem|pra|pro|por|para|em|n[ao]s?|um|uma)$/i, '')
+      .replace(/[\s,.;:–-]+$/, '') + '…'
+  );
 };
-const minusc = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+const comPonto = (s) => (/[…!?.]$/.test(s) ? s : s + '.');
+const minusc = (s) => (/^[A-ZÀ-Ý][a-zà-ÿ]+(?![A-Za-zÀ-ÿ])/.test(s) ? s[0].toLowerCase() + s.slice(1) : s); // "NoSpend" fica como ela escreveu
 
 // cada tela: quando existe (n > 0), como chama, como desenha
 const T = {};
@@ -861,6 +866,16 @@ function comporLinha(ctx, M, texto) {
     ls = [ps.slice(0, meio).join(' · '), ps.slice(meio).join(' · ')];
   }
   s = encolhe(ls, 10);
+  if (ls.some((l) => mede(l, s) > larg)) {
+    s = Math.min(tam, 13);
+    const p = [''];
+    ls.join(' · ').split(' ').forEach((w) => {
+      const j = p[p.length - 1] ? p[p.length - 1] + ' ' + w : w;
+      if (p[p.length - 1] && mede(j, s) > larg) p.push(w);
+      else p[p.length - 1] = j;
+    });
+    ls = p;
+  } // tela estreitinha: quebra na palavra
   const c = { ls, s, alt: tam * 1.5 + (ls.length - 1) * s * 1.35 };
   COMPOSTOS.set(chave, c);
   return c;
@@ -1066,7 +1081,7 @@ T.habito = {
   linha: (m, k, est) => {
     const h = m.rotina.habitoCampeao,
       n = k == null ? h.vezes : k;
-    return est && est.esconderNome ? `${pl(n, 'dia', 'dias')} do meu hábito em ${m.mes}` : `${pl(n, 'dia', 'dias')} de ${minusc(nomeCurto(h.nome))} em ${m.mes}`;
+    return est && est.esconderNome ? `${pl(n, 'dia', 'dias')} do meu hábito em ${m.mes}` : `${pl(n, 'dia', 'dias')} de ${minusc(nomeCurto(h.nome, 28))} em ${m.mes}`;
   },
   dur: () => 5,
   batidas: (m) => [0.45, 1.15, 1.85, 2.55].slice(0, estagio(m.rotina.habitoCampeao.vezes)),
@@ -1307,9 +1322,9 @@ heroi('pet', {
   parede: 'pessego',
   imagens: (m) => [m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela', 'osso', 'tigela'],
   objeto: (m) => (m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela'),
-  frases: (m, est) => (m.pet.nome && !(est && est.esconderNome) ? [`Quem manda aqui? *${nomeCurto(m.pet.nome, 14)}.*`] : ['Quem manda aqui *é o pet.*']),
+  frases: (m, est) => (m.pet.nome && !(est && est.esconderNome) ? [`Quem manda aqui? *${comPonto(nomeCurto(m.pet.nome, 22))}*`] : ['Quem manda aqui *é o pet.*']),
   dx: -0.12,
-  linha: (m, k, est) => `${dias(m.pet.dias.length)} cuidando ${m.pet.nome && !(est && est.esconderNome) ? 'de ' + nomeCurto(m.pet.nome, 14) : 'do meu pet'} em ${m.mes}`,
+  linha: (m, k, est) => `${dias(m.pet.dias.length)} ${m.pet.nome && !(est && est.esconderNome) ? 'cuidando de ' + nomeCurto(m.pet.nome, 22) : 'de pet bem cuidado'} em ${m.mes}`, // sem nome = pode ser mais de um
   depois(ctx, M, m, t, a) {
     const f = pelucia(t - 1.2, M.chao);
     if (f) pousa(ctx, 'tigela', M.W / 2 + a * 0.46, M.chao + 4 * M.k, a * 0.3, f);
@@ -1321,7 +1336,7 @@ heroi('momentos', {
   parede: 'rosa',
   imagens: () => ['canecas'],
   objeto: () => 'canecas',
-  frases: () => ['Guardei o que *importa.*', 'Gente boa *faz bem.*'],
+  frases: () => ['Guardei o que *importa.*', 'Tem coisa que *a gente guarda.*'],
   alt: 0.56,
   altMax: 190,
   linha: (m) => `${pl(m.momentos.vezes, 'momento guardado', 'momentos guardados')} em ${m.mes}`,
@@ -1435,24 +1450,31 @@ T.leitura = {
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
     madeira(ctx, M);
     const hs = horas(de + pilha),
-      deitado = pilha ? Math.min((z0.w * 0.62) / prop('livro1'), (z0.h * 0.42) / pilha / 0.82) : 0,
-      hp = deitado * 0.82; // com mais de 3, os primeiros viram base deitada (nunca mais que 42% da altura)
-    const altura = Math.min((z0.h - pilha * hp) * 0.94, de === 1 ? 250 * M.k : (z0.w * 1.0) / (prop('livro_frente') * (1 + (de - 1) * 0.72)));
-    const base = M.chao - pilha * hp;
-    let k = 0;
-    for (let i = 0; i < pilha; i++) {
-      const f = pelucia(t - hs[i], M.chao);
-      if (!f) continue;
-      k += t >= hs[i] + QUEDA * 0.9 ? 1 : 0;
-      pousa(ctx, 'livro' + ((i % 3) + 1), M.W / 2 + (i % 2 ? 5 : -4) * M.k, M.chao - i * hp, deitado, { ...f, contato: i ? 0.3 : 1 });
-    }
+      VAI = 0.9, // cada livro em pé cobre só a costura do vizinho: o título aparece inteiro
+      base2 = [null, [[0]], [[-1, 1]], [[-1, 1], [0]], [[-1, 1], [-1, 1]]][pilha] || [], // com mais de 3, os primeiros viram base deitada: 1, 2 lado a lado, ou duas fileiras
+      andares = base2.length,
+      deitado = andares ? Math.min((z0.w * (pilha === 1 ? 0.62 : 0.47)) / prop('livro1'), (z0.h * 0.36) / andares / 0.82) : 0,
+      hp = deitado * 0.82;
+    const altura = Math.min((z0.h - andares * hp) * 0.94, de === 1 ? 300 * M.k : (z0.w * 1.04) / (prop('livro_frente') * (1 + (de - 1) * VAI)));
+    const base = M.chao - andares * hp;
+    let k = 0,
+      i0 = 0;
+    base2.forEach((fila, a) =>
+      fila.forEach((lado) => {
+        const i = i0++,
+          f = pelucia(t - hs[i], M.chao);
+        if (!f) return;
+        k += t >= hs[i] + QUEDA * 0.9 ? 1 : 0;
+        pousa(ctx, 'livro' + ((i % 3) + 1), M.W / 2 + lado * deitado * prop('livro1') * 0.505 + (a % 2 ? 5 : -4) * M.k * (lado ? 0 : 1), M.chao - a * hp, deitado, { ...f, contato: a ? 0.3 : 1 });
+      })
+    );
     const ordem = de === 3 ? [0, 2, 1] : [0, 1];
     ordem.slice(0, de).forEach((i) => {
       const q = pilha + i,
         f = pelucia(t - hs[q], M.chao);
       if (!f) return;
       k += t >= hs[q] + QUEDA * 0.9 ? 1 : 0;
-      const passo = altura * prop('livro_frente') * 0.72,
+      const passo = altura * prop('livro_frente') * VAI,
         x = M.W / 2 + (i - (de - 1) / 2) * passo;
       for (let j = q + 1; j < hs.length; j++) f.dy += tranco(t - hs[j] - QUEDA);
       livro(ctx, ls[n - de + i], i, x, base, altura * (de === 3 && i === 1 ? 1.06 : 1), { ...f, giro: de > 1 ? (i - (de - 1) / 2) * 0.05 : 0 }, est.esconderTitulos);
@@ -1746,16 +1768,19 @@ function rolarNovelo(ctx, M, xFim, a, u) {
 }
 
 // ---- o resumo: a prateleira cheia
-const real = (v) => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+const real = (v, centavos) => 'R$ ' + (centavos ? v : Math.round(v)).toLocaleString('pt-BR', centavos ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {});
 /** "Sobrou" só pra quem passa na regra do azul: com poucos gastos anotados, a conta diria uma sobra que não existe. */
 export function linhaDeValores(m) {
   const v = m.valores;
   if (!v) return null;
+  const sobra = v.sobrou != null && m.financas && m.financas.fechouNoAzul,
+    miudo = [v.entrou, v.saiu, sobra ? v.sobrou : null].some((x) => x != null && Math.abs(x) > 0 && Math.abs(x) < 10), // R$ 0,30 nunca vira "R$ 0"
+    fecha = sobra && !miudo && v.entrou != null && v.saiu != null && Math.abs(v.entrou - v.saiu - v.sobrou) < 0.01; // "Entrou 100 · Saiu 51 · Sobrou 49": a conta de quem lê fecha
   return (
     [
-      v.entrou != null && `Entrou ${real(v.entrou)}`,
-      v.saiu != null && `Saiu ${real(v.saiu)}`,
-      v.sobrou != null && m.financas && m.financas.fechouNoAzul && `Sobrou ${real(v.sobrou)}`,
+      v.entrou != null && `Entrou ${real(v.entrou, miudo)}`,
+      v.saiu != null && `Saiu ${real(v.saiu, miudo)}`,
+      sobra && `Sobrou ${real(fecha ? Math.round(v.entrou) - Math.round(v.saiu) : v.sobrou, miudo)}`,
     ]
       .filter(Boolean)
       .join(' · ') || null
@@ -1775,7 +1800,7 @@ const NOMES = {
   skincare: 'pele cuidada',
   estudos: 'estudo',
   pet: 'pet mimado',
-  momentos: 'gente boa',
+  momentos: 'momento guardado',
   leitura: 'livro lido',
 };
 const nomeDe = (id, m) =>
@@ -1793,12 +1818,18 @@ const nomesDoMes = (m) => [
       .filter(Boolean)
   ),
 ];
+const SEM_MES = '\u0001'; // no lugar do nome do mês, pra tirar só o que o motor escreveu (e não o "desafio de dezembro" da pessoa)
 const fatosDoMes = (m, est) =>
-  selecao(m)
-    .filter((id) => !['azul', 'voltei'].includes(id))
-    .map((id) => T[id].linha(m, null, est).replace(` em ${m.mes}`, '').replace(` de ${m.mes}`, ''))
-    .slice(0, 4)
-    .join(' · ') || null;
+  guarda(m, 'fatos' + (est && est.esconderNome ? '|sem nome' : ''), () => {
+    const semMes = Object.assign(Object.create(m), { mes: SEM_MES });
+    return (
+      selecao(m)
+        .filter((id) => !['azul', 'voltei'].includes(id))
+        .map((id) => T[id].linha(semMes, null, est).replace(new RegExp(` (em|de) ${SEM_MES}`), ''))
+        .slice(0, 4)
+        .join(' · ') || null
+    );
+  });
 const comMiniatura = (ids, m) => ids.map((id) => ({ id, g: miniatura(id, m) })).filter((o) => o.g && o.g.partes.every((p) => CATALOGO[p.nome]));
 T.resumo = {
   parede: () => 'rosa',
@@ -1810,7 +1841,7 @@ T.resumo = {
       teve = nomes.length >= 2 ? `Meu ${m.mes} teve *${junta(nomes.slice(0, 3))}.*` : null,
       provas = `Sobrevivi a ${m.mes} *e tenho provas.*`,
       croche = `Meu ${m.mes} *virou crochê.*`;
-    if (m.poucoUso) return teve ? [teve, provas, croche] : m.diasComRegistro ? [`Guardei ${dias(m.diasComRegistro)} *de ${m.mes}.*`, 'Comecei. *Isso já conta.*'] : [croche];
+    if (m.poucoUso) return teve ? [teve, provas, croche] : m.diasComRegistro ? [`Guardei ${dias(m.diasComRegistro)} *de ${m.mes}.*`, (d && d.ano) || m.mesAnterior ? croche : 'Comecei. *Isso já conta.*'] : [croche];
     return (d && d.ano ? [teve, provas, croche] : [provas, teve, croche]).filter(Boolean);
   }, // com a estante do ano, a das provas fica com ela
   linha: (m, k, est) => (est && est.valores && linhaDeValores(m)) || (m.poucoUso ? null : fatosDoMes(m, est)),

@@ -1483,6 +1483,7 @@
         }
         var L = (window.__landing = window.__landing || {});
         L.preco_org = braco === "27" ? "2790" : "1990"; L.preco_org_termometro = naConta;
+        if (naConta) L.preco_org_id = id; // o Instagram pode apagar o guardado antes de o landing.js rodar: ele regrava ESTE id
         if (f) L.preco_org_forcado = true;
         if (braco !== "27") return;
         d.setAttribute("data-p27", "on");

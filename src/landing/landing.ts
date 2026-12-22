@@ -124,7 +124,7 @@ const agora = () => Math.round(performance.now());
 type Janela = Window & {
   __landingCliqueLoja?: (e: MouseEvent) => void;
   __landingSimularJaTem?: boolean;
-  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_forcado?: boolean; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
+  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_id?: string; preco_org_forcado?: boolean; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
   __eventosLanding?: Record<string, unknown>[];
   /** 02/11 (dev/testes): voltou() = "voltei do banco" (≥ 5 s fora) sem trocar de aba; vencer() = o QR vence em 1,5 s */
   __landingSimular?: { pagar: () => void; pagarU2027?: () => void; voltou?: () => void; vencer?: () => void };
@@ -323,6 +323,8 @@ const ss = (k: string, v?: string): string | null => {
 };
 const sessao = ss("landing-sessao-v1") || ss("landing-sessao-v1", novoId())!;
 const coreSid = ss("core_session_id") || ss("core_session_id", novoId())!;
+// 22/12 (revisor, BAIXA): no termômetro vale o id que o <head> sorteou, mesmo se o guardado sumiu entre os dois (3G lento + Instagram)
+if (typeof w.__landing?.preco_org_id === "string") fixarAparelho(w.__landing.preco_org_id);
 const aparelho = idDoAparelho(); // 29/10: estável entre visitas (o landing_session_id morre com a aba)
 const URL_EV = "https://itoylenzvahbscgjgtqf.supabase.co/rest/v1/analytics_events";
 const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml0b3lsZW56dmFoYnNjZ2pndHFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzMTc4NzUsImV4cCI6MjA4OTg5Mzg3NX0.G3bJEdD5B5lmc1cic6UYGeu2xv4XrbmZ9MA_afoYnLg";
@@ -3087,15 +3089,18 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
     // 14/12: o Pix guardado é do outro preço. Pago → a mesma volta de sempre ("Você já tem o CORE" + "Pronto!"). Qualquer outra coisa: a página
     // segue na oferta DESTA visita, sem faixa, sem semear o pedido na aba; o guardado fica (a visita do preço dele ainda o reconhece).
     // 22/12 (revisor): ainda esperando → a página continua perguntando EM SILÊNCIO (a cada 5 s e na volta pra aba), senão quem gerou o Pix de
-    // 19,90 às 23h50 e pagou depois da virada via a página vender de novo. Só para se vencer; uma falha de rede no meio não para.
+    // 19,90 às 23h50 e pagou depois da virada via a página vender de novo. Só para se vencer (ou aos 35 min); falha de rede e "processando" não param,
+    // nem na 1ª pergunta.
     if (primeira) evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: false, tem_email: !!v.ped.email, outro_preco: true });
     else if (e === "pago" || e === "vencido") evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, depois_de_esperar: true, outro_preco: true });
-    if (e === "esperando" && primeira) {
-      v.timer = window.setInterval(() => { void conferirVoltaPix(false); }, 5000);
-      document.addEventListener("visibilitychange", aoVoltarAbaPix);
+    if (e === "vencido") { pararVoltaPix(); return; }
+    if (e !== "pago") {
+      if (primeira) {
+        v.timer = window.setInterval(() => { void conferirVoltaPix(false); }, 5000);
+        document.addEventListener("visibilitychange", aoVoltarAbaPix);
+      }
       return;
     }
-    if (e !== "pago") { if (primeira || e === "vencido") pararVoltaPix(); return; }
   } else if (primeira) {
     let mesmaAba = false; try { mesmaAba = sessionStorage.getItem(`${PREFIXO_ORG}-stripe-ref`) === v.ped.ref; } catch { /* sem storage */ }
     evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: mesmaAba, tem_email: !!v.ped.email });

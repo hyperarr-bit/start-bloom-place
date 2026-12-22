@@ -65,6 +65,8 @@ const rotaDaMissao = () => {
     else if (/^\/dia\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/dia\/?/, "/dia.html");
     // 23/11: /2027 = a página do carrossel 2027 (2027.html + src/p2027/; chave PAGINA_2027 no próprio HTML)
     else if (/^\/2027\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/2027\/?/, "/2027.html");
+    // 22/12: /meu2027 = a brincadeira pública da retrospectiva de crochê (meu-2027.html + src/meu2027/)
+    else if (/^\/meu-?2027\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/meu-?2027\/?/, "/meu-2027.html");
     else if (/^\/vitalicio\/demo\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/vitalicio\/demo\/?/, "/conhecer-demo.html");
     else if (/^\/vitalicio\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/vitalicio\/?/, "/conhecer.html");
     else if (req.url === "/missao" || req.url?.startsWith("/missao?")) req.url = req.url.replace("/missao", "/missao.html");
@@ -173,6 +175,8 @@ export default defineConfig(({ mode }) => ({
         missao: path.resolve(__dirname, "missao.html"),
         // 28/10: a LANDING NOVA (/organizar, chave LANDING_NOVA "off" no próprio HTML) — HTML + CSS + src/landing/landing.ts
         landing: path.resolve(__dirname, "landing.html"),
+        // 22/12: /meu2027 — a brincadeira pública da retrospectiva de crochê (HTML + src/meu2027/ + o motor em canvas)
+        meu2027: path.resolve(__dirname, "meu-2027.html"),
         download: path.resolve(__dirname, "download.html"),
         instalar: path.resolve(__dirname, "instalar.html"),
         instalarDemo: path.resolve(__dirname, "instalar-demo.html"),

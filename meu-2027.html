@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- 22/12: /meu2027, a brincadeira pública da retrospectiva de crochê. Sem conta, sem checkout: sorteia (ou escolhe) até 5 coisas,
+         vira uma imagem pra salvar e mandar. Página leve: HTML + CSS + src/meu2027/main.ts + o motor da retrospectiva (canvas). -->
+    <title>O que vai ter no seu 2027?</title>
+    <meta name="description" content="Toque e descubra. Depois, manda pra quem precisa de um desses também." />
+    <link rel="canonical" href="https://www.coreaplicativo.com.br/meu2027" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://www.coreaplicativo.com.br/meu2027" />
+    <meta property="og:title" content="O que vai ter no seu 2027?" />
+    <meta property="og:description" content="Toque e descubra o seu." />
+    <meta property="og:image" content="https://www.coreaplicativo.com.br/meu2027/previa.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#E7DEF7" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/instrument-serif-italic-latin.woff2" crossorigin />
+    <link rel="preload" as="image" href="/meu2027/figuras.webp" />
+    <link rel="preload" as="image" href="/retro/objetos/novelo.webp" crossorigin />
+    <link rel="preload" as="image" href="/retro/objetos/tabua.webp" crossorigin />
+    <style>
+      @font-face { font-family: Inter; src: url(/fonts/inter-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+      @font-face { font-family: "Instrument Serif"; src: url(/fonts/instrument-serif-italic-latin.woff2) format("woff2"); font-style: italic; font-display: swap; }
+      :root { --tinta: #2a282e; --fio: #d42a80; --papel: #fffdfb; }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html { -webkit-text-size-adjust: 100%; background: #cbb9ea; }
+      body { margin: 0; font-family: Inter, -apple-system, system-ui, sans-serif; color: var(--tinta); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+      h1, h2, p, ul { margin: 0; padding: 0; }
+      button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+      button:focus-visible, a:focus-visible { outline: 3px solid var(--fio); outline-offset: 3px; }
+      .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+      /* ---- a prateleira: uma tela inteira */
+      #palco { position: relative; height: 100vh; height: 100svh; min-height: 540px; max-height: 1000px; max-width: 520px; margin: 0 auto; overflow: hidden; background: linear-gradient(#e7def7, #cbb9ea); user-select: none; -webkit-user-select: none; }
+      #tela { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .folha { position: absolute; left: 0; right: 0; bottom: 0; background: var(--papel); border-radius: 28px 28px 0 0; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 40px rgba(80, 50, 120, .18); transition: transform .38s cubic-bezier(.2, .9, .3, 1), visibility 0s; }
+      .folha[data-fora] { transform: translateY(105%); visibility: hidden; transition: transform .28s ease-in, visibility 0s .28s; }
+      .botao { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; height: 58px; border-radius: 20px; background: var(--tinta); color: #fff; font-weight: 750; font-size: 18px; letter-spacing: -.02em; text-decoration: none; transition: transform .12s, opacity .2s; }
+      .botao:active { transform: scale(.97); }
+      .botao.claro { background: #f1ebfa; color: var(--tinta); }
+      .botao[disabled] { opacity: .55; }
+      .lado { margin: 0 16px; }
+      .ou { text-align: center; font-size: 14px; font-weight: 600; color: #6d6675; margin: 12px 0 8px; min-height: 18px; }
+      .ou.treme { animation: treme .32s; color: var(--fio); }
+      @keyframes treme { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+
+      #grade { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: 74px; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px 16px 4px; scrollbar-width: none; }
+      #grade::-webkit-scrollbar { display: none; }
+      .fig { position: relative; height: 86px; border-radius: 20px; background: #f6f1fb; padding: 6px 2px 0; display: block; text-align: center; transition: background .15s, box-shadow .15s; }
+      .fig i { display: block; width: 54px; height: 54px; margin: 0 auto; background: url(/meu2027/figuras.webp) calc(var(--i) * 100% / (var(--n) - 1)) 0 / calc(var(--n) * 100%) 100%; transition: transform .22s cubic-bezier(.3, 1.6, .5, 1); }
+      .fig span { display: block; font-size: 11.5px; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; margin-top: 1px; white-space: nowrap; }
+      .fig:active i { transform: scale(.88); }
+      .fig[aria-pressed="true"] { background: #fdeaf3; box-shadow: inset 0 0 0 2.5px var(--fio); }
+      .fig[aria-pressed="true"] i { transform: scale(1.08) rotate(-4deg); }
+      .fila { display: grid; gap: 10px; margin: 12px 16px 0; }
+      #montar .fila { grid-template-columns: 58px 1fr; }
+      #montar:not([data-tem]) .fila { display: none; }
+      #montar[data-tem] #sortear { display: none; }
+      #montar[data-tem] .ou { margin-top: 2px; }
+
+      #pronta { padding-top: 16px; }
+      #pronta .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      #pronta .links { display: flex; justify-content: space-between; margin: 6px 6px 0; }
+      .link { background: none; padding: 12px 10px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: #5b5364; text-decoration: none; white-space: nowrap; }
+      .recado { text-align: center; font-size: 15px; font-weight: 600; color: #5b5364; margin-bottom: 12px; }
+      [hidden] { display: none !important; }
+
+      /* ---- a imagem inteira, pra segurar ou tirar print (navegador de dentro do Instagram e do TikTok) */
+      #segurar { position: fixed; inset: 0; z-index: 9; background: #1d1a22; display: flex; align-items: center; justify-content: center; }
+      #segurar img { display: block; max-width: 100%; max-height: 100%; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+      #segurar p { position: absolute; left: 16px; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 420px; padding: 14px 18px; border-radius: 18px; background: rgba(29, 26, 34, .9); color: #fff; text-align: center; font-size: 15.5px; font-weight: 600; line-height: 1.35; transition: opacity .4s; pointer-events: none; }
+      #segurar p.some { opacity: 0; }
+      #segurar button { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; background: rgba(29, 26, 34, .72); color: #fff; font-size: 22px; line-height: 1; }
+
+      /* ---- o CORE */
+      #core { max-width: 520px; margin: 0 auto; background: var(--papel); padding: 44px 22px calc(40px + env(safe-area-inset-bottom)); }
+      #core h2 { font-size: 34px; line-height: 1.06; letter-spacing: -.045em; font-weight: 800; }
+      #core h2 em { display: block; font-family: "Instrument Serif", serif; font-weight: 400; font-size: 1.12em; letter-spacing: -.02em; }
+      .lugares { list-style: none; margin: 24px 0 28px; display: grid; gap: 10px; }
+      .lugares li { display: flex; align-items: center; gap: 14px; background: #f6f1fb; border-radius: 22px; padding: 10px 16px 10px 12px; }
+      .lugares i { flex: none; width: 52px; height: 52px; background: url(/meu2027/figuras.webp) calc(var(--i) * 100% / (var(--n) - 1)) 0 / calc(var(--n) * 100%) 100%; }
+      .lugares b { display: block; font-size: 17px; letter-spacing: -.02em; }
+      .lugares span { font-size: 15px; line-height: 1.35; color: #5b5364; }
+      #core .mini { margin-top: 14px; text-align: center; font-size: 14px; line-height: 1.5; color: #6d6675; }
+      footer { margin-top: 34px; text-align: center; font-size: 12.5px; line-height: 1.7; color: #857d8f; }
+      footer a { color: inherit; display: inline-block; padding: 8px 4px; }
+      @media (max-width: 380px) { .link { font-size: 14px; padding: 12px 6px; } }
+      @media (max-height: 620px) { .fig { height: 78px; } .fig i { width: 48px; height: 48px; } .botao { height: 52px; } .ou { margin: 8px 0 6px; } }
+      @media (min-width: 700px) { body { background: linear-gradient(#e7def7, #cbb9ea) fixed; } #palco { margin-top: 24px; border-radius: 36px; height: min(860px, calc(100vh - 48px)); } #core { margin: 24px auto; border-radius: 36px; } #grade { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(6, 1fr); overflow: visible; } }
+      @media (prefers-reduced-motion: reduce) { .folha, .fig i, .botao { transition: none !important; } .ou.treme { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="palco" data-bloco="prateleira">
+        <h1 class="so-leitor">O que vai ter no seu 2027?</h1>
+        <canvas id="tela" role="img" aria-label="Uma prateleira com um novelo de lã rosa"></canvas>
+        <p id="fala" class="so-leitor" aria-live="polite"></p>
+
+        <div id="montar" class="folha">
+          <div class="lado"><button id="sortear" class="botao" type="button">Descobrir o meu 2027</button></div>
+          <p class="ou" id="ou">ou monte você, com até 5</p>
+          <div id="grade" role="group" aria-label="Coisas pro seu 2027"></div>
+          <div class="fila">
+            <button id="dado" class="botao claro" type="button" aria-label="Sortear"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg></button>
+            <button id="acabei" class="botao" type="button">Ficou pronto</button>
+          </div>
+        </div>
+
+        <div id="pronta" class="folha" data-fora>
+          <p class="recado" id="recado" hidden>Esse é o 2027 de quem te mandou.</p>
+          <div class="lado dupla" id="acoes">
+            <button id="salvar" class="botao claro" type="button">Salvar</button>
+            <button id="mandar" class="botao" type="button">Mandar</button>
+          </div>
+          <div class="lado" id="so-olhando" hidden><button id="agora-eu" class="botao" type="button">Agora o meu</button></div>
+          <div class="links" id="links">
+            <button id="de-novo" class="link" type="button">Sortear de novo</button>
+            <button id="trocar" class="link" type="button">Escolher eu</button>
+            <a class="link" href="#core" id="desce">Que app é esse?</a>
+          </div>
+        </div>
+      </section>
+
+      <section id="core" data-bloco="core">
+        <h2 id="core-titulo">O CORE já tem lugar <em>pra tudo isso.</em></h2>
+        <ul class="lugares" id="lugares"></ul>
+        <a class="botao" id="ir" href="/organizar?ano-novo=1&amp;utm_source=meu2027&amp;utm_medium=organico&amp;utm_campaign=meu2027">Começar meu 2027</a>
+        <p class="mini">Dinheiro, rotina, treino, casa e mais 12 áreas num app só.<br />No iPhone, no Android e no computador.</p>
+        <footer>CORE · CNPJ 55.041.112/0001-82<br /><a href="/termos">Termos</a> · <a href="/privacidade">Privacidade</a> · <a href="mailto:contato@coreaplicativo.com.br">contato@coreaplicativo.com.br</a></footer>
+      </section>
+    </main>
+    <script type="module" src="/src/meu2027/main.ts"></script>
+  </body>
+</html>

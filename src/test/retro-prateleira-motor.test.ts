@@ -24,6 +24,7 @@ const motorQue = (nome: string, versao: number, o: Partial<MotorDaPrateleira> = 
   versao,
   configurar: vi.fn(),
   desejos: () => [{ id: "ler", rotulo: `ler (${nome})`, rota: "/biblioteca", imagem: "livro1" }],
+  sortear: () => ["ler"],
   roteiro: () => [tela("abertura"), tela("resumo")],
   textos: () => ({ frase: nome, linha: null, opcoes: 1 }),
   batidas: () => [600],
@@ -167,9 +168,10 @@ describe("motor do site", () => {
     expect(pintado(c)).toEqual(["site:abertura:100:fundo", "site:abertura:100:objeto"]);
   });
   it("o que é opcional vale solto no módulo; sem MAX_DESEJOS, 5; figura com nome estranho não sai da pasta", async () => {
-    const { desejos: _, ...sem } = motorQue("site", 7);
-    const m = motorDoModulo({ default: sem, desejos: () => [{ id: "a", rotulo: "a", rota: null }], MAX_DESEJOS: 4 }, 1);
+    const { desejos: _, sortear: _2, ...sem } = motorQue("site", 7);
+    const m = motorDoModulo({ default: sem, desejos: () => [{ id: "a", rotulo: "a", rota: null }], sortear: () => ["a"], MAX_DESEJOS: 4 }, 1);
     expect(m.desejos!()).toHaveLength(1);
+    expect(m.sortear!({ fora: [] })).toEqual(["a"]);
     expect(m.versao).toBe(7);
     const { motor } = await buscarMotor(deps({ resposta: BOA, modulo: { motor: sem, desejos: m.desejos, MAX_DESEJOS: 4 } }));
     expect(motor.MAX_DESEJOS).toBe(4);
@@ -177,9 +179,9 @@ describe("motor do site", () => {
     expect((await buscarMotor(deps({ temRede: () => false }))).motor.MAX_DESEJOS).toBe(5);
   });
   it("motor do site sem o que é opcional: vazio, sem contar como quebra", () => {
-    const { desejos: _1, batidas: _2, assentou: _3, filme: _4, ...sem } = motorQue("site", 7);
+    const { desejos: _1, batidas: _2, assentou: _3, filme: _4, sortear: _5, ...sem } = motorQue("site", 7);
     const m = comReserva(sem, EMBUTIDO());
-    expect([m.desejos(), m.batidas(DADOS, "abertura", {}), m.filme(DADOS), m.assentou(DADOS, "abertura")]).toEqual([[], [], [], NaN]);
+    expect([m.desejos(), m.batidas(DADOS, "abertura", {}), m.filme(DADOS), m.sortear({ fora: [] }), m.assentou(DADOS, "abertura")]).toEqual([[], [], [], [], NaN]);
     expect(m.quem()).toBe("site-7");
   });
   it("quebra no 3º quadro: a tela fica no 2º (nada pela metade), o embutido prepara as imagens e segue do mesmo instante", async () => {
@@ -241,6 +243,7 @@ describe("motor do site", () => {
       ["roteiro que explode", { roteiro: () => { throw new Error("x"); } }, (m) => m.roteiro(DADOS, {}).map((t) => t.id), ["abertura", "resumo"]],
       ["textos sem frase", { textos: () => null as never }, (m) => m.textos(DADOS, "abertura", {}).frase, "embutido"],
       ["desejos sem lista", { desejos: () => null as never }, (m) => m.desejos!()[0].rotulo, "ler (embutido)"],
+      ["sorteio sem lista", { sortear: () => undefined as never }, (m) => m.sortear!({ fora: [] })[0], "ler"],
       ["batidas que não são números", { batidas: () => ["600"] as never }, (m) => m.batidas!(DADOS, "abertura", {}), [600]],
       ["assentou sem número", { assentou: () => undefined as never }, (m) => m.assentou!(DADOS, "abertura"), 3],
       ["filme sem lista", { filme: () => null as never }, (m) => m.filme!(DADOS), ["abertura", "resumo"]],

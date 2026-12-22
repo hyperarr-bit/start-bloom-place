@@ -42,6 +42,8 @@ export interface DesejoDaRetro {
   rotulo: string;
   /** o módulo que ajuda com isso; null = nenhum */
   rota: string | null;
+  /** o botão do "Bora começar?" ("Marcar a unha"); sem ele, o rótulo */
+  comeco?: string;
   /** o nome da figura (sem pasta nem extensão): `<pasta dos objetos>/<imagem>.webp` */
   imagem?: string | null;
 }
@@ -63,6 +65,11 @@ export interface MotorDaPrateleira {
   /** as opções da tela "meu2027" e quantas cabem na prateleira (sem o número, 5) */
   desejos?(): DesejoDaRetro[];
   MAX_DESEJOS?: number;
+  /**
+   * O botão "Sortear" da "meu2027": os ids, na ordem em que caem (a última coisa cai em cima e fecha a frase). `fora` = o
+   * que saiu da vez anterior. Sem isto, o botão não aparece.
+   */
+  sortear?(o: { fora: string[] }): string[];
   roteiro(dados: DadosDaPrateleira, estado: EstadoDaPrateleira): TelaDaRetro[];
   textos(dados: DadosDaPrateleira, tela: string, estado: EstadoDaPrateleira): { frase: string; linha: string | null; opcoes: number };
   /** imagens e fontes; nunca rejeita */

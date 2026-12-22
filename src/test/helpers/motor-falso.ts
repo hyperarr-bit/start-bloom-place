@@ -35,6 +35,7 @@ export const motor: MotorDaPrateleira = {
   configurar() { /* sem imagens */ },
   desejos: () => DESEJOS,
   MAX_DESEJOS: 5,
+  sortear: ({ fora }) => DESEJOS.map((d) => d.id).filter((id) => !fora.includes(id)).slice(0, 3),
   roteiro(d): TelaDaRetro[] {
     const dezembro = d.mes.mesIdx === 11;
     const ids = ["abertura", ...idsDaPessoa(d), ...(d.ano && !d.mes.poucoUso ? ["ano"] : []), "resumo", ...(dezembro ? ["meu2027"] : [])];

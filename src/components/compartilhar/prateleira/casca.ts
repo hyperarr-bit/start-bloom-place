@@ -90,6 +90,9 @@ export function alturaDoPe(g: Geometria, pe: Pe): number {
   }
 }
 
+/** O que o "Bora começar?" ocupa do pé da "meu2027": o título (36 px), o botão e o "Fechar". */
+export const alturaDoBora = (g: Geometria): number => 36 + g.vao + 6 + g.botaoAltura + g.botaoMenor;
+
 /** A faixa de baixo que é da casca nesta tela: o motor só põe frase e objeto acima dela. */
 export const baseSeguraDaTela = (g: Geometria, pe: Pe): number => (pe.tipo === "nada" ? g.botaoBase : baseDoPe(g, pe) + alturaDoPe(g, pe) + FOLGA);
 
@@ -135,19 +138,27 @@ export const escolhaComRota = (escolhas: string[], desejos: DesejoDaRetro[]): De
 
 export const CHAVE_2027 = "retro-2027";
 
-interface Guardado { v: 1; conta: string | null; escolhas: string[]; em: string }
+interface Guardado { v: 1; conta: string | null; escolhas: string[]; /** o que o último "Sortear" pôs na prateleira */ sorteio: string[]; em: string }
 
-/** O que esta conta escolheu (na ordem do toque), só o que o motor de hoje conhece. De outra conta no mesmo aparelho, ou lixo: nada. */
-export function escolhasDe2027(conta: string | null, desejos: DesejoDaRetro[], maximo: number): string[] {
+/** De outra conta no mesmo aparelho, ou lixo: nada. */
+function guardado(conta: string | null, campo: "escolhas" | "sorteio"): string[] {
   try {
     const g = JSON.parse(localStorage.getItem(CHAVE_2027) ?? "null") as Partial<Guardado> | null;
-    if (!g || (g.conta ?? null) !== conta || !Array.isArray(g.escolhas)) return [];
-    return [...new Set(g.escolhas)].filter((id) => desejos.some((d) => d.id === id)).slice(0, maximo);
+    const lista = g && (g.conta ?? null) === conta ? g[campo] : null;
+    return Array.isArray(lista) ? [...new Set(lista)] : [];
   } catch { return []; }
 }
-export function guardarEscolhasDe2027(conta: string | null, escolhas: string[], agora: Date = new Date()): void {
+/** O que esta conta escolheu (na ordem do toque), só o que o motor de hoje conhece. */
+export const escolhasDe2027 = (conta: string | null, desejos: DesejoDaRetro[], maximo: number): string[] =>
+  guardado(conta, "escolhas").filter((id) => desejos.some((d) => d.id === id)).slice(0, maximo);
+export const sorteioDe2027 = (conta: string | null): string[] => guardado(conta, "sorteio");
+
+export function guardarEscolhasDe2027(conta: string | null, escolhas: string[], sorteio: string[], agora: Date = new Date()): void {
   try {
     if (escolhas.length === 0) localStorage.removeItem(CHAVE_2027);
-    else localStorage.setItem(CHAVE_2027, JSON.stringify({ v: 1, conta, escolhas, em: agora.toISOString() } satisfies Guardado));
+    else localStorage.setItem(CHAVE_2027, JSON.stringify({ v: 1, conta, escolhas, sorteio, em: agora.toISOString() } satisfies Guardado));
   } catch { /* storage bloqueado: vale só nesta abertura */ }
 }
+/** Como a prateleira foi montada, pro evento: "sorteio" só enquanto ela é exatamente a que o último sorteio pôs. */
+export const jeitoDasEscolhas = (escolhas: string[], sorteio: string[]): "sorteio" | "escolha" =>
+  escolhas.length > 0 && escolhas.length === sorteio.length && escolhas.every((id) => sorteio.includes(id)) ? "sorteio" : "escolha";

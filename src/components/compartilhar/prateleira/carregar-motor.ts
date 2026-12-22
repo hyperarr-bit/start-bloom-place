@@ -55,6 +55,8 @@ const ls = {
 export interface MotorVivo extends MotorDaPrateleira {
   desejos(): DesejoDaRetro[];
   readonly MAX_DESEJOS: number;
+  /** vazia = o motor não sorteia */
+  sortear(o: { fora: string[] }): string[];
   batidas(dados: DadosDaPrateleira, tela: string, estado: EstadoDaPrateleira): number[];
   /** NaN = o motor não diz */
   assentou(dados: DadosDaPrateleira, tela: string): number;
@@ -104,7 +106,7 @@ export function motorDoModulo(modulo: unknown, contrato: number): MotorDaPratele
   if (!m || typeof m !== "object") throw new Error("o módulo não exporta motor");
   if (m.contrato !== contrato) throw new Error(`contrato ${String(m.contrato)}`);
   for (const f of ["roteiro", "textos", "preparar", "desenhar"] as const) if (typeof m[f] !== "function") throw new Error(`falta ${f}`);
-  const soltos = (["configurar", "desejos", "MAX_DESEJOS", "batidas", "assentou", "filme"] as const).filter((k) => m[k] === undefined && mod[k] !== undefined);
+  const soltos = (["configurar", "desejos", "MAX_DESEJOS", "sortear", "batidas", "assentou", "filme"] as const).filter((k) => m[k] === undefined && mod[k] !== undefined);
   return soltos.length ? Object.assign(Object.create(m), Object.fromEntries(soltos.map((k) => [k, mod[k]]))) : m;
 }
 
@@ -125,7 +127,7 @@ const telaValida = (t: TelaDaRetro | null | undefined): boolean =>
   !!t && typeof t.id === "string" && !!t.id && Number.isFinite(t.duracaoMs) && t.duracaoMs > 0 && typeof t.fundo === "string" && (t.tom === "claro" || t.tom === "escuro");
 const roteiroValido = (r: unknown): boolean => Array.isArray(r) && r.length > 0 && r.every(telaValida) && new Set(r.map((t: TelaDaRetro) => t.id)).size === r.length;
 const textosValidos = (t: unknown): boolean => typeof (t as { frase?: unknown } | null)?.frase === "string";
-const desejosValidos = (l: unknown): boolean => Array.isArray(l) && l.every((d: DesejoDaRetro) => typeof d?.id === "string" && typeof d?.rotulo === "string");
+const desejosValidos = (l: unknown): boolean => Array.isArray(l) && l.every((d: DesejoDaRetro) => typeof d?.id === "string" && typeof d?.rotulo === "string" && ["string", "undefined"].includes(typeof d.comeco));
 const listaDe = (tipo: "number" | "string") => (l: unknown): boolean => Array.isArray(l) && l.every((x) => typeof x === tipo);
 
 const maximoDe = (m: MotorDaPrateleira): number => { const n = Math.floor(Number(m.MAX_DESEJOS)); return n >= 1 ? n : DESEJOS_SEM_AVISO; };
@@ -142,6 +144,7 @@ export const soEmbutido = (m: MotorDaPrateleira): MotorVivo => ({
   preparar: (t, d) => m.preparar(t, d),
   desenhar: (c, d, q) => m.desenhar(c, d, q),
   desejos: () => m.desejos?.() ?? [],
+  sortear: (o) => m.sortear?.(o) ?? [],
   batidas: (d, t, e) => m.batidas?.(d, t, e) ?? [],
   assentou: (d, t) => m.assentou?.(d, t) ?? NaN,
   filme: (d) => m.filme?.(d) ?? [],
@@ -221,6 +224,7 @@ export function comReserva(site: MotorDaPrateleira, reserva: MotorDaPrateleira, 
     },
     textos: (dados, tela, estado) => tentar("textos", (m) => m.textos(dados, tela, estado), textosValidos),
     desejos: () => tentar("desejos", (m) => (m.desejos ? m.desejos() : []), desejosValidos),
+    sortear: (o) => tentar("sortear", (m) => (m.sortear ? m.sortear(o) : []), listaDe("string")),
     batidas: (dados, tela, estado) => tentar("batidas", (m) => (m.batidas ? m.batidas(dados, tela, estado) : []), listaDe("number")),
     assentou: (dados, tela) => tentar("assentou", (m) => (m.assentou ? m.assentou(dados, tela) : NaN), (v) => typeof v === "number"),
     filme: (dados) => tentar("filme", (m) => (m.filme ? m.filme(dados) : []), listaDe("string")),

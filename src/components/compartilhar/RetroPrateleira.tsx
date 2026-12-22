@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowRight, Download, Share } from "lucide-react";
+import { ArrowRight, Dices, Download, Share } from "lucide-react";
 import { toast } from "sonner";
 import { useFaixaDoRelogioTransparente } from "@/components/app/faixaDoRelogio";
 import { Switch } from "@/components/ui/switch";
@@ -11,8 +11,8 @@ import type { Leitor } from "@/lib/retrospectiva";
 import { aplicarBarraDeStatus } from "@/lib/status-bar";
 import { carregarMotor, comPrazo, PRAZO_DO_PREPARO_MS, type CargaDoMotor, type MotorVivo } from "./prateleira/carregar-motor";
 import {
-  ALVO_DO_DEDO, alturaDaGrade, alturaDoPe, baseDoPe, destinoDoProximoPasso, destinoDoToque, escolhaComRota, escolhasDe2027, geometriaDaCasca,
-  guardarEscolhasDe2027, LIMITE_DO_TOQUE_MS, peDaTela, ZONA_DE_VOLTAR, ZONA_DE_VOLTAR_NA_ESCOLHA, type Geometria,
+  ALVO_DO_DEDO, alturaDaGrade, alturaDoPe, alturaDoBora, baseDoPe, destinoDoProximoPasso, destinoDoToque, escolhaComRota, escolhasDe2027, geometriaDaCasca,
+  guardarEscolhasDe2027, jeitoDasEscolhas, LIMITE_DO_TOQUE_MS, peDaTela, sorteioDe2027, ZONA_DE_VOLTAR, ZONA_DE_VOLTAR_NA_ESCOLHA, type Geometria,
 } from "./prateleira/casca";
 import { FUNDO_DA_PRATELEIRA } from "./prateleira/chave";
 import { DEU_CERTO, type DesejoDaRetro, type Formato, type ResultadoDaFolha, type TelaDaRetro } from "./prateleira/contrato";
@@ -31,7 +31,8 @@ import { capitalizar, nomeDoMes } from "./textos";
  *  · as barrinhas, o X e os botões, em HTML por cima, fora da área do motor em qualquer tela (prateleira/casca.ts);
  *  · o RESUMO é a chegada: não passa sozinho, e tem à vista Salvar e Postar do mesmo tamanho, o interruptor "Mostrar
  *    valores em R$" (desligado, vale só nesta abertura) e, em dezembro, o "Montar meu 2027", menor;
- *  · a tela "meu2027" (só dezembro): a pessoa toca nas figuras e cada coisa cai na prateleira; depois, "Bora começar?";
+ *  · a tela "meu2027" (só dezembro): a pessoa toca nas figuras, ou em "Sortear", e cada coisa cai na prateleira; depois,
+ *    "Bora começar?";
  *  · a folha de postar (prateleira/folha.ts), que abre em qualquer tela;
  *  · a nota da loja, só DEPOIS de fechar e só pra quem chegou ao fim (lib/avaliacao.ts).
  *
@@ -52,6 +53,8 @@ const FECHA_MS = 220;
 const DESISTE_MS = 8000;
 /** escolha guardada de outra abertura: o motor desenha o objeto já no lugar */
 const JA_ESTAVA = -1_000_000;
+/** no "Sortear", entre a queda de uma coisa e a da seguinte */
+const ENTRE_QUEDAS_MS = 420;
 
 interface Props {
   ler: Leitor;
@@ -254,7 +257,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
 
   /* ---------------- até onde a pessoa foi ---------------- */
   const vistas = useRef(new Set<string>());
-  const fim = useRef({ telas, escolhas: 0, como: null as string | null });
+  const fim = useRef({ telas, escolhas: 0, sorteios: 0, como: null as string | null });
   fim.current.telas = telas;
   fim.current.escolhas = estado.escolhas?.length ?? 0;
   /** o resumo é a chegada; a "meu2027", depois dele, é um passo a mais */
@@ -336,8 +339,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   }, [chegando, k, telas, dados, motor, doMes]);
   useEffect(() => { contarTela(telas[0].id, "inicio"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => {
-    const { telas: t, escolhas, como } = fim.current;
-    trackEventBeacon("wrapped_fechou", { ...doMes, vistos: vistas.current.size, total: t.length, chegou_ao_fim: chegouAoFim(), como: como ?? "saiu", motor: motor.quem(), ...(vistas.current.has("meu2027") ? { escolhas } : {}) });
+    const { telas: t, escolhas, sorteios, como } = fim.current;
+    trackEventBeacon("wrapped_fechou", { ...doMes, vistos: vistas.current.size, total: t.length, chegou_ao_fim: chegouAoFim(), como: como ?? "saiu", motor: motor.quem(), ...(vistas.current.has("meu2027") ? { escolhas, sorteios } : {}) });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------------- fechar e ir embora ---------------- */
@@ -411,7 +414,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   // a folha é outro pedaço do app: chega antes do toque, pra Salvar responder na hora
   useEffect(() => { if (k > 0) void import("./prateleira/folha").catch(() => undefined); }, [k]);
   const contarResultado = (r: ResultadoDaFolha, origem: string) => {
-    trackEvent("wrapped_share", { ...doMes, card: tela.id, acao: r.acao, midia: r.midia, resultado: r.resultado, valores: !!estado.valores, origem, motor: motor.quem(), ...(escolhendo ? { escolhas: escolhas.join(",") } : {}) });
+    trackEvent("wrapped_share", { ...doMes, card: tela.id, acao: r.acao, midia: r.midia, resultado: r.resultado, valores: !!estado.valores, origem, motor: motor.quem(), ...(escolhendo ? { escolhas: escolhas.join(","), jeito: jeitoDasEscolhas(escolhas, sorteio) } : {}) });
     if (escolhendo && DEU_CERTO.has(r.resultado)) setBora(true);
   };
   const abrirFolha = (origem: string) => {
@@ -439,13 +442,25 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   };
 
   /* ---------------- meu2027 ---------------- */
+  /** o que o último "Sortear" pôs na prateleira */
+  const [sorteio, setSorteio] = useState(() => sorteioDe2027(conta));
+  const temSorteio = useMemo(() => desejos.length > 0 && motor.sortear({ fora: [] }).length > 0, [motor, desejos]);
+  const sortear = () => {
+    const novas = motor.sortear({ fora: [...new Set([...sorteio, ...escolhas])] });
+    if (!novas.length) return;
+    const agora = projetor.current?.instante ?? 0;
+    mudarEstado({ escolhas: novas, escolhidoEm: Object.fromEntries(novas.map((x, i) => [x, reduzir ? JA_ESTAVA : agora + i * ENTRE_QUEDAS_MS])) });
+    fim.current.sorteios++;
+    setSorteio(novas);
+    guardarEscolhasDe2027(conta, novas, novas);
+  };
   const escolher = (qual: string) => {
     const tirar = escolhas.includes(qual);
     if (!tirar && escolhas.length >= motor.MAX_DESEJOS) return;
     const novas = tirar ? escolhas.filter((x) => x !== qual) : [...escolhas, qual];
     const { [qual]: _, ...outros } = estado.escolhidoEm ?? {};
     mudarEstado({ escolhas: novas, escolhidoEm: tirar ? outros : { ...outros, [qual]: reduzir ? JA_ESTAVA : projetor.current?.instante ?? 0 } });
-    guardarEscolhasDe2027(conta, novas);
+    guardarEscolhasDe2027(conta, novas, sorteio);
   };
 
   const textos = useMemo(() => { try { return motor.textos(dados, tela.id, estado); } catch { return { frase: "", linha: null, opcoes: 1 }; } }, [motor, dados, tela.id, estado]);
@@ -467,8 +482,12 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
       className="fixed inset-0 z-[400] overflow-hidden select-none"
       style={{ background: tela.fundo, WebkitTouchCallout: "none", opacity: fechando ? 0 : 1, transition: `opacity ${reduzir ? 120 : FECHA_MS}ms ease-out, background-color .3s`, pointerEvents: fechando ? "none" : undefined } as CSSProperties}
     >
-      {/* o vidro da faixa do relógio (index.css) borrava as barrinhas e a beira da coluna: numa tela cheia ele não serve pra nada */}
-      <style>{"@keyframes rpEntra{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}.app-safe-top-guard{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}"}</style>
+      {/* o vidro da faixa do relógio (index.css) borrava as barrinhas e a beira da coluna. E o "Imagem salva" do app nascia
+          por cima do próximo toque (embaixo, "Montar meu 2027"; com a Home nova, em cima, o X): fica logo acima dos botões */}
+      <style>{`@keyframes rpEntra{from{opacity:0;transform:translate3d(0,8px,0)}to{opacity:1;transform:none}}
+.app-safe-top-guard{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+[data-sonner-toaster]{top:auto!important;bottom:${baseDoPe(geo, pe) + (bora ? alturaDoBora(geo) : alturaDoPe(geo, pe)) + 8}px!important}
+[data-sonner-toaster] [data-sonner-toast]{top:auto!important;bottom:0!important}`}</style>
       <div ref={sondaTopo} aria-hidden style={{ position: "absolute", top: 0, left: 0, width: 1, height: "var(--app-safe-top)", visibility: "hidden", pointerEvents: "none" }} />
       <div ref={sondaBase} aria-hidden style={{ position: "absolute", bottom: 0, left: 0, width: 1, height: "var(--app-safe-bottom)", visibility: "hidden", pointerEvents: "none" }} />
 
@@ -506,7 +525,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                   </label>
                 )}
                 <DoisBotoes>
-                  <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => void salvar("story", "resumo")} testid="retro-salvar"><Download aria-hidden width={17} height={17} strokeWidth={2.2} /> Salvar</Pilula>
+                  <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => void salvar("story", "resumo")} testid="retro-salvar">{salvando ? "Salvando…" : <><Download aria-hidden width={17} height={17} strokeWidth={2.2} /> Salvar</>}</Pilula>
                   <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => abrirFolha("resumo")} testid="retro-postar"><Share aria-hidden width={17} height={17} strokeWidth={2.2} /> Postar</Pilula>
                 </DoisBotoes>
                 {pe.montar && (
@@ -527,6 +546,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                 desejos={desejos}
                 escolhas={escolhas}
                 onEscolher={escolher}
+                onSortear={temSorteio ? sortear : null}
                 bora={bora}
                 salvando={salvando}
                 onPapel={() => void salvar("papel", "meu2027")}
@@ -587,7 +607,7 @@ const DoisBotoes = ({ children }: { children: ReactNode }) => <div className="gr
 
 interface PropsDoPe {
   geo: Geometria; claro: boolean; entrada?: string; ano: number; motor: MotorVivo;
-  desejos: DesejoDaRetro[]; escolhas: string[]; onEscolher: (id: string) => void;
+  desejos: DesejoDaRetro[]; escolhas: string[]; onEscolher: (id: string) => void; /** null = o motor não sorteia */ onSortear: (() => void) | null;
   bora: boolean; salvando: boolean;
   onPapel: () => void; onPostar: () => void; onAgoraNao: () => void;
   onComecar: (rota: string, escolha: string) => void; onRegistrar: () => void; onFechar: () => void;
@@ -597,7 +617,7 @@ interface PropsDoPe {
  * Tem sempre a mesma altura (prateleira/casca.ts), então a prateleira de cima não pula: antes da 1ª escolha a grade ocupa
  * também o lugar dos dois botões, e encolhe quando eles chegam. Quantas coisas cabem, o próprio desenho diz.
  */
-function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolher, bora, salvando, onPapel, onPostar, onAgoraNao, onComecar, onRegistrar, onFechar }: PropsDoPe) {
+function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolher, onSortear, bora, salvando, onPapel, onPostar, onAgoraNao, onComecar, onRegistrar, onFechar }: PropsDoPe) {
   const tinta = claro ? TINTA : CREME;
   const textoFino = (texto: string, aoTocar: () => void, testid: string) => (
     <button type="button" onClick={aoTocar} className="px-6 font-semibold text-[15px]" style={{ height: geo.botaoMenor, border: 0, background: "none", color: tinta, opacity: 0.62 }} data-testid={testid}>{texto}</button>
@@ -606,17 +626,19 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
     const primeira = escolhaComRota(escolhas, desejos);
     return (
       <div className="flex flex-col items-center" style={{ animation: entrada }}>
-        <p style={{ marginBottom: geo.vao + 6, color: tinta, fontWeight: 800, fontSize: 32, letterSpacing: "-.03em", lineHeight: 1.1 }}>
+        <p style={{ marginBottom: geo.vao + 6, color: tinta, fontWeight: 800, fontSize: 32, letterSpacing: "-.03em", lineHeight: "36px" }}>
           Bora <em style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontWeight: 400, fontSize: 37, letterSpacing: "-.01em" }}>começar?</em>
         </p>
         {primeira
-          ? <Pilula geo={geo} claro={claro} onClick={() => onComecar(primeira.rota!, primeira.id)} testid="retro-comecar">{capitalizar(primeira.rotulo)} <ArrowRight aria-hidden width={17} height={17} strokeWidth={2.4} /></Pilula>
+          ? <Pilula geo={geo} claro={claro} onClick={() => onComecar(primeira.rota!, primeira.id)} testid="retro-comecar">{primeira.comeco || capitalizar(primeira.rotulo)} <ArrowRight aria-hidden width={17} height={17} strokeWidth={2.4} /></Pilula>
           : <Pilula geo={geo} claro={claro} onClick={onRegistrar} testid="retro-proximo-passo">Registrar algo hoje <ArrowRight aria-hidden width={17} height={17} strokeWidth={2.4} /></Pilula>}
         {textoFino("Fechar", onFechar, "retro-2027-fechar")}
       </div>
     );
   }
   const cheia = escolhas.length >= motor.MAX_DESEJOS, comBotoes = escolhas.length > 0, { grade } = geo;
+  const quadradinho: CSSProperties = { height: grade.altura, padding: 0, gap: 4, border: 0, borderRadius: 16, transition: "opacity .2s, background-color .15s, transform .15s" };
+  const rotulo: CSSProperties = { maxWidth: grade.largura - 6, fontSize: geo.coluna < 350 ? 10.5 : 11.5, lineHeight: "13px", fontWeight: 600, letterSpacing: "-.01em" };
   return (
     <>
       <div
@@ -627,6 +649,12 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
         data-testid="retro-2027-opcoes"
       >
         <div className="grid justify-center" style={{ gridTemplateColumns: `repeat(4, ${grade.largura}px)`, gap: grade.vao, paddingBottom: 26 }}>
+          {onSortear && (
+            <button type="button" onClick={onSortear} className={QUADRADINHO} style={{ ...quadradinho, background: tinta, color: claro ? CREME : TINTA }} data-testid="retro-2027-sortear">
+              <Dices aria-hidden width={grade.figura} height={grade.figura} strokeWidth={1.5} />
+              <span style={rotulo}>Sortear</span>
+            </button>
+          )}
           {desejos.map((d) => {
             const marcada = escolhas.includes(d.id), apagada = cheia && !marcada, figura = motor.figura(d);
             return (
@@ -636,12 +664,12 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
                 aria-pressed={marcada}
                 aria-disabled={apagada || undefined}
                 onClick={() => onEscolher(d.id)}
-                className="flex flex-col items-center justify-center active:scale-[.95] transition-transform"
-                style={{ height: grade.altura, padding: 0, gap: 4, border: 0, borderRadius: 16, background: marcada ? "#fff" : claro ? "rgba(255,255,255,.58)" : "rgba(251,244,232,.16)", boxShadow: marcada ? `inset 0 0 0 2.5px ${FIO}` : undefined, color: marcada ? TINTA : tinta, opacity: apagada ? 0.35 : 1, transition: "opacity .2s, background-color .15s, transform .15s" }}
+                className={QUADRADINHO}
+                style={{ ...quadradinho, background: marcada ? "#fff" : claro ? "rgba(255,255,255,.58)" : "rgba(251,244,232,.16)", boxShadow: marcada ? `inset 0 0 0 2.5px ${FIO}` : undefined, color: marcada ? TINTA : tinta, opacity: apagada ? 0.35 : 1 }}
                 data-desejo={d.id}
               >
-                {figura && <img src={figura} crossOrigin="anonymous" alt="" draggable={false} style={{ width: grade.figura * 1.25, height: grade.figura, objectFit: "contain" }} />}
-                <span className="line-clamp-2 text-center" style={{ maxWidth: grade.largura - 6, fontSize: geo.coluna < 350 ? 10.5 : 11.5, lineHeight: "13px", fontWeight: 600, letterSpacing: "-.01em" }}>{d.rotulo}</span>
+                {figura && <img src={figura} crossOrigin="anonymous" alt="" loading="lazy" decoding="async" draggable={false} style={{ width: grade.figura * 1.25, height: grade.figura, objectFit: "contain" }} />}
+                <span className="line-clamp-2 text-center" style={rotulo}>{d.rotulo}</span>
               </button>
             );
           })}
@@ -650,7 +678,7 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
       {comBotoes && (
         <div className="w-full" style={{ marginTop: geo.vao, animation: entrada }}>
           <DoisBotoes>
-            <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={onPapel} testid="retro-papel">Papel de parede</Pilula>
+            <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={onPapel} testid="retro-papel">{salvando ? "Salvando…" : "Papel de parede"}</Pilula>
             <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={onPostar} testid="retro-postar">Postar</Pilula>
           </DoisBotoes>
         </div>
@@ -659,5 +687,6 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
     </>
   );
 }
+const QUADRADINHO = "flex flex-col items-center justify-center active:scale-[.95]";
 /** a fileira cortada embaixo some devagar: diz que a grade rola */
 const SOME_EMBAIXO = "linear-gradient(#000 calc(100% - 26px), transparent)";

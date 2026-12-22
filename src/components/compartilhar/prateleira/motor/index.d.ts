@@ -14,6 +14,7 @@ export declare const VERSAO: number;
 export declare const MAX_DESEJOS: number;
 export declare const configurar: Motor["configurar"];
 export declare const desejos: Motor["desejos"];
+export declare const sortear: Motor["sortear"];
 export declare const roteiro: Motor["roteiro"];
 export declare const textos: Motor["textos"];
 export declare const preparar: Motor["preparar"];

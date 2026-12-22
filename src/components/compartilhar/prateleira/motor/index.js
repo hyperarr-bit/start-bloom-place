@@ -9,10 +9,15 @@ const FIO = '#D42A80',
   TINTA = '#2A282E';
 let BASE = './objetos/',
   PASTA_FONTES = null,
-  esperarFontes = null;
-/** base = pasta dos objetos; fontes = pasta das fontes (ou uma função que espera por elas). Pastas terminam em "/". */
+  esperarFontes = null,
+  ONDE_FAZER = null;
+/**
+ * base = pasta dos objetos; fontes = pasta das fontes (ou uma função que espera por elas). Pastas terminam em "/".
+ * ondeFazer = o textinho embaixo da tábua nas peças do "meu2027" ("descubra o seu: coreaplicativo.com.br/meu2027"); sem ele, nada.
+ */
 export function configurar(o) {
   if (o.base) BASE = o.base;
+  if (o.ondeFazer !== undefined) ONDE_FAZER = o.ondeFazer || null;
   if (typeof o.fontes === 'function') esperarFontes = o.fontes;
   else if (o.fontes) PASTA_FONTES = o.fontes;
 }
@@ -425,8 +430,8 @@ function quebrar(ctx, ps, tam, larg) {
     }
   return { ls: melhor, esp, ws, cabe: Math.max(...ws) <= larg };
 }
-function composicao(ctx, texto, larg, altMax, tamMax, linhas) {
-  const chave = [texto, larg.toFixed(1), altMax.toFixed(1), tamMax.toFixed(2), linhas].join('|');
+function composicao(ctx, texto, larg, altMax, tamMax, linhas, lista = false) {
+  const chave = [texto, larg.toFixed(1), altMax.toFixed(1), tamMax.toFixed(2), linhas, lista].join('|');
   if (COMPOSTOS.has(chave)) return COMPOSTOS.get(chave);
   const soltos = pedacos(texto),
     juntos = juntarDestaque(soltos);
@@ -443,7 +448,7 @@ function composicao(ctx, texto, larg, altMax, tamMax, linhas) {
     }
     if (q.cabe && q.ls.length <= linhas && q.ls.length * tam * 1.06 <= altMax) break;
   }
-  for (let t2 = tam - 1; q.ls.length > 2 && t2 >= tam * 0.84; t2 -= 1) {
+  for (let t2 = tam - 1; !lista && q.ls.length > 2 && t2 >= tam * 0.84; t2 -= 1) {
     const ps2 = [juntos, soltos].find((x) => {
       const q2 = quebrar(ctx, x, t2, larg);
       return q2.cabe && q2.ls.length < q.ls.length;
@@ -454,7 +459,7 @@ function composicao(ctx, texto, larg, altMax, tamMax, linhas) {
       tam = t2;
       break;
     }
-  } // 1 linha a menos, quase do mesmo tamanho, ganha
+  } // 1 linha a menos, quase do mesmo tamanho, ganha (menos na lista de desejos: ali cada um na sua linha lê melhor)
   if (COMPOSTOS.size > 60) COMPOSTOS.clear();
   const c = { ps, q, tam, alt: q.ls.length * tam * 1.06 };
   COMPOSTOS.set(chave, c);
@@ -530,11 +535,14 @@ function fileiras(n) {
   FILEIRAS.set(n, u.length ? u : [[n]]);
   return FILEIRAS.get(n);
 }
+const PORTE = { tigela: 0.6, osso: 0.5, ingresso: 0.8, pao_de_queijo: 0.82 }; // na pilha todos têm a mesma altura; estes ficariam maiores que o dono
 // plateia: a fila da frente na tábua, as outras aparecendo atrás. passoX/passoY em alturas de objeto
-function monte(itens, alt, passoX, passoY, zona) {
+function monte(itens, alt, passoX, passoY, zona, escala1 = 1) {
+  // escala1: o tamanho do primeiro, quando ele é a desculpa (o pãozinho que virou oito sacolas)
   const n = itens.length;
   let melhor = null;
-  const larg = Math.max(...itens.map(prop));
+  const porte = (nome) => PORTE[nome] || 1,
+    larg = Math.max(...itens.map((x) => prop(x) * porte(x)));
   for (const ls of fileiras(n)) {
     const w = (ls[0] - 1) * passoX + larg,
       h = 1 + (ls.length - 1) * passoY;
@@ -555,7 +563,7 @@ function monte(itens, alt, passoX, passoY, zona) {
         l,
         x: ((c - (m - 1) / 2 + lado) * passoX + (sorte(nome + i) - 0.5) * passoX * 0.1) * alt,
         y: -l * passoY * alt,
-        alt: alt * (1 - l * 0.03),
+        alt: alt * (1 - l * 0.03) * (i ? porte(nome) : escala1 === 1 ? porte(nome) : escala1),
         giro: (sorte(i + nome) - 0.5) * 0.09,
       });
       i++;
@@ -679,6 +687,12 @@ function cair(ctx, M, ps, hs, t, z, cx, balanco, enfeite) {
   ctx.restore();
   return hs.filter((h) => t >= h + QUEDA * 0.92).length;
 }
+const existe = (xs) => xs.filter((x) => CATALOGO[x]); // o que ainda não tem figura fica de fora sem quebrar a pilha
+const comDesculpa = (itens, c) => {
+  // [itens, escala do primeiro]: a desculpa cai primeiro, pequena; o resto é a prova
+  const p = c.primeiro;
+  return p && CATALOGO[p[0]] && itens.length > 2 ? [[p[0], ...itens.slice(0, -1)], p[1]] : [itens, 1];
+};
 const conta = (caidos, sprites, n) => (caidos >= sprites ? n : Math.max(caidos ? 1 : 0, Math.round((caidos / sprites) * n)));
 
 // ---------------------------------------------------------------- frases e números
@@ -692,6 +706,7 @@ export const CATEGORIAS = {
     parede: 'ceu',
     jeito: 'monte',
     itens: ['sacola1', 'sacola2', 'sacola3', 'sacola4'],
+    primeiro: ['pao', 0.42],
     frases: ['Só fui comprar *um pão.*', 'Era só *um item.*', 'Fui rapidinho *no mercado.*'],
     linha: (n, m) => `${pl(n, 'compra', 'compras')} no mercado em ${m}`,
   },
@@ -705,10 +720,11 @@ export const CATEGORIAS = {
     linha: (n, m) => `${pl(n, 'pedido', 'pedidos')} de delivery em ${m}`,
   },
   presente: {
-    nome: 'presente',
+    nome: 'lembrancinha',
     parede: 'salvia',
     jeito: 'monte',
     itens: ['presente1', 'presente3', 'presente2', 'presente4'],
+    primeiro: ['presente4', 0.46],
     frases: (m) => ['Era só *uma lembrancinha.*', m.mesIdx === 11 ? 'O Papai Noel *fui eu.*' : 'Meu amor *vem embrulhado.*'],
     linha: (n, m) => `${pl(n, 'compra', 'compras')} de presente em ${m}`,
   },
@@ -726,74 +742,75 @@ export const CATEGORIAS = {
     jeito: 'monte',
     passoY: 0.4,
     itens: ['esmalte', 'batom', 'perfume', 'creme'],
-    frases: ['Isso é *autocuidado,* tá?', 'Meu espelho *aprovou.*'],
-    linha: (n, m) => `${pl(n, 'compra', 'compras')} de beleza em ${m}`,
+    frases: ['Isso é *autocuidado,* tá?', 'Ah, vai. *Eu mereço.*'],
+    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com beleza em ${m}`, // salão e barbearia também caem aqui
   },
   restaurante: {
     nome: 'restaurante',
     parede: 'pessego',
     jeito: 'monte',
-    itens: ['burger', 'batata', 'lamen', 'milkshake'],
-    frases: ['Nem tô com *tanta fome.*', 'Louça? *Não conheço.*'],
+    itens: existe(['burger', 'pastel', 'lamen', 'coxinha', 'milkshake', 'batata']),
+    primeiro: ['batata', 0.6],
+    frases: ['Só vou *beliscar.*', 'Nem tô com *tanta fome.*'],
     linha: (n, m) => `${pl(n, 'conta', 'contas')} de restaurante em ${m}`,
   },
   alimentacao: {
     nome: 'comida boa',
     parede: 'manteiga',
     jeito: 'monte',
-    itens: ['batata', 'burger', 'milkshake', 'lamen'],
-    frases: ['Foi só *um lanchinho.*', 'Barriga cheia, *coração em paz.*'],
+    itens: CATALOGO.prato_feito ? existe(['prato_feito', 'pao_de_queijo', 'acai', 'coxinha']) : ['batata', 'burger', 'milkshake', 'lamen'],
+    frases: ['Saco vazio *não para em pé.*', 'Barriga cheia, *coração em paz.*'], // padaria, açougue e hortifruti caem aqui: nada que soe culpa
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com comida em ${m}`,
   },
   transporte: {
-    nome: 'vai e vem',
+    nome: 'correria',
     parede: 'salvia',
     jeito: 'monte',
     itens: ['carro', 'onibus'],
-    frases: ['Já tô *chegando.*', 'Minha casa é *o caminho.*'],
+    frases: ['Já tô *chegando.*', 'Tô saindo *de casa agora.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} de transporte em ${m}`,
   },
   combustivel: {
-    nome: 'gasolina',
+    nome: 'parada no posto',
     parede: 'ceu',
     jeito: 'redor',
     grande: 'carro',
     itens: ['bomba'],
-    frases: ['Meu carro come *mais que eu.*', 'Completa, *por favor.*'],
+    frases: ['Ué, *eu enchi ontem.*', 'Completa, *por favor.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com combustível em ${m}`,
   },
   lazer: {
     nome: 'rolê',
     parede: 'lilas',
     jeito: 'monte',
-    itens: ['pipoca', 'ingresso', 'globo'],
+    itens: existe(['pipoca', 'ingresso', 'globo', 'caixa_de_som']),
     frases: ['Hoje eu fico *em casa.*', 'Me chamou, *eu fui.*'],
-    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com rolê em ${m}`,
+    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com lazer em ${m}`,
   },
   pets: {
     nome: 'pet mimado',
     parede: 'pessego',
     jeito: 'monte',
     itens: (m) => (bichoDe(m) === 'gato' ? ['gato', 'tigela'] : bichoDe(m) === 'cachorro' ? ['cachorro', 'tigela', 'osso'] : ['cachorro', 'tigela', 'gato']),
-    frases: ['Eu nem mimo *tanto assim.*', 'Quem manda aqui *é o pet.*'],
-    linha: (n, m) => `${pl(n, 'compra', 'compras')} pro pet em ${m}`,
+    frases: ['Eu nem mimo *tanto assim.*', 'Quem manda aqui *não paga conta.*'],
+    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com o pet em ${m}`,
   },
   casa: {
-    nome: 'coisa pra casa',
+    nome: 'casa pra cuidar',
     parede: 'salvia',
     jeito: 'redor',
     grande: 'casinha',
-    itens: ['abajur', 'planta3', 'canecas', 'planta2'],
-    frases: ['Só vim dar *uma olhadinha.*', 'Minha casa *tava merecendo.*'],
-    linha: (n, m) => `${pl(n, 'compra', 'compras')} pra casa em ${m}`,
+    itens: existe(['abajur', 'filtro', 'planta3', 'canecas', 'planta2']),
+    frases: ['Lar, *caro lar.*', 'Só vim dar *uma olhadinha.*'], // a 1ª serve pra almofada e pro aluguel: o extrato põe luz, água e condomínio aqui
+    linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com a casa em ${m}`,
   },
   viagem: {
     nome: 'viagem',
     parede: 'ceu',
     jeito: 'redor',
     grande: 'mala',
-    itens: ['aviao', 'oculos', 'tenis'],
-    frases: ['Fui ali e *já volto.*', 'Tô *sem sinal,* viu?'],
+    itens: existe(['aviao', 'chinelo', 'passaporte', 'tenis']),
+    frases: ['Fui ali, *já volto.*', 'Tô *sem sinal,* viu?'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} de viagem em ${m}`,
   },
   educacao: {
@@ -802,7 +819,7 @@ export const CATEGORIAS = {
     jeito: 'redor',
     grande: 'capelo',
     itens: ['caderno', 'livro_frente', 'caderno', 'livro1'],
-    frases: ['Meu futuro *que me aguarde.*'],
+    frases: ['Não é gasto, *é investimento.*', 'Meu futuro *que me aguarde.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com estudo em ${m}`,
   },
 };
@@ -838,7 +855,7 @@ const Y_LINHA = (M, y) => y + 11 * M.k;
 function cabeca(ctx, M, d, tela, est, t, cor = TINTA) {
   // a frase no alto; devolve onde acaba
   if (M.formato === 'papel') return M.topo;
-  const c = composicao(ctx, textosDe(d, tela, est).frase, M.larg, M.H * (T[tela].altoFrase || 0.24), 46 * M.k, T[tela].linhasFrase || 3);
+  const c = composicao(ctx, textosDe(d, tela, est).frase, M.larg, M.H * (T[tela].altoFrase || 0.24), 46 * M.k, T[tela].linhasFrase || 3, !!T[tela].lista);
   M.porCima.push(() => pintarFrase(ctx, c, M.mx, M.topo, cor, t));
   return M.topo + c.alt;
 }
@@ -904,7 +921,7 @@ T.campea = {
   parede: (m) => CATEGORIAS[m.campea.categoria].parede,
   imagens: (m) => {
     const c = CATEGORIAS[m.campea.categoria];
-    return [...itensDe(m.campea.categoria, m), c.topo, c.grande].filter(Boolean);
+    return [...itensDe(m.campea.categoria, m), c.topo, c.grande, c.primeiro && CATALOGO[c.primeiro[0]] && c.primeiro[0]].filter(Boolean);
   },
   frases: (m) => {
     const f = CATEGORIAS[m.campea.categoria].frases;
@@ -912,13 +929,13 @@ T.campea = {
   },
   linha: (m, k) => CATEGORIAS[m.campea.categoria].linha(k == null ? m.campea.vezes : k, m.mes),
   dur: (m) => T.campea.batidas(m).slice(-1)[0] + 2.2,
-  batidas: (m) => horas(Math.min(CATEGORIAS[m.campea.categoria].jeito === 'torre' ? 12 : MAXIMO, m.campea.vezes)),
+  batidas: (m) => horas(Math.min(MAXIMO, m.campea.vezes)),
   desenha(ctx, M, d, est, t) {
     const m = d.mes,
       c = CATEGORIAS[m.campea.categoria],
       n = m.campea.vezes,
-      s = Math.min(c.jeito === 'torre' ? 12 : MAXIMO, n);
-    let itens = gira(itensDe(m.campea.categoria, m), s);
+      s = Math.min(MAXIMO, n);
+    let [itens, escala1] = comDesculpa(gira(itensDe(m.campea.categoria, m), s), c);
     if (c.topo && s > 1) itens[s - 1] = c.topo;
     const y = cabeca(ctx, M, d, 'campea', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k),
@@ -929,7 +946,7 @@ T.campea = {
         ? redor(c.grande, itensDe(m.campea.categoria, m), s, z0)
         : c.jeito === 'torre'
         ? torre(itens, Math.min(z0.w * 0.74, 250 * M.k), c.topo ? 0.6 : 0.7)
-        : monte(itens, alt, 0.8, c.passoY || 0.5, z0);
+        : monte(itens, alt, 0.8, c.passoY || 0.5, z0, escala1);
     const z = zoomDe(ps, hs, t, z0);
     madeira(ctx, M, z);
     const k = cair(ctx, M, ps, hs, t, z, M.W / 2, c.jeito === 'torre');
@@ -943,7 +960,7 @@ T.contas = {
   n: (m) => (m.contas ? m.contas.pagas : 0),
   parede: () => 'pessego',
   imagens: () => ['boleto1', 'boleto2', 'certo'],
-  frases: (m) => (tudoPago(m) ? [`${maiuscula(m.mes)} *tá pago.*`, 'Livre até o *próximo boleto.*'] : ['Um boleto *de cada vez.*', 'Paguei e *nem doeu.*']),
+  frases: (m) => (tudoPago(m) ? ['Livre até o *próximo boleto.*', `${maiuscula(m.mes)} *tá pago.*`] : ['Um boleto *de cada vez.*', 'Paguei e *nem doeu.*']),
   linha: (m, k) => `${pl(k == null ? m.contas.pagas : k, 'conta paga', 'contas pagas')} em ${m.mes}`,
   dur: (m) => T.contas.batidas(m).slice(-1)[0] + 2.5,
   batidas: (m) => horas(Math.min(12, m.contas.pagas)),
@@ -989,7 +1006,7 @@ T.azul = {
   n: (m) => (m.financas && m.financas.fechouNoAzul ? 1 : 0),
   parede: () => 'ceu',
   imagens: () => ['porquinho', 'oculos', 'moedas', 'moeda'],
-  frases: (m) => [`${maiuscula(m.mes)} acabou *antes do meu dinheiro.*`, `Sobrou dinheiro. *Em ${m.mes}.*`],
+  frases: (m) => [`Sobrou dinheiro. *Em ${m.mes}.*`, `${maiuscula(m.mes)} acabou *antes do meu dinheiro.*`],
   linha: (m) => {
     const s = m.financas.mesesSeguidosNoAzul;
     return s >= 2 ? `${s} meses seguidos no azul` : `fechei ${m.mes} no azul`;
@@ -1077,7 +1094,7 @@ T.habito = {
   n: (m) => (m.rotina && m.rotina.habitoCampeao && m.rotina.habitoCampeao.vezes >= 4 ? m.rotina.habitoCampeao.vezes : 0),
   parede: () => 'rosa',
   imagens: (m) => [1, 2, 3, 4].slice(0, estagio(m.rotina.habitoCampeao.vezes)).map((i) => 'planta' + i),
-  frases: () => ['Quem diria, *eu com hábito.*', 'Um dia de cada vez, *e deu nisso.*'],
+  frases: () => ['Segunda *eu começo.*', 'Um pouquinho por dia *e brotou.*'],
   linha: (m, k, est) => {
     const h = m.rotina.habitoCampeao,
       n = k == null ? h.vezes : k;
@@ -1117,7 +1134,7 @@ const pilhaSimples = (id, cfg) => {
     area: cfg.area,
     n: cfg.n,
     parede: () => cfg.parede,
-    imagens: () => cfg.itens,
+    imagens: () => [...cfg.itens, ...(cfg.primeiro && CATALOGO[cfg.primeiro[0]] ? [cfg.primeiro[0]] : [])],
     frases: () => cfg.frases,
     linha: cfg.linha,
     dur: (m) => T[id].batidas(m).slice(-1)[0] + 2.2,
@@ -1131,7 +1148,8 @@ const pilhaSimples = (id, cfg) => {
         hs = horas(s);
       const alt = Math.min(z0.h * (cfg.alt || 0.5), (cfg.altMax || 150) * M.k);
       const w = prop(cfg.itens[0]);
-      const ps = monte(gira(cfg.itens, s), alt, Math.min(1.3, w) * (cfg.px || 0.92), cfg.py || 0.55, z0),
+      const [itens, escala1] = comDesculpa(gira(cfg.itens, s), cfg);
+      const ps = monte(itens, alt, Math.min(1.3, w) * (cfg.px || 0.92), cfg.py || 0.55, z0, escala1),
         z = zoomDe(ps, hs, t, z0);
       madeira(ctx, M, z);
       const k = cair(ctx, M, ps, hs, t, z, M.W / 2, false);
@@ -1157,8 +1175,9 @@ pilhaSimples('skincare', {
   n: (m) => (m.skincare && m.skincare.dias.length >= 4 ? m.skincare.dias.length : 0),
   max: 10,
   parede: 'salvia',
-  itens: ['creme', 'perfume', 'esmalte'],
-  frases: ['Pele *de publi.*'],
+  itens: existe(['creme', 'serum', 'locao', 'protetor']),
+  primeiro: ['sabonete', 0.55],
+  frases: ['Só lavo com *água e sabonete.*', 'Eu acordo assim, *juro.*'],
   linha: (m, k) => `${pl(k == null ? m.skincare.dias.length : k, 'dia', 'dias')} cuidando da pele em ${m.mes}`,
 });
 pilhaSimples('guardei', {
@@ -1167,7 +1186,7 @@ pilhaSimples('guardei', {
   max: 10,
   parede: 'manteiga',
   itens: ['moedas'],
-  frases: ['Esse aqui *ninguém mexe.*', 'Guardei *antes de gastar.*'],
+  frases: ['Escondi esse dinheiro *de mim.*', 'Esse aqui *ninguém mexe.*'],
   alt: 0.42,
   altMax: 130,
   px: 0.96,
@@ -1180,7 +1199,7 @@ pilhaSimples('estudos', {
   max: 10,
   parede: 'ceu',
   itens: ['caderno', 'capelo'],
-  frases: ['Calma, *tô estudando.*', 'Meu futuro *que me aguarde.*'],
+  frases: ['Hoje não posso, *tô estudando.*', 'Só uma pausa *de 5 minutos.*'],
   linha: (m, k) => `${pl(k == null ? m.estudos.dias.length : k, 'dia', 'dias')} de estudo em ${m.mes}`,
 });
 
@@ -1247,7 +1266,7 @@ heroi('sono', {
   parede: 'noite',
   imagens: () => ['lua', 'estrela'],
   objeto: () => 'lua',
-  frases: () => ['Desculpa, *eu já tava dormindo.*', 'Cama: *meu lugar favorito.*'],
+  frases: () => ['Desculpa, *eu já tava dormindo.*', 'Hoje eu *durmo cedo.*'],
   alt: 0.72,
   altMax: 230,
   dur: 5,
@@ -1283,10 +1302,10 @@ heroi('ritual', {
   parede: 'manteiga',
   imagens: () => ['caneca', 'sol'],
   objeto: () => 'caneca',
-  frases: () => ['Bom dia. *De verdade.*', 'Acordei e *funcionei.*'],
+  frases: () => ['Bom dia *só depois do café.*', 'Só mais *cinco minutinhos.*'],
   alt: 0.5,
   altMax: 170,
-  linha: (m) => `${pl(m.ritual.manhas.length, 'manhã', 'manhãs')} com o meu ritual em ${m.mes}`,
+  linha: (m) => `${pl(m.ritual.manhas.length, 'manhã', 'manhãs')} do meu jeito em ${m.mes}`,
   antes(ctx, M, m, t, a) {
     const p = salto((t - 1.0) / 1.0),
       S = a * 1.55;
@@ -1296,24 +1315,32 @@ heroi('ritual', {
 heroi('foco', {
   area: 'foco',
   n: (m) => {
-    const s = m.foco ? Object.values(m.foco.minutosPorDia).reduce((a, b) => a + b, 0) : 0;
-    return s >= 60 ? Math.floor(s / 60) : 0;
+    // em dias: "6 horas de foco" num mês inteiro dá vergonha, "9 dias" não
+    const ds = m.foco ? Object.values(m.foco.minutosPorDia).filter((v) => v > 0) : [];
+    return ds.length >= 3 && ds.reduce((a, b) => a + b, 0) >= 60 ? ds.length : 0;
   },
   parede: 'lilas',
-  imagens: () => ['ampulheta', 'aviao'],
-  objeto: () => 'ampulheta',
-  frases: () => ['Modo avião: *ligado.*'],
-  alt: 0.66,
-  altMax: 215,
-  linha: (m) => `${pl(T.foco.n(m), 'hora', 'horas')} de foco em ${m.mes}`,
+  imagens: () => existe(['celular', 'recado']),
+  objeto: () => 'celular',
+  frases: () => ['Só vi sua mensagem *agora.*', 'Modo avião: *ligado.*'],
+  alt: 0.6,
+  altMax: 200,
+  dur: 5,
+  linha: (m) => `${dias(T.foco.n(m))} de foco em ${m.mes}`,
   depois(ctx, M, m, t, a, z0) {
-    const u = (t - 1.1) / 2.1;
-    if (u <= 0 || u >= 1.15) return;
-    const x = mist(-90, M.W + 120, u),
-      y = M.chao - z0.h * 0.8 + Math.sin(u * 7) * 12,
-      h = 58 * M.k;
-    fio(ctx, onda(Math.max(-20, x - M.W * 0.8), x - h * 0.7, y - h * 0.4, 3, 16), 4, 1);
-    pousa(ctx, 'aviao', x, y, h, { contato: 0, sombra: 0.5, giro: Math.cos(u * 7) * 0.1 });
+    // o celular dorme e as mensagens vão chegando, uma por dia
+    if (!CATALOGO.recado) return;
+    const n = Math.min(6, T.foco.n(m)),
+      h = a * 0.36,
+      w = h * prop('recado');
+    for (let i = 0; i < n; i++) {
+      const lado = i % 2 ? 1 : -1,
+        andar = i >> 1,
+        f = pelucia(t - 1.15 - i * 0.24, M.chao);
+      if (!f) continue;
+      const x = M.W / 2 + lado * Math.min(a * (0.5 + 0.03 * (andar % 2)) + w * 0.42, z0.w / 2 - w / 2);
+      pousa(ctx, 'recado', x, M.chao - andar * h * 0.86, h, { ...f, giro: lado * (andar % 2 ? 0.07 : -0.05), espelho: lado < 0, contato: andar ? 0.3 : 1 });
+    }
   },
 });
 heroi('pet', {
@@ -1322,7 +1349,7 @@ heroi('pet', {
   parede: 'pessego',
   imagens: (m) => [m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela', 'osso', 'tigela'],
   objeto: (m) => (m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela'),
-  frases: (m, est) => (m.pet.nome && !(est && est.esconderNome) ? [`Quem manda aqui? *${comPonto(nomeCurto(m.pet.nome, 22))}*`] : ['Quem manda aqui *é o pet.*']),
+  frases: (m, est) => (m.pet.nome && !(est && est.esconderNome) ? [`Quem manda aqui? *${comPonto(nomeCurto(m.pet.nome, 22))}*`] : ['Quem manda aqui *não paga conta.*']),
   dx: -0.12,
   linha: (m, k, est) => `${dias(m.pet.dias.length)} ${m.pet.nome && !(est && est.esconderNome) ? 'cuidando de ' + nomeCurto(m.pet.nome, 22) : 'de pet bem cuidado'} em ${m.mes}`, // sem nome = pode ser mais de um
   depois(ctx, M, m, t, a) {
@@ -1336,10 +1363,10 @@ heroi('momentos', {
   parede: 'rosa',
   imagens: () => ['canecas'],
   objeto: () => 'canecas',
-  frases: () => ['Guardei o que *importa.*', 'Tem coisa que *a gente guarda.*'],
+  frases: () => ['Depois *eu te conto.*', 'O resto *eu conto pessoalmente.*'],
   alt: 0.56,
   altMax: 190,
-  linha: (m) => `${pl(m.momentos.vezes, 'momento guardado', 'momentos guardados')} em ${m.mes}`,
+  linha: (m) => `${pl(m.momentos.vezes, 'lembrança guardada', 'lembranças guardadas')} em ${m.mes}`,
 });
 // ---- livros: a capa de verdade costurada no livro de crochê (sem capa: o título na serifada)
 const CAPAS = new Map();
@@ -1436,7 +1463,7 @@ T.leitura = {
   n: (m) => (m.leitura && m.leitura.livros.length ? m.leitura.livros.length : 0),
   parede: () => 'salvia',
   imagens: () => ['livro_frente', 'livro1', 'livro2', 'livro3', 'coracao'],
-  frases: () => ['Só mais *um capítulo.*', 'Eu e o livro: *match.*'],
+  frases: () => ['Só mais *um capítulo.*', 'Já vou *apagar a luz.*'],
   linha: (m, k) => `${pl(k == null ? m.leitura.livros.length : k, 'livro terminado', 'livros terminados')} em ${m.mes}`,
   dur: (m) => T.leitura.batidas(m).slice(-1)[0] + 2.6,
   batidas: (m) => horas(Math.min(7, m.leitura.livros.length)),
@@ -1594,7 +1621,7 @@ function miniatura(id, m) {
     case 'ritual':
       return so('caneca', 0.52);
     case 'foco':
-      return so('ampulheta', 0.7);
+      return so('celular', 0.6);
     case 'skincare':
       return so('creme', 0.42);
     case 'estudos':
@@ -1798,33 +1825,47 @@ const NOMES = {
   azul: 'dinheiro sobrando',
   semgastar: 'cartão dormindo',
   guardei: 'dinheiro guardado',
-  habito: 'rotina',
+  habito: 'constância',
   treino: 'treino feito',
-  agua: 'água',
+  agua: 'hidratação',
   sono: 'sono em dia',
-  ritual: 'manhã boa',
+  ritual: 'manhã caprichada',
   foco: 'foco',
-  skincare: 'pele cuidada',
+  skincare: 'skincare',
   estudos: 'estudo',
   pet: 'pet mimado',
-  momentos: 'momento guardado',
+  momentos: 'história pra contar',
   leitura: 'livro lido',
 };
-const nomeDe = (id, m) =>
-  id === 'campea'
+// o hábito entra com o nome dele só quando é uma palavra que todo mundo diz em voz alta; o resto ("remédio", "terapia", o nome de alguém) fica entre ela e o app
+const HABITO_DE_FALAR = new Set('yoga ioga skincare leitura corrida academia caminhada meditação inglês espanhol pilates natação dança alongamento musculação crossfit crochê tricô violão jardinagem desenho pintura'.split(' '));
+const nomeDoHabito = (m) => {
+  const h = String((m.rotina && m.rotina.habitoCampeao && m.rotina.habitoCampeao.nome) || '')
+    .trim()
+    .toLowerCase();
+  return HABITO_DE_FALAR.has(h) ? h : null;
+};
+const eGasto = (id) => id === 'campea' || id.startsWith('cat:');
+const nomeDe = (id, m, est) =>
+  id === 'habito'
+    ? (!(est && est.esconderNome) && nomeDoHabito(m)) || NOMES.habito
+    : id === 'campea'
     ? CATEGORIAS[m.campea.categoria].nome
     : id.startsWith('cat:')
     ? CATEGORIAS[id.slice(4)].nome
     : id === 'leitura' && !m.leitura.livros.length
     ? 'livro aberto'
     : NOMES[id];
-const nomesDoMes = (m) => [
-  ...new Set(
-    objetosDoMes(m)
-      .map((id) => nomeDe(id, m))
-      .filter(Boolean)
-  ),
-];
+/** Dois, nunca três: com três vira lista. Um gasto e uma conquista quando ela tem os dois ("delivery e yoga"); o que se conta depois fecha a frase. */
+const nomesDoMes = (m, est) => {
+  const ids = objetosDoMes(m),
+    tira = (xs) => [...new Set(xs.map((id) => nomeDe(id, m, est)).filter(Boolean))],
+    gastos = tira(ids.filter(eGasto)),
+    feitos = tira(ids.filter((id) => !eGasto(id) && id !== 'momentos')),
+    conta = tira(ids.filter((id) => id === 'momentos')),
+    boas = [...feitos, ...conta].filter((x) => !gastos.includes(x));
+  return gastos.length && boas.length ? [gastos[0], boas[0]] : [...gastos, ...boas].slice(0, 2);
+};
 const SEM_MES = '\u0001'; // no lugar do nome do mês, pra tirar só o que o motor escreveu (e não o "desafio de dezembro" da pessoa)
 const fatosDoMes = (m, est) =>
   guarda(m, 'fatos' + (est && est.esconderNome ? '|sem nome' : ''), () => {
@@ -1844,12 +1885,12 @@ T.resumo = {
   dur: () => 5,
   batidas: (m) => horas(comMiniatura(objetosDoMes(m), m).length, 0.4, 1.7),
   frases: (m, est, d) => {
-    const nomes = nomesDoMes(m),
-      teve = nomes.length >= 2 ? `Meu ${m.mes} teve *${junta(nomes.slice(0, 3))}.*` : null,
+    const nomes = nomesDoMes(m, est),
+      teve = nomes.length >= 2 ? `Meu ${m.mes} teve *${junta(nomes)}.*` : null,
       provas = `Sobrevivi a ${m.mes} *e tenho provas.*`,
-      croche = `Meu ${m.mes} *virou crochê.*`;
-    if (m.poucoUso) return teve ? [teve, provas, croche] : m.diasComRegistro ? [`Guardei ${dias(m.diasComRegistro)} *de ${m.mes}.*`, (d && d.ano) || m.mesAnterior ? croche : 'Comecei. *Isso já conta.*'] : [croche];
-    return (d && d.ano ? [teve, provas, croche] : [provas, teve, croche]).filter(Boolean);
+      defesa = m.mesIdx === 11 && objetosDoMes(m).some(eGasto) ? 'Em minha defesa, *era dezembro.*' : null;
+    if (m.poucoUso) return teve ? [teve, provas] : [`${maiuscula(m.mes)} foi *só o ensaio.*`, (d && d.ano) || m.mesAnterior ? null : 'Comecei. *Isso já conta.*'].filter(Boolean);
+    return (d && d.ano ? [defesa, 'Cansei só *de olhar.*', teve] : [provas, defesa, teve]).filter(Boolean);
   }, // com a estante do ano, a das provas fica com ela
   linha: (m, k, est) => (est && est.valores && linhaDeValores(m)) || (m.poucoUso ? null : fatosDoMes(m, est)),
   desenha(ctx, M, d, est, t) {
@@ -1963,7 +2004,7 @@ T.ano = {
   imagens: (m, d) => (d && d.ano ? [4, 3, 2, 1].flatMap((q) => objetosDoAno(d, q)).flatMap((x) => x.objs.flatMap((o) => o.g.partes.map((p) => p.nome))) : []),
   dur: () => 5.8,
   batidas: (m, d) => horas(Math.min(18, d.ano.meses.length * 3), 0.4, 2.4),
-  frases: (m, est, d) => [`Sobrevivi a ${d.ano.ano} *e tenho provas.*`, `Meu ${d.ano.ano} *coube aqui.*`, `Meu ${d.ano.ano} *virou crochê.*`],
+  frases: (m, est, d) => [`Sobrevivi a ${d.ano.ano} *e tenho provas.*`, `Meu ${d.ano.ano} *coube aqui.*`],
   linha: (m, k, est, d) => `${dias(d.ano.diasComRegistro)} anotados em ${d.ano.ano}`,
   desenha(ctx, M, d, est, t) {
     const y = cabeca(ctx, M, d, 'ano', est, t),
@@ -1987,64 +2028,69 @@ T.ano = {
 };
 
 // ---- o ano que vem: ela toca, o objeto cai e a frase se escreve
-export const MAX_DESEJOS = 5;
+export const MAX_DESEJOS = 3; // com cinco a frase vira lista de tarefa; com três é uma frase
 const comOculos = () => ({ ...miniatura('azul'), tam: 0.84 }),
   comSelo = () => ({ ...miniatura('contas'), tam: 0.74 }),
   tresLivros = () => miniatura('leitura', { leitura: { livros: [1, 2, 3] } });
-// `nome` é o que entra na frase; `rotulo`, no quadradinho. Só aparece o que tem imagem no catálogo.
+// `nome` é o que entra na frase; `rotulo`, no quadradinho. Só aparece o que tem imagem no catálogo, e nesta ordem.
+// No sorteio saem dois `sonho` (o que todo mundo quer) e uma `graca` (o que faz marcar a amiga). Sem nenhum dos dois, só por escolha:
+// ou é miúdo demais pra gastar a vaga do sonho, ou pode doer em alguém (bebê, aliança, terapia).
 const DESEJOS = [
-  { id: 'viagem', rotulo: 'Viagem', nome: 'viagem marcada', imagem: 'mala', tam: 0.96, rota: '/viagens' },
-  { id: 'dinheiro', rotulo: 'Dinheiro', nome: 'dinheiro sobrando', imagem: 'porquinho', g: comOculos, rota: '/financas' },
-  { id: 'boleto', rotulo: 'Boleto', nome: 'boleto pago', imagem: 'boleto1', g: comSelo, rota: '/financas', graca: true },
-  { id: 'planta', rotulo: 'Planta', nome: 'planta viva', imagem: 'planta4', tam: 1.0, rota: '/casa', graca: true },
-  { id: 'academia', rotulo: 'Academia', nome: 'academia usada', imagem: 'halteres', tam: 0.5, rota: '/treino', graca: true },
-  { id: 'amor', rotulo: 'Amor', nome: 'amor correspondido', imagem: 'coracao', tam: 0.6, rota: '/relacionamentos' },
-  { id: 'livro', rotulo: 'Livro', nome: 'livro lido', imagem: 'livro1', g: tresLivros, rota: '/biblioteca' },
-  { id: 'caramelo', rotulo: 'Caramelo', nome: 'um caramelo', imagem: 'cachorro', tam: 0.88, rota: '/pet', graca: true },
+  { id: 'viagem', rotulo: 'Viagem', nome: 'viagem marcada', imagem: 'mala', tam: 0.96, rota: '/viagens', comeco: 'Escolher o destino', sonho: true },
+  { id: 'dinheiro', rotulo: 'Dinheiro', nome: 'dinheiro sobrando', imagem: 'porquinho', g: comOculos, rota: '/financas', comeco: 'Ver meu dinheiro', sonho: true },
   { id: 'ex', rotulo: 'Ex', nome: 'ex bloqueado', imagem: 'ex', tam: 0.72, rota: null, graca: true },
-  { id: 'chave', rotulo: 'Casa nova', nome: 'chave da casa nova', imagem: 'chave', tam: 0.58, rota: null },
+  { id: 'caramelo', rotulo: 'Caramelo', nome: 'um caramelo', imagem: 'cachorro', tam: 0.88, rota: '/pet', comeco: 'Abrir o Pet', graca: true },
+  { id: 'chave', rotulo: 'Casa nova', nome: 'chave da casa nova', imagem: 'chave', tam: 0.58, rota: null, sonho: true },
   { id: 'role', rotulo: 'Rolê', nome: 'rolê que acontece', imagem: 'globo', tam: 0.74, rota: null, graca: true },
-  { id: 'emprego', rotulo: 'Trabalho', nome: 'salário novo', imagem: 'maleta', tam: 0.6, rota: '/carreira' },
-  { id: 'gato', rotulo: 'Gato', nome: 'um gato', imagem: 'gato', tam: 0.82, rota: '/pet', graca: true },
-  { id: 'casa', rotulo: 'Casa', nome: 'casa arrumada', imagem: 'casinha', tam: 0.84, rota: '/casa' },
-  { id: 'praia', rotulo: 'Praia', nome: 'praia sem pressa', imagem: 'guardasol', tam: 1.0, rota: '/viagens' },
-  { id: 'fatura', rotulo: 'Cartão', nome: 'fatura sem susto', imagem: 'cartao_dormindo', tam: 0.8, rota: '/financas', graca: true },
-  { id: 'diploma', rotulo: 'Diploma', nome: 'diploma na parede', imagem: 'capelo', tam: 0.58, rota: '/estudos' },
-  { id: 'terapia', rotulo: 'Terapia', nome: 'terapia em dia', imagem: 'sofa', tam: 0.56, rota: null, graca: true },
-  { id: 'carro', rotulo: 'Carro', nome: 'carro quitado', imagem: 'carro', tam: 0.56, rota: '/financas' },
-  { id: 'cnh', rotulo: 'CNH', nome: 'CNH na mão', imagem: 'cnh', tam: 0.5, rota: null },
-  { id: 'alianca', rotulo: 'Aliança', nome: 'aliança no dedo', imagem: 'aliancas', tam: 0.54, rota: '/relacionamentos', graca: true },
-  { id: 'show', rotulo: 'Show', nome: 'show na grade', imagem: 'microfone', tam: 0.86, rota: null },
-  { id: 'sono', rotulo: 'Sono', nome: 'sono em dia', imagem: 'lua', tam: 0.8, rota: '/saude' },
-  { id: 'coxinha', rotulo: 'Coxinha', nome: 'coxinha sem culpa', imagem: 'coxinha', tam: 0.66, rota: null, graca: true },
-  { id: 'unha', rotulo: 'Unha', nome: 'unha feita', imagem: 'esmalte', tam: 0.58, rota: '/beleza' },
-  { id: 'tempo', rotulo: 'Tempo', nome: 'tempo pra mim', imagem: 'ampulheta', tam: 0.76, rota: '/hiperfoco' },
-  { id: 'louca', rotulo: 'Louça', nome: 'louça lavada', imagem: 'pratos', tam: 0.7, rota: '/casa', graca: true },
-  { id: 'cafe', rotulo: 'Café', nome: 'café sem pressa', imagem: 'caneca', tam: 0.54, rota: '/rotina', graca: true },
-  { id: 'agua', rotulo: 'Água', nome: 'água em dia', imagem: 'copo_peixe', tam: 0.68, rota: '/saude' },
-  { id: 'passaporte', rotulo: 'Passaporte', nome: 'passaporte carimbado', imagem: 'passaporte', tam: 0.62, rota: '/viagens' },
-  { id: 'celular', rotulo: 'Celular', nome: 'celular dormindo', imagem: 'celular', tam: 0.46, rota: '/detox', graca: true },
-  { id: 'cozinha', rotulo: 'Cozinha', nome: 'comida de casa', imagem: 'frigideira', tam: 0.44, rota: '/dieta' },
-  { id: 'rede', rotulo: 'Rede', nome: 'domingo na rede', imagem: 'rede', tam: 0.62, rota: null, graca: true },
+  { id: 'emprego', rotulo: 'Salário', nome: 'salário novo', imagem: 'maleta', tam: 0.6, rota: '/carreira', comeco: 'Abrir a Carreira', sonho: true },
+  { id: 'planta', rotulo: 'Planta', nome: 'planta viva', imagem: 'planta4', tam: 1.0, rota: '/casa', comeco: 'Cuidar da casa', graca: true },
+  { id: 'amor', rotulo: 'Amor', nome: 'amor tranquilo', imagem: 'coracao', tam: 0.6, rota: '/relacionamentos', comeco: 'Anotar as datas', sonho: true },
+  { id: 'pix', rotulo: 'Pix', nome: 'o Pix que me devem', imagem: 'moedas', tam: 0.56, rota: null, graca: true },
+  { id: 'academia', rotulo: 'Academia', nome: 'academia até março', imagem: 'halteres', tam: 0.5, rota: '/treino', comeco: 'Montar o treino', graca: true },
+  { id: 'fatura', rotulo: 'Cartão', nome: 'fatura sem susto', imagem: 'cartao_dormindo', tam: 0.8, rota: '/financas', comeco: 'Olhar a fatura', graca: true },
+  { id: 'carro', rotulo: 'Carro', nome: 'carro quitado', imagem: 'carro', tam: 0.56, rota: '/financas', comeco: 'Ver meu dinheiro', sonho: true },
+  { id: 'gato', rotulo: 'Gato', nome: 'um gato', imagem: 'gato', tam: 0.82, rota: '/pet', comeco: 'Abrir o Pet', graca: true },
+  { id: 'praia', rotulo: 'Praia', nome: 'praia numa terça', imagem: 'guardasol', tam: 1.0, rota: '/viagens', comeco: 'Escolher a praia', graca: true },
+  { id: 'diploma', rotulo: 'Diploma', nome: 'diploma na parede', imagem: 'capelo', tam: 0.58, rota: '/estudos', comeco: 'Abrir os Estudos', sonho: true },
+  { id: 'feriado', rotulo: 'Feriado', nome: 'feriado emendado', imagem: 'calendario', tam: 0.62, rota: null, graca: true }, // 7/9, 12/10 e 2/11 de 2027 caem na terça
+  { id: 'boleto', rotulo: 'Boleto', nome: 'boleto pago', imagem: 'boleto1', g: comSelo, rota: '/financas', comeco: 'Anotar os boletos', graca: true },
+  { id: 'show', rotulo: 'Show', nome: 'show na grade', imagem: 'microfone', tam: 0.86, rota: null, sonho: true },
+  { id: 'louca', rotulo: 'Louça', nome: 'louça que eu não lavei', imagem: 'pratos', tam: 0.7, rota: '/casa', comeco: 'Dividir a louça', graca: true },
+  { id: 'copa', rotulo: 'Copa', nome: 'Copa no Brasil', imagem: 'bola', tam: 0.62, rota: null, sonho: true }, // a feminina, de junho a julho de 2027
+  { id: 'reuniao', rotulo: 'Reunião', nome: 'reunião que vira e-mail', imagem: 'envelope', tam: 0.54, rota: null, graca: true },
+  { id: 'passaporte', rotulo: 'Passaporte', nome: 'passaporte carimbado', imagem: 'passaporte', tam: 0.62, rota: '/viagens', comeco: 'Escolher o destino', sonho: true },
+  { id: 'coxinha', rotulo: 'Coxinha', nome: 'coxinha toda sexta', imagem: 'coxinha', tam: 0.66, rota: null, graca: true },
+  { id: 'cnh', rotulo: 'CNH', nome: 'CNH na mão', imagem: 'cnh', tam: 0.5, rota: null, sonho: true },
+  { id: 'audio', rotulo: 'Áudio', nome: 'áudio curto', imagem: 'balao', tam: 0.56, rota: null, graca: true },
+  { id: 'tempo', rotulo: 'Tempo', nome: 'tempo pra mim', imagem: 'ampulheta', tam: 0.76, rota: '/hiperfoco', comeco: 'Esvaziar a cabeça', sonho: true },
   { id: 'filme', rotulo: 'Filme', nome: 'filme sem cochilo', imagem: 'pipoca', tam: 0.74, rota: null, graca: true },
-  { id: 'sorte', rotulo: 'Sorte', nome: 'sorte grande', imagem: 'trevo', tam: 0.78, rota: null },
-  { id: 'copa', rotulo: 'Copa', nome: 'Copa em casa', imagem: 'bola', tam: 0.62, rota: null },
-  { id: 'bebe', rotulo: 'Bebê', nome: 'um bebê', imagem: 'sapatinhos', tam: 0.42, rota: null, soEscolha: true }, // nunca sai no sorteio: pra muita gente isso dói
+  { id: 'sono', rotulo: 'Sono', nome: 'sono em dia', imagem: 'lua', tam: 0.8, rota: '/saude', comeco: 'Anotar o sono', sonho: true },
+  { id: 'cozinha', rotulo: 'Cozinha', nome: 'jantar sem delivery', imagem: 'frigideira', tam: 0.44, rota: '/dieta', comeco: 'Montar o cardápio', graca: true },
+  { id: 'livro', rotulo: 'Livro', nome: 'livro até o fim', imagem: 'livro1', g: tresLivros, rota: '/biblioteca', comeco: 'Escolher o livro' },
+  { id: 'casa', rotulo: 'Casa', nome: 'casa arrumada', imagem: 'casinha', tam: 0.84, rota: '/casa', comeco: 'Arrumar a casa' },
+  { id: 'cafe', rotulo: 'Café', nome: 'café sem pressa', imagem: 'caneca', tam: 0.54, rota: '/rotina', comeco: 'Montar a manhã' },
+  { id: 'rede', rotulo: 'Rede', nome: 'domingo na rede', imagem: 'rede', tam: 0.62, rota: null },
+  { id: 'agua', rotulo: 'Água', nome: '2 litros por dia', imagem: 'copo_peixe', tam: 0.68, rota: '/saude', comeco: 'Beber um copo' },
+  { id: 'unha', rotulo: 'Unha', nome: 'unha feita', imagem: 'esmalte', tam: 0.58, rota: '/beleza', comeco: 'Marcar a unha' },
+  { id: 'celular', rotulo: 'Celular', nome: 'domingo sem celular', imagem: 'celular', tam: 0.46, rota: '/detox', comeco: 'Largar o celular' },
+  { id: 'terapia', rotulo: 'Terapia', nome: 'terapia em dia', imagem: 'sofa', tam: 0.56, rota: null },
+  { id: 'alianca', rotulo: 'Aliança', nome: 'aliança no dedo', imagem: 'aliancas', tam: 0.54, rota: '/relacionamentos', comeco: 'Anotar as datas' },
+  { id: 'bebe', rotulo: 'Bebê', nome: 'um bebê', imagem: 'sapatinhos', tam: 0.42, rota: null },
 ];
 const temImagem = (x) => !!CATALOGO[x.imagem];
 export function desejos() {
-  // imagens = todos os objetos que o desejo usa (o boleto leva o selo; o porquinho, os óculos)
-  return DESEJOS.filter(temImagem).map(({ id, rotulo, imagem, rota, g }) => ({ id, rotulo, imagem, rota, imagens: g ? [...new Set(g().partes.map((p) => p.nome))] : [imagem] }));
+  // imagens = todos os objetos que o desejo usa (o boleto leva o selo; o porquinho, os óculos); comeco = o texto do botão que leva pro módulo
+  return DESEJOS.filter(temImagem).map(({ id, rotulo, imagem, rota, comeco, g }) => ({ id, rotulo, imagem, rota, comeco, imagens: g ? [...new Set(g().partes.map((p) => p.nome))] : [imagem] }));
 }
-// quem não sai junto: a mesma coisa duas vezes, ou a mesma palavra duas vezes na frase
-const BRIGAM = ['gato caramelo', 'dinheiro fatura', 'dinheiro boleto', 'casa planta', 'casa louca', 'casa chave', 'viagem praia', 'viagem passaporte', 'praia passaporte', 'amor alianca', 'praia cafe', 'sono agua', 'sono terapia', 'agua terapia', 'show role', 'livro filme', 'sono celular'].map((x) => x.split(' '));
+// quem não sai junto no sorteio: a mesma coisa dita duas vezes
+const BRIGAM = ['dinheiro fatura', 'dinheiro boleto', 'dinheiro pix', 'dinheiro emprego', 'carro boleto', 'carro fatura', 'carro cnh', 'viagem praia', 'viagem passaporte', 'passaporte praia', 'show role', 'sono tempo', 'sono filme'].map((x) => x.split(' '));
 /**
  * O sorteio: duas coisas que todo mundo quer e, por último, a que faz rir (ela cai em cima e fecha a frase).
  * `fora` = o que saiu na vez anterior. Devolve os ids na ordem em que caem.
  */
 export function sortear(o) {
   const { fora = [], acaso = Math.random } = o || {},
-    todos = DESEJOS.filter((x) => temImagem(x) && !x.soEscolha),
+    todos = DESEJOS.filter(temImagem),
     r = [];
   const tira = (xs) => {
     const cabe = (x) => !BRIGAM.some((p) => p.includes(x.id) && r.some((y) => y !== x.id && p.includes(y))),
@@ -2053,9 +2099,9 @@ export function sortear(o) {
       saco = novos.length ? novos : bons;
     if (saco.length) r.push(saco[Math.floor(acaso() * saco.length)].id);
   };
-  const serios = todos.filter((x) => !x.graca);
-  tira(serios);
-  tira(serios);
+  const sonhos = todos.filter((x) => x.sonho);
+  tira(sonhos);
+  tira(sonhos);
   tira(todos.filter((x) => x.graca));
   return r;
 }
@@ -2065,11 +2111,33 @@ const escolhidos = (est) =>
     .filter((x) => x && temImagem(x))
     .slice(0, MAX_DESEJOS);
 const DA_ESTANTE = {}; // dono da memória do que não depende da pessoa
+const DIGITOS = ['d2', 'd0', 'd2b', 'd7'],
+  temDigitos = (ano) => ano === 2027 && DIGITOS.every((x) => CATALOGO[x]);
+/** as imagens da prateleira vazia do "meu2027": o que a página pública espera antes de abrir */
+export const imagensDoConvite = (ano = 2027) => (temDigitos(ano) ? DIGITOS : ['novelo']);
+function algarismos(ctx, M, z0, t, some = null) {
+  // 2 0 2 7 caem um por um; quando ela escolhe a primeira coisa, eles pulam da tábua pra dar lugar
+  const soma = DIGITOS.reduce((q, x) => q + prop(x), 0),
+    a = Math.min(z0.h * 0.74, (z0.w * 0.94) / soma, 190 * M.k);
+  let x = M.W / 2 - (soma * a) / 2;
+  DIGITOS.forEach((nome, i) => {
+    const w = prop(nome) * a,
+      f = pelucia(t - 0.25 - i * 0.2, M.chao + 60);
+    if (f && some == null) pousa(ctx, nome, x + w / 2, M.chao, a, { ...f, giro: (i % 2 ? 1 : -1) * 0.02 });
+    else if (some != null) {
+      const u = some - i * 0.03,
+        y = u <= 0 ? 0 : -a * 1.6 * u + 5.2 * a * u * u;
+      if (M.chao + y - a < M.H) pousa(ctx, nome, x + w / 2 + (i - 1.5) * a * 0.5 * Math.max(0, u), M.chao + y, a, { giro: (i - 1.5) * Math.max(0, u) * 0.9, contato: u > 0 ? 0 : 1 });
+    }
+    x += w;
+  });
+}
 T.meu2027 = {
   parede: () => 'lilas',
   altoFrase: 0.285,
   linhasFrase: 6,
-  imagens: () => ['novelo', ...new Set(desejos().flatMap((x) => x.imagens))],
+  lista: true,
+  imagens: (m) => [...imagensDoConvite(m.ano + 1), ...new Set(desejos().flatMap((x) => x.imagens))],
   dur: () => 3,
   batidas: () => [],
   frases: (m, est) => {
@@ -2086,7 +2154,8 @@ T.meu2027 = {
     if (!xs.length) {
       const z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
       madeira(ctx, M);
-      rolarNovelo(ctx, M, M.W * 0.3, Math.min(z0.h * 0.5, 130 * M.k), t + 0.15);
+      if (temDigitos(d.mes.ano + 1)) algarismos(ctx, M, z0, t);
+      else rolarNovelo(ctx, M, M.W * 0.3, Math.min(z0.h * 0.5, 130 * M.k), t + 0.15);
       return linhaDe(ctx, M, T.meu2027.linha(d.mes, null, est), Y_LINHA(M, y), t - 0.45);
     }
     const z0 = zonaDe(M, M.formato === 'papel' ? y : Math.max(y, M.topo + 46 * M.k * 1.06 * 2.6)),
@@ -2101,8 +2170,9 @@ T.meu2027 = {
         const teto = gs.length === 1 ? Math.min(430, 240 / gs[0].g.tam) : gs.length === 2 ? 250 : 210; // sozinho, enche a tela
         return estante(M, gs, z0, teto, gs.length > 2 ? [gs.slice(2, 4), [...gs.slice(0, 2), ...gs.slice(4)]] : [gs]); // cada um fica na tábua em que caiu
       });
-    const u = t - quando[ult],
-      E = lugares(xs),
+    const u = t - quando[ult];
+    if (xs.length === 1 && u < 0.9 && !M.peca && temDigitos(d.mes.ano + 1)) algarismos(ctx, M, z0, 9, u);
+    const E = lugares(xs),
       antes = xs.length > 1 && u < 0.5 ? lugares(xs.filter((_, i) => i !== ult)) : null,
       p = antes ? suave(u / 0.26) : 1; // os outros abrem espaço, o novo cai
     E.tabuas.forEach((b, i) => {
@@ -2310,7 +2380,7 @@ export async function preparar(ids, d) {
   COMPOSTOS.clear(); // medida feita antes da fonte chegar não vale
 }
 const PASSA = 0.46;
-/** só na página pública: o endereço miudinho, embaixo da etiqueta. Nas peças do app ele não existe. */
+/** o endereço miudinho embaixo da tábua: sempre na página pública; no app, só na peça do "meu2027" e se ele mandou (configurar) */
 function pintarEndereco(ctx, M, texto) {
   ctx.save();
   let s = 15 * M.k;
@@ -2361,7 +2431,8 @@ export function desenhar(ctx, d, q) {
     parede(ctx, M.W, M.H, p);
     cena(q.tela, t);
   }
-  if (q.endereco && M.formato !== 'papel') pintarEndereco(ctx, M, String(q.endereco));
+  const onde = q.endereco || (q.tela === 'meu2027' && M.peca ? ONDE_FAZER : null);
+  if (onde && M.formato !== 'papel') pintarEndereco(ctx, M, String(onde));
   const quedas = q.tela === 'meu2027' ? Object.values(est.escolhidoEm || {}) : []; // escolha tocada (ou marcada) mais tarde ainda vai cair
   const mexendo = !!CUTUCAO;
   CUTUCAO = null;

@@ -4,7 +4,7 @@ import { storeForDevice } from '@/instalar/platform';
 import * as motorJs from '@/components/compartilhar/prateleira/motor/index.js';
 
 /**
- * 22/12: /meu2027, a brincadeira pública da retrospectiva de crochê. A pessoa sorteia (ou escolhe) até 5 coisas, elas caem
+ * 22/12: /meu2027, a brincadeira pública da retrospectiva de crochê. A pessoa sorteia (ou escolhe) 3 coisas, elas caem
  * na prateleira, a frase se escreve e vira uma imagem pra salvar e mandar. Sem conta e sem checkout.
  * O desenho é o MESMO motor da tela "meu2027" da retrospectiva (canvas), com o endereço da página embaixo da tábua.
  */
@@ -12,7 +12,7 @@ type Estado = { escolhas: string[]; escolhidoEm?: Record<string, number>; convit
 type Quadro = { tela: string; ms: number; largura: number; altura: number; topoSeguro: number; baseSegura: number; formato: string; estado: Estado; endereco?: string; toque?: { x: number; y: number; ms: number } };
 type Desejo = { id: string; rotulo: string; imagem: string; imagens: string[]; rota: string | null };
 const motor = motorJs as unknown as {
-  MAX_DESEJOS: number; desejos(): Desejo[]; sortear(o: { fora: string[] }): string[]; configurar(o: { base: string }): void; preparar(telas: string[], d: unknown): Promise<void>; carregar(nome: string): Promise<unknown>;
+  MAX_DESEJOS: number; imagensDoConvite(): string[]; desejos(): Desejo[]; sortear(o: { fora: string[] }): string[]; configurar(o: { base: string }): void; preparar(telas: string[], d: unknown): Promise<void>; carregar(nome: string): Promise<unknown>;
   textos(d: unknown, tela: string, e: Estado): { frase: string }; desenhar(ctx: CanvasRenderingContext2D, d: unknown, q: Quadro): { emRepouso: boolean };
 };
 const DADOS = { nome: null, ano: null, mes: { ano: 2026, mesIdx: 11, mes: 'dezembro', diasNoMes: 31, poucoUso: true, dias: [], diasComRegistro: 0, registros: 0, porSemana: [] } };
@@ -105,11 +105,12 @@ desejos.forEach((d, i) => {
   grade.append(b);
 });
 const TEXTO_OU = ou.textContent!;
+let completa = 0;
 function marcar() {
   grade.querySelectorAll<HTMLElement>('.fig').forEach((b) => b.setAttribute('aria-pressed', String(escolhas.includes(b.dataset.id!))));
   const tem = escolhas.length > 0, antes = montar.hasAttribute('data-tem');
   montar.toggleAttribute('data-tem', tem);
-  ou.textContent = tem ? (escolhas.length === motor.MAX_DESEJOS ? 'Deu cinco. Toque num pra tirar.' : `Escolha até ${motor.MAX_DESEJOS}`) : TEXTO_OU;
+  ou.textContent = tem ? (escolhas.length < motor.MAX_DESEJOS ? `Mais ${['', 'uma', 'duas', 'três', 'quatro'][motor.MAX_DESEJOS - escolhas.length]} e fica pronto` : 'Ficou pronto') : TEXTO_OU;
   if (tem !== antes && modo === 'montar') mudarPe();
 }
 grade.addEventListener('click', (e) => {
@@ -125,6 +126,9 @@ grade.addEventListener('click', (e) => {
   }
   jeito = 'escolha'; arquivo = null; versao++;
   marcar(); contar(); acordar();
+  // a última caiu: a folha de salvar vem sozinha (quem mudar de ideia nesse meio-tempo fica onde está)
+  clearTimeout(completa);
+  if (escolhas.length === motor.MAX_DESEJOS) completa = window.setTimeout(() => { if (modo === 'montar' && escolhas.length === motor.MAX_DESEJOS) ficouPronto(); }, 1700);
 });
 
 /* ---- sortear: a prateleira gira como caça-níquel e as três caem */
@@ -156,7 +160,7 @@ async function sortear(de: string) {
 /* ---- o dedo na prateleira: vazia, sorteia; cheia, cutuca (é de lã: amassa e volta) */
 tela.addEventListener('click', (e) => {
   if (girando) return;
-  if (!escolhas.length) { void sortear('novelo'); return; }
+  if (!escolhas.length) { void sortear('prateleira'); return; }
   const r = tela.getBoundingClientRect();
   dedo = { x: e.clientX - r.left, y: e.clientY - r.top, ms: agora() }; treme(12); acordar(1300);
 });
@@ -220,7 +224,7 @@ const LUGAR: Record<string, [string, string]> = {
   viagem: ['Viagens', 'O destino sai do sonho e vai pra lista dos próximos.'],
   dinheiro: ['Finanças', 'Quanto dá pra gastar hoje, sem fazer conta.'],
   boleto: ['Finanças', 'As contas do mês numa lista, pra marcar quando pagar.'],
-  planta: ['Casa', 'Os afazeres de cada cômodo, até regar a planta.'],
+  planta: ['Casa', 'Os afazeres de cada cômodo numa lista.'],
   academia: ['Treino', 'A semana montada e a carga da última vez na tela.'],
   amor: ['Relações', 'Os aniversários e as datas de quem você ama.'],
   livro: ['Biblioteca', 'A página em que você parou.'],
@@ -232,7 +236,7 @@ const LUGAR: Record<string, [string, string]> = {
   emprego: ['Carreira', 'As tarefas do trabalho de hoje.'],
   carro: ['Finanças', 'Cada gasto anotado em segundos.'],
   sono: ['Saúde', 'Sono, água e remédios no mesmo lugar.'],
-  celular: ['Detox', 'Escolha o que quer largar e marque cada dia.'],
+  celular: ['Detox', 'Escolha o que quer reduzir e marque cada dia.'],
   tempo: ['Mente', 'O que está na cabeça vai pro papel na hora.'],
   cozinha: ['Dieta', 'O cardápio da semana inteira num lugar.'],
   praia: ['Viagens', 'O destino sai do sonho e vai pra lista dos próximos.'],
@@ -276,7 +280,7 @@ const pedido = (busca.get('de') || busca.get('s') || '').split('.').filter((id) 
 motor.configurar({ base: '/retro/objetos/' });
 medir(); lugares();
 const letras = document.fonts ? Promise.all(['800 40px Inter', '600 16px Inter', 'italic 400 40px "Instrument Serif"'].map((f) => document.fonts.load(f, 'Açm1'))).catch(() => {}) : Promise.resolve();
-void Promise.all([letras, ...['tabua', 'etiqueta', ...(pedido.length ? [] : ['novelo'])].map((n) => motor.carregar(n)), ...pedido.map(trazer)]).then(() => {
+void Promise.all([letras, ...['tabua', 'etiqueta', ...(pedido.length ? [] : motor.imagensDoConvite())].map((n) => motor.carregar(n)), ...pedido.map(trazer)]).then(() => {
   if (pedido.length) {
     escolhas = pedido; modo = busca.has('de') ? 'olhando' : 'pronta';
     const t = agora(); pedido.forEach((id, i) => { quando[id] = calmo ? -1e6 : t + 250 + i * 380; });

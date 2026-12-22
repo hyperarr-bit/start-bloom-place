@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <!-- 22/12: /meu2027, a brincadeira pública da retrospectiva de crochê. Sem conta, sem checkout: sorteia (ou escolhe) até 5 coisas,
+    <!-- 22/12: /meu2027, a brincadeira pública da retrospectiva de crochê. Sem conta, sem checkout: sorteia (ou escolhe) até 3 coisas,
          vira uma imagem pra salvar e mandar. Página leve: HTML + CSS + src/meu2027/main.ts + o motor da retrospectiva (canvas). -->
     <title>O que vai ter no seu 2027?</title>
     <meta name="description" content="Toque e descubra. Depois, manda pra quem precisa de um desses também." />
@@ -102,12 +102,12 @@
     <main>
       <section id="palco" data-bloco="prateleira">
         <h1 class="so-leitor">O que vai ter no seu 2027?</h1>
-        <canvas id="tela" role="img" aria-label="Uma prateleira com um novelo de lã rosa"></canvas>
+        <canvas id="tela" role="img" aria-label="Uma prateleira de crochê esperando as suas três coisas de 2027"></canvas>
         <p id="fala" class="so-leitor" aria-live="polite"></p>
 
         <div id="montar" class="folha">
           <div class="lado"><button id="sortear" class="botao" type="button">Descobrir o meu 2027</button></div>
-          <p class="ou" id="ou">ou monte você, com até 5</p>
+          <p class="ou" id="ou">ou escolha três</p>
           <div id="grade" role="group" aria-label="Coisas pro seu 2027"></div>
           <div class="fila">
             <button id="dado" class="botao claro" type="button" aria-label="Sortear"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg></button>

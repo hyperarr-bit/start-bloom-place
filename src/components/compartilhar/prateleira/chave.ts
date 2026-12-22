@@ -3,7 +3,7 @@
  *
  * Com a chave desligada nada muda: abre a retrospectiva de hoje (lib/retro-outubro.ts › retroNovaAtiva) e o código da
  * prateleira nem é baixado. Com ela ligada, todo mês de outubro/2026 em diante abre na prateleira, a partir do dia 1º
- * do mês seguinte (a mesma data de hoje).
+ * do mês seguinte (a mesma data de hoje). Só dezembro abre antes: no dia 31, quando todo mundo posta a retrospectiva do ano.
  *
  * QUEM DECIDE, nesta ordem (o molde é lib/retro-outubro.ts):
  *   1. a força de QA deste navegador, pelo link (nunca no app das lojas):
@@ -20,13 +20,16 @@
  * (carregar-motor.ts).
  */
 import { isNativeShell } from "@/lib/native-shell";
-import { mesJaAcabou, PARAM_QA_RETRO, RETRO_OUTUBRO } from "@/lib/retro-outubro";
+import { PARAM_QA_RETRO, RETRO_OUTUBRO } from "@/lib/retro-outubro";
 
 export type ModoPrateleira = "on" | "off";
 
 /** Ligar no site = trocar aqui + deploy. No app = pelo RevenueCat, sem build (ou aqui + build). */
 export const RETRO_PRATELEIRA_APP: ModoPrateleira = "off";
 export const RETRO_PRATELEIRA_WEB: ModoPrateleira = "off";
+
+/** O dia de dezembro em que a retrospectiva dele já abre, com a prateleira ligada. */
+export const DEZEMBRO_ABRE_NO_DIA = 31;
 
 export const CHAVE_REMOTA_PRATELEIRA = "retro_prateleira";
 export const CHAVE_FORCA_PRATELEIRA = "retro-prateleira-force";
@@ -105,12 +108,23 @@ export function prateleiraLigada(): boolean {
   return (isNativeShell() ? RETRO_PRATELEIRA_APP : RETRO_PRATELEIRA_WEB) === "on";
 }
 
+/** O dia em que a retrospectiva de um mês abre (à 0h): o 1º do mês seguinte; dezembro, com a prateleira ligada, o 31. */
+export const abreEm = (ano: number, mesIdx: number): Date =>
+  mesIdx === 11 && prateleiraLigada() ? new Date(ano, 11, DEZEMBRO_ABRE_NO_DIA) : new Date(ano, mesIdx + 1, 1);
+
+/** O mês que a porta mostra hoje, na Home, em Finanças e na página: o último que já abriu. */
+export function mesDaPorta(agora: Date = new Date()): { ano: number; mesIdx: number } {
+  const adiantado = agora.getMonth() === 11 && agora >= abreEm(agora.getFullYear(), 11);
+  const d = new Date(agora.getFullYear(), agora.getMonth() - (adiantado ? 0 : 1), 1);
+  return { ano: d.getFullYear(), mesIdx: d.getMonth() };
+}
+
 /**
- * A prateleira vale pra este mês, aqui, agora? Outubro/2026 em diante, com a chave ligada e o mês acabado (a força de QA
+ * A prateleira vale pra este mês, aqui, agora? Outubro/2026 em diante, com a chave ligada e o mês já aberto (a força de QA
  * vê antes, com os dados até hoje). Não depende da chave `retro_outubro`: aquela escolhe entre a tela cheia e a antiga.
  */
 export function retroPrateleiraAtiva(ano: number, mesIdx: number, agora: Date = new Date()): boolean {
   if (ano * 12 + mesIdx < RETRO_OUTUBRO.ano * 12 + RETRO_OUTUBRO.mesIdx) return false;
   if (!prateleiraLigada()) return false;
-  return mesJaAcabou(ano, mesIdx, agora) || forcaPrateleira() === "on";
+  return agora >= abreEm(ano, mesIdx) || forcaPrateleira() === "on";
 }

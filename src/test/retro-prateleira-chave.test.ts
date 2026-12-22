@@ -42,8 +42,8 @@ describe("1. desligada até alguém ligar", () => {
   });
   it("ligada: só com o mês acabado, e só de outubro/2026 em diante", () => {
     registrarPrateleiraRemota(com("on"));
-    expect(retroPrateleiraAtiva(2026, 11, new Date(2026, 11, 31, 23, 59))).toBe(false);
-    expect(retroPrateleiraAtiva(2026, 11, new Date(2027, 0, 1, 0, 0))).toBe(true);
+    expect(retroPrateleiraAtiva(2026, 10, new Date(2026, 10, 30, 23, 59))).toBe(false); // dezembro abre no dia 31: retro-prateleira-dezembro.test.tsx
+    expect(retroPrateleiraAtiva(2026, 10, new Date(2026, 11, 1, 0, 0))).toBe(true);
     expect(retroPrateleiraAtiva(2026, 9, JAN)).toBe(true);
     expect(retroPrateleiraAtiva(2026, 8, JAN)).toBe(false);
     expect(retroPrateleiraAtiva(2025, 11, JAN)).toBe(false);

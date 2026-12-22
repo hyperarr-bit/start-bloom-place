@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { forcaRetroOutubro, guardarForcaRetroOutubro, PARAM_QA_RETRO, RETRO_OUTUBRO, retroNovaAtiva } from "@/lib/retro-outubro";
-import { forcaPrateleira, FUNDO_DA_PRATELEIRA, guardarForcaPrateleira, prateleiraLigada, retroPrateleiraAtiva, VALOR_QA_PRATELEIRA } from "@/components/compartilhar/prateleira/chave";
+import { DEZEMBRO_ABRE_NO_DIA, forcaPrateleira, FUNDO_DA_PRATELEIRA, guardarForcaPrateleira, mesDaPorta, prateleiraLigada, retroPrateleiraAtiva, VALOR_QA_PRATELEIRA } from "@/components/compartilhar/prateleira/chave";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useVoltarDaSubpagina } from "@/lib/volta-da-demo";
 import { motion } from "framer-motion";
@@ -124,12 +124,13 @@ const Retrospectiva = () => {
   });
   const lerRetro = useMemo(() => (chave: string) => get<unknown>(chave, undefined), [get]);
 
-  // Últimos 12 meses FECHADOS, do mais recente pro mais antigo. Começa em
-  // `atras = 1` de propósito (02/09, bug visto pelo dono): com 0, o mês
-  // CORRENTE entrava na lista e a capa dizia "Setembro fechou" no dia 2 —
+  // Últimos 12 meses FECHADOS, do mais recente pro mais antigo. Começa no
+  // mês passado de propósito (02/09, bug visto pelo dono): com o mês
+  // CORRENTE na lista, a capa dizia "Setembro fechou" no dia 2 —
   // retrospectiva de mês que mal começou é mentira com dois dias de dado.
   // O próprio rodapé da tela já prometia o contrato certo: "fica pronta no
   // dia 1º". 12 é o teto natural: é o que cabe numa "vida no app".
+  // (22/12) A exceção é dezembro com a prateleira ligada, que abre no dia 31.
   //
   // (26/09) `get` muda de identidade a cada mudança do store (e quando ele
   // termina de carregar): é a "versão dos dados" que faz os meses serem
@@ -143,8 +144,9 @@ const Retrospectiva = () => {
     // são grandes (diário), então reler por mês seria 12× o mesmo parse.
     const dados = lerDadosDaVida(ler);
     const out: RetroMes[] = [];
-    for (let atras = 1; atras <= 12; atras++) {
-      const d = new Date(hoje.getFullYear(), hoje.getMonth() - atras, 1);
+    const maisNovo = mesDaPorta(hoje);
+    for (let atras = 0; atras < 12; atras++) {
+      const d = new Date(maisNovo.ano, maisNovo.mesIdx - atras, 1);
       const r = construirRetroMes(d.getFullYear(), d.getMonth(), uid, dados, { ler, agora: hoje });
       if (!r) continue;
       const json = JSON.stringify(r);
@@ -283,8 +285,9 @@ const Retrospectiva = () => {
       setAbertoId(null);
     };
     const antiga = <MonthlyWrapped retro={aberto} nome={nome} onClose={fechar} />;
-    // outubro/2026 em diante, com a chave ligada (e o mês acabado): os cards animados do mês ABERTO
-    const deHoje = retroNovaAtiva(aberto.ano, aberto.mesIdx) ? (
+    // outubro/2026 em diante, com a chave ligada (e o mês acabado): os cards animados do mês ABERTO. Atrás da prateleira,
+    // a que a pessoa veria no dia 1º: em 31/12 dezembro ainda não acabou
+    const deHoje = retroNovaAtiva(aberto.ano, aberto.mesIdx, ehPrateleira(aberto) ? new Date(aberto.ano, aberto.mesIdx + 1, 1) : undefined) ? (
       <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: "#0e0e11" }} />}>
         <MarcaRetroNovaAberta />
         <RetroOutubro ler={lerRetro} ano={aberto.ano} mesIdx={aberto.mesIdx} onClose={fechar} semDados={antiga} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
@@ -314,6 +317,7 @@ const Retrospectiva = () => {
     );
   }
 
+  const dezembroNoDia31 = prateleiraLigada() && new Date().getMonth() === 11 && mesDaPorta().mesIdx !== 11;
   return (
     <div className="min-h-[100dvh] bg-background">
       <header className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 bg-background/85 backdrop-blur border-b border-border
@@ -384,7 +388,7 @@ const Retrospectiva = () => {
 
         {meses.length > 0 && (
           <p className="text-[11px] text-muted-foreground text-center pt-3 px-6 leading-relaxed">
-            A retrospectiva do mês fica pronta no dia 1º. Te avisamos quando chegar.
+            {dezembroNoDia31 ? `A de dezembro fica pronta no dia ${DEZEMBRO_ABRE_NO_DIA}` : "A retrospectiva do mês fica pronta no dia 1º"}. Te avisamos quando chegar.
           </p>
         )}
       </div>

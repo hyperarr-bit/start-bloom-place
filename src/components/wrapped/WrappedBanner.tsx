@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { retroNovaAtiva } from "@/lib/retro-outubro";
-import { retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
+import { mesDaPorta, retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
 import { CartaoRetroNova } from "./CartaoRetroNova";
 import { motion } from "framer-motion";
 import { ChevronRight, X } from "lucide-react";
@@ -40,7 +40,8 @@ export const WrappedBanner = () => {
     // convidado sem conta continua sem banner (como antes); a demo, com as seeds, mostra
     const emDemo = typeof window !== "undefined" && !!(window as unknown as { __PREVIEW_SEEDS__?: unknown }).__PREVIEW_SEEDS__;
     if (!user?.id && !emDemo) return null;
-    const { ano, mesIdx } = mesAnterior();
+    // (22/12) dezembro, com a prateleira ligada, abre no dia 31. A demo sem conta mostra a antiga, que só vale pra mês fechado
+    const { ano, mesIdx } = user?.id ? mesDaPorta() : mesAnterior();
     const ler: Leitor = (chave) => get<unknown>(chave, undefined);
     return construirRetroMes(ano, mesIdx, user?.id ?? null, undefined, { ler });
   }, [user?.id, get]);

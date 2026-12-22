@@ -58,6 +58,8 @@ export const motor: MotorDaPrateleira = {
   },
   preparar: () => Promise.resolve(),
   batidas: () => [600],
+  assentou: () => 1.6,
+  filme: (d) => ["abertura", ...idsDaPessoa(d).slice(0, 3), "resumo"],
   desenhar(ctx, d, q: Quadro) {
     const t = motor.roteiro(d, q.estado).find((x) => x.id === q.tela);
     if (!t) throw new Error(`tela desconhecida: ${q.tela}`);

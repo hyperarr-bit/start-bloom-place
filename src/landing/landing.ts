@@ -124,7 +124,7 @@ const agora = () => Math.round(performance.now());
 type Janela = Window & {
   __landingCliqueLoja?: (e: MouseEvent) => void;
   __landingSimularJaTem?: boolean;
-  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
+  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_forcado?: boolean; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
   __eventosLanding?: Record<string, unknown>[];
   /** 02/11 (dev/testes): voltou() = "voltei do banco" (≥ 5 s fora) sem trocar de aba; vencer() = o QR vence em 1,5 s */
   __landingSimular?: { pagar: () => void; pagarU2027?: () => void; voltou?: () => void; vencer?: () => void };
@@ -197,16 +197,28 @@ const ORG_STRIPE_FORCADO = !!w.__landing?.org_stripe_forcado;
  *  contrário. O HTML já diz 27,90: a troca do texto pra 19,90 abaixo não roda. Os eventos landing_* saem com pagina "natal" (o funil
  *  "organizar" do /vendas não mistura). Sem o Natal: NADA muda (o mesmo 1990, "organizar", a mesma ref, as mesmas chaves). */
 const NATAL = ORG_STRIPE && document.documentElement.getAttribute("data-natal") === "on";
-const PRECO_ORG_CENTAVOS = NATAL ? 2790 : 1990;
+/** 22/12 (dono: "Fechou"; o <script> PRECO_27 do landing.html põe html[data-p27="on"] a partir de 26/12, menos nos 2 de cada 10 aparelhos do
+ *  termômetro, que seguem a 19,90 até 04/01): o /organizar a R$ 27,90 pelo MESMO caminho do Natal (linha "p2027" do servidor, sem deploy), com
+ *  a página de sempre. A venda se separa pela ref ("vintesete-<uuid>"; no Ano Novo, "anonovo-<uuid>"). ANO_NOVO = ?ano-novo=1, a faixa do anúncio.
+ *  Nos eventos, a pagina segue "organizar" nos dois preços (é a mesma página) e o preço vai em preco_org; no Ano Novo, pagina "anonovo". */
+const P27 = ORG_STRIPE && !NATAL && document.documentElement.getAttribute("data-p27") === "on";
+const ANO_NOVO = P27 && document.documentElement.getAttribute("data-ano-novo") === "on";
+/** o /organizar que cobra R$ 27,90 (o Natal, o preço novo e o Ano Novo) */
+const A_27 = NATAL || P27;
+const PRECO_ORG_CENTAVOS = A_27 ? 2790 : 1990;
 /** a linha da tabela de ofertas do servidor (supabase/functions/_shared/stripe-ofertas.ts) que cobra este pedido */
-const PAGINA_ORG: "organizar" | "p2027" = NATAL ? "p2027" : "organizar";
+const PAGINA_ORG: "organizar" | "p2027" = A_27 ? "p2027" : "organizar";
 /** o prefixo das chaves do pedido NA ABA (sessionStorage <prefixo>-stripe-ref / -pi) */
-const PREFIXO_ORG = NATAL ? "natal" : "organizar";
+const PREFIXO_ORG = NATAL ? "natal" : ANO_NOVO ? "anonovo" : P27 ? "vintesete" : "organizar";
+/** 22/12: o preço do /organizar nos eventos (só existe do dia da troca em diante; antes dele nenhum campo novo): o que a visita viu, se ela está
+ *  na conta do termômetro (o sorteio por aparelho valeu) e se foi a prévia forçada do dono (?preco27=) */
+const PRECO_ORG_EVENTO = ORG_STRIPE && !NATAL && (w.__landing?.preco_org === "2790" || w.__landing?.preco_org === "1990")
+  ? { preco_org: PRECO_ORG_CENTAVOS, preco_org_termometro: w.__landing?.preco_org_termometro === true, preco_org_forcado: w.__landing?.preco_org_forcado === true } : {};
 if (document.documentElement.getAttribute("data-natal") === "on") {
   // a data do fim da promoção (NATAL_ATE do <head>) nas 3 linhas de Natal; o HTML já vem com a de hoje (25/12) se isto falhar
   try { const ate = String((window as unknown as { __natalAte?: unknown }).__natalAte ?? ""); if (/^\d{2}\/\d{2}$/.test(ate)) document.querySelectorAll("[data-natal-ate]").forEach((el) => { el.textContent = ate; }); } catch { /* noop */ }
 }
-if (ORG_STRIPE && !NATAL) {
+if (ORG_STRIPE && !A_27) {
   VALOR_OFERTA.LN_sempre279 = PRECO_ORG_CENTAVOS / 100;
   try {
     const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -318,7 +330,7 @@ const ua = navigator.userAgent || "";
 const plataforma = /iPhone|iPad|iPod/i.test(ua) ? "ios" : /Android/i.test(ua) ? "android" : "web";
 const inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram/i.test(ua);
 const pixForcado = !!w.__landing?.pix_forcado; // 02/11 r1: ?pix=b do dono/QA fica no aparelho — todo evento diz, não só o landing_html (a análise exclui)
-const medicaoForçada = SIMULADO || ["lp_forcado", "pix_forcado", "oferta_forcada", "checkout_forcado", "t_forcado", "lpo_forcado", "oem_forcado", "otp_forcado", "planos_forcado", "preco_forcado", "org_stripe_forcado"].some(k => (w.__landing as Record<string, unknown> | undefined)?.[k] === true);
+const medicaoForçada = SIMULADO || ["lp_forcado", "pix_forcado", "oferta_forcada", "checkout_forcado", "t_forcado", "lpo_forcado", "oem_forcado", "otp_forcado", "planos_forcado", "preco_forcado", "org_stripe_forcado", "preco_org_forcado"].some(k => (w.__landing as Record<string, unknown> | undefined)?.[k] === true);
 const storageAtrib = (() => { try { return localStorage; } catch { return null; } })();
 const atrib = capturarAtribuicao(location.search, storageAtrib, Date.now(), medicaoForçada);
 const contextoAtribuicao = () => ({ landing_session_id: sessao, landing_device_id: aparelho, braco_lp: brLp, braco_pix: brPix, forçado: medicaoForçada, atrib });
@@ -326,7 +338,7 @@ const contextoAtribuicao = () => ({ landing_session_id: sessao, landing_device_i
 export function evento(nome: string, dados: Record<string, unknown> = {}): void {
   // O listener delegado registra uma vez também os links criados pelo checkout/upsells.
   if (nome === "landing_loja" && !dados.link_click_id) return;
-  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: NATAL ? "natal" : "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
+  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: NATAL ? "natal" : ANO_NOVO ? "anonovo" : "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO, ...PRECO_ORG_EVENTO } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
   listaDeEventos.push({ nome, ...corpo });
   if (!PRODUCAO) return;
   try {
@@ -2589,11 +2601,11 @@ const eventoOrganizar: typeof evento = (nome, dados) => {
  *  o Pix "copiar primeiro" no Android e a medição da carteira (Apple/Google Pay — só mede, nada aparece). Sem presente, sem indique. */
 const opcoesOrganizar = () => ({
   pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: PRECO_ORG_CENTAVOS, pagina: PAGINA_ORG, storagePrefix: PREFIXO_ORG, parcelasMax: 1, pedeCpf: false,
-  ...(NATAL ? { prefixoRef: "natal" } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); sem o Natal, a ref de sempre
+  ...(A_27 ? { prefixoRef: PREFIXO_ORG } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); 22/12: "vintesete-" e "anonovo-"; a 19,90, a ref de sempre
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
   evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
-  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(NATAL ? { ...p, pagina: PAGINA_ORG } : p), // 14/12: o do Natal leva a página
+  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(A_27 ? { ...p, pagina: PAGINA_ORG } : p), // 14/12: o de 27,90 leva a página
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
  *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na

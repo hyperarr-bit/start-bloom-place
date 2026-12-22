@@ -1350,7 +1350,7 @@ function carregarCapa(url) {
   e.pronto = new Promise((ok) => {
     const i = new Image();
     i.crossOrigin = 'anonymous';
-    const fim = setTimeout(() => ok(null), 5000);
+    const fim = setTimeout(() => ok(null), 2500);
     i.onload = () => {
       clearTimeout(fim);
       e.img = i;
@@ -1988,27 +1988,69 @@ const comOculos = () => ({ ...miniatura('azul'), tam: 0.84 }),
 const DESEJOS = [
   { id: 'viagem', rotulo: 'Viagem', nome: 'viagem marcada', imagem: 'mala', tam: 0.96, rota: '/viagens' },
   { id: 'dinheiro', rotulo: 'Dinheiro', nome: 'dinheiro sobrando', imagem: 'porquinho', g: comOculos, rota: '/financas' },
-  { id: 'boleto', rotulo: 'Boleto', nome: 'boleto pago', imagem: 'boleto1', g: comSelo, rota: '/financas' },
-  { id: 'planta', rotulo: 'Planta', nome: 'planta viva', imagem: 'planta4', tam: 1.0, rota: '/casa' },
-  { id: 'academia', rotulo: 'Academia', nome: 'academia usada', imagem: 'halteres', tam: 0.5, rota: '/treino' },
+  { id: 'boleto', rotulo: 'Boleto', nome: 'boleto pago', imagem: 'boleto1', g: comSelo, rota: '/financas', graca: true },
+  { id: 'planta', rotulo: 'Planta', nome: 'planta viva', imagem: 'planta4', tam: 1.0, rota: '/casa', graca: true },
+  { id: 'academia', rotulo: 'Academia', nome: 'academia usada', imagem: 'halteres', tam: 0.5, rota: '/treino', graca: true },
   { id: 'amor', rotulo: 'Amor', nome: 'amor correspondido', imagem: 'coracao', tam: 0.6, rota: '/relacionamentos' },
   { id: 'livro', rotulo: 'Livro', nome: 'livro lido', imagem: 'livro1', g: tresLivros, rota: '/biblioteca' },
-  { id: 'caramelo', rotulo: 'Caramelo', nome: 'um caramelo', imagem: 'cachorro', tam: 0.88, rota: '/pet' },
-  { id: 'role', rotulo: 'Rolê', nome: 'rolê que acontece', imagem: 'globo', tam: 0.74, rota: null },
-  { id: 'diploma', rotulo: 'Diploma', nome: 'diploma na parede', imagem: 'capelo', tam: 0.58, rota: '/estudos' },
-  { id: 'casa', rotulo: 'Casa', nome: 'casa arrumada', imagem: 'casinha', tam: 0.84, rota: '/casa' },
-  { id: 'gato', rotulo: 'Gato', nome: 'um gato', imagem: 'gato', tam: 0.82, rota: '/pet' },
+  { id: 'caramelo', rotulo: 'Caramelo', nome: 'um caramelo', imagem: 'cachorro', tam: 0.88, rota: '/pet', graca: true },
+  { id: 'ex', rotulo: 'Ex', nome: 'ex bloqueado', imagem: 'ex', tam: 0.72, rota: null, graca: true },
+  { id: 'chave', rotulo: 'Casa nova', nome: 'chave da casa nova', imagem: 'chave', tam: 0.58, rota: null },
+  { id: 'role', rotulo: 'Rolê', nome: 'rolê que acontece', imagem: 'globo', tam: 0.74, rota: null, graca: true },
   { id: 'emprego', rotulo: 'Trabalho', nome: 'salário novo', imagem: 'maleta', tam: 0.6, rota: '/carreira' },
+  { id: 'gato', rotulo: 'Gato', nome: 'um gato', imagem: 'gato', tam: 0.82, rota: '/pet', graca: true },
+  { id: 'casa', rotulo: 'Casa', nome: 'casa arrumada', imagem: 'casinha', tam: 0.84, rota: '/casa' },
+  { id: 'praia', rotulo: 'Praia', nome: 'praia sem pressa', imagem: 'guardasol', tam: 1.0, rota: '/viagens' },
+  { id: 'fatura', rotulo: 'Cartão', nome: 'fatura sem susto', imagem: 'cartao_dormindo', tam: 0.8, rota: '/financas', graca: true },
+  { id: 'diploma', rotulo: 'Diploma', nome: 'diploma na parede', imagem: 'capelo', tam: 0.58, rota: '/estudos' },
+  { id: 'terapia', rotulo: 'Terapia', nome: 'terapia em dia', imagem: 'sofa', tam: 0.56, rota: null, graca: true },
   { id: 'carro', rotulo: 'Carro', nome: 'carro quitado', imagem: 'carro', tam: 0.56, rota: '/financas' },
+  { id: 'cnh', rotulo: 'CNH', nome: 'CNH na mão', imagem: 'cnh', tam: 0.5, rota: null },
+  { id: 'alianca', rotulo: 'Aliança', nome: 'aliança no dedo', imagem: 'aliancas', tam: 0.54, rota: '/relacionamentos', graca: true },
+  { id: 'show', rotulo: 'Show', nome: 'show na grade', imagem: 'microfone', tam: 0.86, rota: null },
   { id: 'sono', rotulo: 'Sono', nome: 'sono em dia', imagem: 'lua', tam: 0.8, rota: '/saude' },
-  { id: 'celular', rotulo: 'Celular', nome: 'celular dormindo', imagem: 'celular', tam: 0.46, rota: '/detox' },
+  { id: 'coxinha', rotulo: 'Coxinha', nome: 'coxinha sem culpa', imagem: 'coxinha', tam: 0.66, rota: null, graca: true },
+  { id: 'unha', rotulo: 'Unha', nome: 'unha feita', imagem: 'esmalte', tam: 0.58, rota: '/beleza' },
   { id: 'tempo', rotulo: 'Tempo', nome: 'tempo pra mim', imagem: 'ampulheta', tam: 0.76, rota: '/hiperfoco' },
+  { id: 'louca', rotulo: 'Louça', nome: 'louça lavada', imagem: 'pratos', tam: 0.7, rota: '/casa', graca: true },
+  { id: 'cafe', rotulo: 'Café', nome: 'café sem pressa', imagem: 'caneca', tam: 0.54, rota: '/rotina', graca: true },
+  { id: 'agua', rotulo: 'Água', nome: 'água em dia', imagem: 'copo_peixe', tam: 0.68, rota: '/saude' },
+  { id: 'passaporte', rotulo: 'Passaporte', nome: 'passaporte carimbado', imagem: 'passaporte', tam: 0.62, rota: '/viagens' },
+  { id: 'celular', rotulo: 'Celular', nome: 'celular dormindo', imagem: 'celular', tam: 0.46, rota: '/detox', graca: true },
   { id: 'cozinha', rotulo: 'Cozinha', nome: 'comida de casa', imagem: 'frigideira', tam: 0.44, rota: '/dieta' },
+  { id: 'rede', rotulo: 'Rede', nome: 'domingo na rede', imagem: 'rede', tam: 0.62, rota: null, graca: true },
+  { id: 'filme', rotulo: 'Filme', nome: 'filme sem cochilo', imagem: 'pipoca', tam: 0.74, rota: null, graca: true },
+  { id: 'sorte', rotulo: 'Sorte', nome: 'sorte grande', imagem: 'trevo', tam: 0.78, rota: null },
+  { id: 'copa', rotulo: 'Copa', nome: 'Copa em casa', imagem: 'bola', tam: 0.62, rota: null },
+  { id: 'bebe', rotulo: 'Bebê', nome: 'um bebê', imagem: 'sapatinhos', tam: 0.42, rota: null, soEscolha: true }, // nunca sai no sorteio: pra muita gente isso dói
 ];
 const temImagem = (x) => !!CATALOGO[x.imagem];
 export function desejos() {
   // imagens = todos os objetos que o desejo usa (o boleto leva o selo; o porquinho, os óculos)
   return DESEJOS.filter(temImagem).map(({ id, rotulo, imagem, rota, g }) => ({ id, rotulo, imagem, rota, imagens: g ? [...new Set(g().partes.map((p) => p.nome))] : [imagem] }));
+}
+// quem não sai junto: a mesma coisa duas vezes, ou a mesma palavra duas vezes na frase
+const BRIGAM = ['gato caramelo', 'dinheiro fatura', 'dinheiro boleto', 'casa planta', 'casa louca', 'casa chave', 'viagem praia', 'viagem passaporte', 'praia passaporte', 'amor alianca', 'praia cafe', 'sono agua', 'sono terapia', 'agua terapia', 'show role', 'livro filme', 'sono celular'].map((x) => x.split(' '));
+/**
+ * O sorteio: duas coisas que todo mundo quer e, por último, a que faz rir (ela cai em cima e fecha a frase).
+ * `fora` = o que saiu na vez anterior. Devolve os ids na ordem em que caem.
+ */
+export function sortear(o) {
+  const { fora = [], acaso = Math.random } = o || {},
+    todos = DESEJOS.filter((x) => temImagem(x) && !x.soEscolha),
+    r = [];
+  const tira = (xs) => {
+    const cabe = (x) => !BRIGAM.some((p) => p.includes(x.id) && r.some((y) => y !== x.id && p.includes(y))),
+      bons = xs.filter((x) => !r.includes(x.id) && cabe(x)),
+      novos = bons.filter((x) => !fora.includes(x.id)),
+      saco = novos.length ? novos : bons;
+    if (saco.length) r.push(saco[Math.floor(acaso() * saco.length)].id);
+  };
+  const serios = todos.filter((x) => !x.graca);
+  tira(serios);
+  tira(serios);
+  tira(todos.filter((x) => x.graca));
+  return r;
 }
 const escolhidos = (est) =>
   ((est && est.escolhas) || [])
@@ -2020,7 +2062,7 @@ T.meu2027 = {
   parede: () => 'lilas',
   altoFrase: 0.285,
   linhasFrase: 6,
-  imagens: () => ['novelo', ...DESEJOS.filter(temImagem).map((x) => x.imagem), 'oculos', 'certo', 'livro1', 'livro2', 'livro3'],
+  imagens: () => ['novelo', ...new Set(desejos().flatMap((x) => x.imagens))],
   dur: () => 3,
   batidas: () => [],
   frases: (m, est) => {
@@ -2252,8 +2294,12 @@ export function imagens(ids, d) {
   return [...nomes];
 }
 export async function preparar(ids, d) {
-  const capas = d.mes.leitura ? d.mes.leitura.livros.slice(-3).map((l) => l.capa) : [];
-  await Promise.all([fontesProntas().catch(() => {}), ...imagens(ids, d).map(carregar), ...capas.map(carregarCapa)]);
+  const capas = ids.includes('leitura') && d.mes.leitura ? d.mes.leitura.livros.slice(-3).map((l) => l.capa) : [], // só a tela dos livros espera capa da internet
+    fila = imagens(ids, d),
+    puxa = async () => {
+      while (fila.length) await carregar(fila.shift());
+    }; // 5 por vez: a tela "meu2027" tem dezenas, e tudo junto engasga aparelho fraco
+  await Promise.all([fontesProntas().catch(() => {}), ...[0, 1, 2, 3, 4].map(puxa), ...capas.map(carregarCapa)]);
   COMPOSTOS.clear(); // medida feita antes da fonte chegar não vale
 }
 const PASSA = 0.46;
@@ -2310,5 +2356,5 @@ export function desenhar(ctx, d, q) {
   const quedas = q.tela === 'meu2027' ? Object.values(est.escolhidoEm || {}) : []; // escolha tocada (ou marcada) mais tarde ainda vai cair
   return { emRepouso: t > Math.max(T[q.tela].dur(d.mes) - 0.4, ...quedas.map((v) => v / 1000 + 1.4)) };
 }
-export const motor = { contrato: CONTRATO, versao: VERSAO, MAX_DESEJOS, configurar, desejos, roteiro, textos, preparar, desenhar, assentou, batidas, filme };
+export const motor = { contrato: CONTRATO, versao: VERSAO, MAX_DESEJOS, configurar, desejos, sortear, roteiro, textos, preparar, desenhar, assentou, batidas, filme };
 export default motor;

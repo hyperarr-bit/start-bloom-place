@@ -12,14 +12,13 @@ type Estado = { escolhas: string[]; escolhidoEm?: Record<string, number>; convit
 type Quadro = { tela: string; ms: number; largura: number; altura: number; topoSeguro: number; baseSegura: number; formato: string; estado: Estado; endereco?: string };
 type Desejo = { id: string; rotulo: string; imagem: string; imagens: string[]; rota: string | null };
 const motor = motorJs as unknown as {
-  MAX_DESEJOS: number; desejos(): Desejo[]; configurar(o: { base: string }): void; preparar(telas: string[], d: unknown): Promise<void>; carregar(nome: string): Promise<unknown>;
+  MAX_DESEJOS: number; desejos(): Desejo[]; sortear(o: { fora: string[] }): string[]; configurar(o: { base: string }): void; preparar(telas: string[], d: unknown): Promise<void>; carregar(nome: string): Promise<unknown>;
   textos(d: unknown, tela: string, e: Estado): { frase: string }; desenhar(ctx: CanvasRenderingContext2D, d: unknown, q: Quadro): { emRepouso: boolean };
 };
 const DADOS = { nome: null, ano: null, mes: { ano: 2026, mesIdx: 11, mes: 'dezembro', diasNoMes: 31, poucoUso: true, dias: [], diasComRegistro: 0, registros: 0, porSemana: [] } };
 const ENDERECO = 'descubra o seu: coreaplicativo.com.br/meu2027';
 const PAGINA = 'https://www.coreaplicativo.com.br/meu2027';
-const SORTEIO = 3; // três coisas: cabe numa olhada e a frase fica grande
-const NUNCA_JUNTOS = [['gato', 'caramelo'], ['dinheiro', 'boleto'], ['casa', 'chave'], ['casa', 'planta']];
+const SORTEIO = 3; // três coisas: cabe numa olhada e a frase fica grande (quem escolhe quais é o motor: a que faz rir vem por último)
 
 /* ------------------------------------------------------------------ medição: a mesma tabela e o mesmo jeito da /download */
 const busca = new URLSearchParams(location.search);
@@ -129,17 +128,9 @@ grade.addEventListener('click', (e) => {
 
 /* ---- sortear: a prateleira gira como caça-níquel e as três caem */
 let ultimas: string[] = [];
-function tirar(n: number): string[] {
-  const saco = desejos.map((d) => d.id).filter((id) => !ultimas.includes(id)), r: string[] = [];
-  while (r.length < n && saco.length) {
-    const [id] = saco.splice(Math.floor(Math.random() * saco.length), 1);
-    if (!NUNCA_JUNTOS.some((p) => p.includes(id) && p.some((x) => x !== id && r.includes(x)))) r.push(id);
-  }
-  return r;
-}
 async function sortear(de: string) {
   if (girando) return;
-  const saiu = tirar(SORTEIO);
+  const saiu = motor.sortear({ fora: ultimas });
   ultimas = saiu; jeito = 'sorteio'; vez++; arquivo = null; versao++;
   evento('meu2027_sorteou', { vez, onde: de, saiu: saiu.join('.') });
   girando = true; escolhas = saiu; quando = {}; acordar(300);
@@ -234,10 +225,24 @@ const LUGAR: Record<string, [string, string]> = {
   celular: ['Detox', 'Escolha o que quer largar e marque cada dia.'],
   tempo: ['Mente', 'O que está na cabeça vai pro papel na hora.'],
   cozinha: ['Dieta', 'O cardápio da semana inteira num lugar.'],
+  praia: ['Viagens', 'O destino sai do sonho e vai pra lista dos próximos.'],
+  passaporte: ['Viagens', 'O destino sai do sonho e vai pra lista dos próximos.'],
+  alianca: ['Relações', 'Os aniversários e as datas de quem você ama.'],
+  louca: ['Casa', 'Os afazeres de cada cômodo e a lista do mercado.'],
+  agua: ['Saúde', 'Sono, água e remédios no mesmo lugar.'],
+  cafe: ['Rotina', 'A sua manhã montada, passo a passo.'],
+  unha: ['Beleza', 'Quando foi a última unha e o dia da próxima.'],
+  fatura: ['Finanças', 'Cada compra do cartão na fatura do mês certo.'],
 };
+/** o que não é com a gente, dito com carinho: "Ex bloqueado fica por sua conta." */
+const NOSSO = new Set(Object.keys(LUGAR));
 function lugares() {
-  const xs = (escolhas.length ? escolhas : ['dinheiro', 'academia', 'casa', 'viagem']).filter((id) => LUGAR[id]), vistos = new Set<string>();
-  el('core-titulo').lastElementChild!.textContent = xs.length === 1 ? 'pra isso.' : 'pra tudo isso.';
+  const nossas = escolhas.filter((id) => NOSSO.has(id)), resto = escolhas.filter((id) => !NOSSO.has(id));
+  const xs = nossas.length ? nossas : ['dinheiro', 'academia', 'casa', 'viagem'], vistos = new Set<string>();
+  el('core-titulo').lastElementChild!.textContent = !nossas.length ? 'pro resto da vida.' : resto.length ? 'pra quase tudo isso.' : xs.length === 1 ? 'pra isso.' : 'pra tudo isso.';
+  const nomes = resto.map((id) => motor.textos(DADOS, 'meu2027', { escolhas: [id] }).frase.replace(/^Meu 2027 vai ter /, '').replace(/\.$/, ''));
+  el('sua-conta').hidden = !resto.length;
+  el('sua-conta').textContent = resto.length ? `${nomes.join(' e ').replace(/^./, (x) => x.toUpperCase())} ${resto.length > 1 ? 'ficam' : 'fica'} por sua conta.` : '';
   el('lugares').replaceChildren(...xs.filter((id) => !vistos.has(LUGAR[id][0]) && vistos.add(LUGAR[id][0])).map((id) => {
     const li = document.createElement('li'), i = document.createElement('i'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
     i.style.setProperty('--i', String(indice(id))); i.style.setProperty('--n', String(desejos.length));

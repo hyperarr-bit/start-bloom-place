@@ -194,18 +194,21 @@ const stripeFalso = {
 };
 /** as visitas: "hoje" (antes de 26/12), "27" e "19" (o termômetro), "anonovo", "natal" (até 25/12) */
 type Visita = "hoje" | "27" | "19" | "anonovo" | "natal";
-async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: boolean } = {}) {
+/** apaga tudo que o navegador guardou (o que o Instagram faz com a página viva) */
+const apagarTudo = () => {
+  localStorage.clear(); sessionStorage.clear();
+  for (const c of document.cookie.split(";")) { const n = c.split("=")[0].trim(); if (n) document.cookie = `${n}=; Max-Age=0; Path=/`; }
+};
+async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: boolean; volta?: { pi: string; status: string } } = {}) {
   await dormir(20);
   (await import("@/landing/stripe-checkout"))._zerar();
   (await import("@/landing/pos-compra-app"))._zerarPosCompra();
   vi.resetModules();
   if (o.outraAba) sessionStorage.clear();
-  else if (!o.recarga) {
-    localStorage.clear(); sessionStorage.clear();
-    for (const c of document.cookie.split(";")) { const n = c.split("=")[0].trim(); if (n) document.cookie = `${n}=; Max-Age=0; Path=/`; }
-  }
+  else if (!o.recarga) apagarTudo();
   usarUa(IPHONE);
-  window.history.replaceState(null, "", visita === "anonovo" ? "/organizar?ano-novo=1&utm_campaign=anonovo&fbclid=abc" : visita === "natal" ? "/organizar?natal=1&fbclid=abc" : "/organizar?utm_content=c7&fbclid=abc");
+  const url = visita === "anonovo" ? "/organizar?ano-novo=1&utm_campaign=anonovo&fbclid=abc" : visita === "natal" ? "/organizar?natal=1&fbclid=abc" : "/organizar?utm_content=c7&fbclid=abc";
+  window.history.replaceState(null, "", o.volta ? `${url}&payment_intent=${o.volta.pi}&payment_intent_client_secret=${o.volta.pi}_secret_abc&redirect_status=${o.volta.status}` : url);
   (window as unknown as { __eventosLanding?: Ev[] }).__eventosLanding = [];
   criadas = [];
   fbq = vi.fn();
@@ -420,6 +423,139 @@ describe("o Pix guardado na virada", { timeout: 180000 }, () => {
   });
 });
 
+/* ───────── 5b. o que o revisor de fora achou (22/12) ───────── */
+describe("o Instagram apaga o armazenamento com a página viva", { timeout: 120000 }, () => {
+  it("no termômetro (27,90 e 19,90): ao sair da página o aparelho volta pro localStorage e pro cookie; a recarga cai no MESMO preço. Fora dele, como sempre: nada é regravado", async () => {
+    for (const visita of ["27", "19", "hoje", "anonovo"] as const) {
+      await abrirPagina(visita);
+      const id = localStorage.getItem("landing-device-id")!;
+      expect(id, visita).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+      apagarTudo();
+      expect(document.cookie).not.toContain(id);
+      window.dispatchEvent(new Event("pagehide"));
+      if (visita === "27" || visita === "19") {
+        expect(localStorage.getItem("landing-device-id"), visita).toBe(id);
+        expect(document.cookie, visita).toContain(`landing_device_id=${id}`);
+      } else expect(localStorage.getItem("landing-device-id"), visita).not.toBe(id);
+    }
+    // e o <head> da recarga sorteia pelo id que voltou: o de 19,90 segue a 19,90
+    expect(rodar("/organizar", { id: ID_19 }).L!.preco_org).toBe("1990");
+    expect(rodar("/organizar", { cookie: `landing_device_id=${ID_19}` }).L!.preco_org).toBe("1990");
+  });
+});
+
+describe("o Pix de 19,90 ainda vivo com a página de 27,90 aberta", { timeout: 120000 }, () => {
+  it("nada aparece, a página pergunta em silêncio (uma falha de rede no meio não para) e, quando ela paga, vira o 'Pronto!' sem recarregar", async () => {
+    zerarSrv();
+    await abrirPagina("hoje");
+    await gerarPix();
+    await paginaSumiu();
+    const status = api.status;
+    let perguntas = 0;
+    // a 1ª diz "esperando"; a 2ª cai (a rede do celular acordando na volta do banco); as outras respondem
+    api.status = async (c) => { perguntas++; if (perguntas === 2) throw new Error("rede"); return status(c); };
+    try {
+      await abrirPagina("27", { outraAba: true });
+      await vi.waitFor(() => { if (perguntas < 1) throw new Error("não perguntou"); }, { timeout: 30000, interval: 20 });
+      await dormir(100);
+      expect(faixaPix()).toBeNull();
+      expect(sessionStorage.getItem("vintesete-stripe-ref")).toBeNull(); // o pedido velho não entra na aba
+      document.dispatchEvent(new Event("visibilitychange")); // voltou do banco: a pergunta que cai
+      await vi.waitFor(() => { if (perguntas < 2) throw new Error("não perguntou na volta"); }, { timeout: 30000, interval: 20 });
+      expect(document.querySelector('[data-testid="landing-ja-tem"]')).toBeNull();
+      [...srv.pis.values()][0].status = "succeeded";
+      await vi.waitFor(() => { if (!document.querySelector('[data-testid="pos-tela-cheia"] [data-testid="pos-compra"]')) throw new Error("sem o pronto"); }, { timeout: 30000, interval: 50 });
+      expect(document.querySelector('#lp-card [data-testid="landing-ja-tem"]')).not.toBeNull();
+      expect(eventos().filter((e) => e.nome === "landing_stripe_volta").map((e) => [e.estado, e.outro_preco, e.depois_de_esperar])).toEqual([["esperando", true, undefined], ["pago", true, true]]);
+      expect(srv.pis.size).toBe(1); // nenhum pedido novo nasceu
+    } finally { api.status = status; }
+  });
+  it("venceu sem pagar: para de perguntar; e o toque em Pagar (pedido novo de 27,90) também para", async () => {
+    const status = api.status;
+    for (const caso of ["venceu", "pagar"] as const) {
+      zerarSrv();
+      await abrirPagina("hoje");
+      await gerarPix();
+      const velho = [...srv.pis.values()][0];
+      await paginaSumiu();
+      const perguntas: string[] = [];
+      api.status = async (c) => { perguntas.push(c.pi); return status(c); };
+      try {
+        await abrirPagina("27", { outraAba: true });
+        await vi.waitFor(() => { if (!perguntas.length) throw new Error("não perguntou"); }, { timeout: 30000, interval: 20 });
+        await dormir(100);
+        if (caso === "venceu") {
+          velho.status = "requires_payment_method";
+          document.dispatchEvent(new Event("visibilitychange"));
+          await vi.waitFor(() => { if (!eventos().some((e) => e.nome === "landing_stripe_volta" && e.estado === "vencido")) throw new Error("não venceu"); }, { timeout: 30000, interval: 20 });
+        } else {
+          await abrirCamada();
+          expect(sp(pagar().textContent)).toBe("Gerar Pix de R$ 27,90");
+        }
+        const antes = perguntas.filter((p) => p === velho.id).length;
+        document.dispatchEvent(new Event("visibilitychange"));
+        await dormir(5600); // mais que uma volta do relógio de 5 s
+        expect(perguntas.filter((p) => p === velho.id).length, caso).toBe(antes);
+      } finally { api.status = status; }
+    }
+  });
+});
+
+describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 240000 }, () => {
+  // [de que página saiu, em que página voltou, valor, linha, começo da ref]
+  const travessias = [["hoje", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["19", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["natal", "27", 2790, "p2027", /^natal-/], ["natal", "anonovo", 2790, "p2027", /^natal-/], ["anonovo", "27", 2790, "p2027", /^anonovo-/], ["27", "27", 2790, "p2027", /^vintesete-/]] as const;
+  const sairProBanco = async (de: Visita) => {
+    zerarSrv();
+    await abrirPagina(de);
+    await abrirCamada();
+    const pi = [...srv.pis.values()].at(-1)!;
+    await paginaSumiu();
+    return pi;
+  };
+  it("aprovado: a página reconhece o pedido da SAÍDA e mostra o pago, com o Purchase no valor dele", async () => {
+    for (const [de, para, valor, linha, ref] of travessias) {
+      const pi = await sairProBanco(de), nome = `${de} → ${para}`;
+      expect(pi, nome).toMatchObject({ amount: valor, pagina: linha, ref: expect.stringMatching(ref) });
+      pi.status = "succeeded";
+      await abrirPagina(para, { recarga: true, volta: { pi: pi.id, status: "succeeded" } });
+      await esperarPago();
+      expect(location.search, nome).not.toContain("payment_intent");
+      expect(fbq, nome).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: valor / 100 }), { eventID: pi.id });
+      expect(srv.pis.size, nome).toBe(1);
+    }
+  });
+  it("recusado: o formulário volta no MESMO pedido, com o preço dele, e deixa pagar — também se ela fechar e tocar em Pagar de novo", async () => {
+    for (const [de, para, valor, linha] of travessias) {
+      const pi = await sairProBanco(de), nome = `${de} → ${para}`, preco = `Pagar R$ ${valor === 1990 ? "19,90" : "27,90"}`;
+      await abrirPagina(para, { recarga: true, volta: { pi: pi.id, status: "failed" } });
+      const pronto = () => vi.waitFor(() => { if (!document.querySelector('[data-testid="pe-falso"]') || !pagar() || pagar().hasAttribute("aria-disabled")) throw new Error("sem PE"); }, { timeout: 30000, interval: 20 });
+      await pronto();
+      expect(sp(document.querySelector("#oc")!.textContent), nome).toContain("O banco não aprovou.");
+      expect(sp(pagar().textContent), nome).toBe(preco);
+      (document.querySelector("#oc-x") as HTMLElement).click();
+      await vi.waitFor(() => { if (!(document.getElementById("oc") as HTMLElement).hidden) throw new Error("não fechou"); }, { timeout: 30000, interval: 20 });
+      campo().value = "ana@exemplo.com"; campo().dispatchEvent(new Event("input"));
+      (document.getElementById("lp-pagar") as HTMLButtonElement).click();
+      await vi.waitFor(() => { if ((document.getElementById("oc") as HTMLElement).hidden) throw new Error("não reabriu"); }, { timeout: 30000, interval: 20 });
+      await pronto();
+      if (sp(pagar().textContent) !== preco) (document.querySelector('[data-metodo="card"]') as HTMLButtonElement).click();
+      expect(sp(pagar().textContent), nome).toBe(preco);
+      pagar().click();
+      await esperarPago();
+      expect([...srv.pis.values()], nome).toEqual([expect.objectContaining({ id: pi.id, amount: valor, pagina: linha, status: "succeeded" })]);
+      expect(criadas.every((c) => c.ref === pi.ref && c.pagina === linha), nome).toBe(true);
+    }
+  });
+  it("sem nada guardado na aba (outro navegador): como sempre, 'Pagamento recebido?' — e o próximo pedido é o da página", async () => {
+    const pi = await sairProBanco("hoje");
+    pi.status = "succeeded";
+    await abrirPagina("27", { volta: { pi: pi.id, status: "succeeded" } });
+    await vi.waitFor(() => { if (!/recebido/i.test(document.querySelector("#oc")?.textContent ?? "")) throw new Error("sem a tela"); }, { timeout: 30000, interval: 20 });
+    expect(document.querySelector('[data-testid="oferta-pago"]')).toBeNull();
+    expect(doFbq("Purchase")).toHaveLength(0);
+  });
+});
+
 /* ───────── 6. as outras páginas do vitalício ───────── */
 describe("/tudo, /planner e /dia: 27,90 pela mesma linha do servidor", { timeout: 60000 }, () => {
   const paginas = [["tudo", "mountPayment"], ["planner", "mountPayment"], ["dia", "openPayment"]] as const;
@@ -438,6 +574,27 @@ describe("/tudo, /planner e /dia: 27,90 pela mesma linha do servidor", { timeout
         expect(OFERTAS_STRIPE[String(o.pagina)].centavos, nome).toBe(o.precoCentavos); // o valor que o servidor cobra = o da página
         expect(o.storagePrefix, nome).toBe(nome === "dia" ? "dia27-qa" : "tudo27-qa");
       } finally { vi.doUnmock("@/landing/stripe-checkout"); }
+    }
+  });
+  it("na publicação: quem tinha um pedido de 19,90 nesta aba (chaves velhas) recebe um pedido NOVO de 2790; o velho não é tocado", async () => {
+    for (const [nome, abre] of paginas) {
+      await dormir(20);
+      vi.resetModules();
+      sessionStorage.clear(); criadas = []; zerarSrv();
+      for (const a of ["data-oferta", "data-topo", "data-cedo"]) document.documentElement.removeAttribute(a);
+      const antiga = nome === "dia" ? "dia-qa" : "tudo-qa", velha = "0f0f0f0f-1111-4222-8333-444455556666";
+      sessionStorage.setItem(`${antiga}-stripe-ref`, velha);
+      sessionStorage.setItem(`${antiga}-stripe-pi`, JSON.stringify({ ref: velha, pi: "pi_velho" }));
+      srv.pis.set("pi_velho", { id: "pi_velho", ref: velha, pagina: nome === "dia" ? "dia" : "tudo", amount: 1990, status: "requires_action", pix: true });
+      document.body.innerHTML = '<div id="aqui"></div>';
+      Object.assign(window as unknown as Record<string, unknown>, { __ofertaApi: api, __stripeFalso: stripeFalso });
+      const m = (nome === "tudo" ? await import("@/tudo/payment") : nome === "planner" ? await import("@/planner/payment") : await import("@/dia/payment")) as unknown as Record<string, (el?: HTMLElement) => Promise<void>>;
+      await m[abre](nome === "dia" ? undefined : document.getElementById("aqui")!);
+      await vi.waitFor(() => { if (!criadas.length) throw new Error("sem pedido"); }, { timeout: 30000, interval: 20 });
+      expect(criadas.every((c) => c.pagina === "p2027" && c.pi !== "pi_velho" && String(c.ref).startsWith(`${nome}-`)), nome).toBe(true);
+      expect([...srv.pis.values()].map((x) => [x.pagina, x.amount]), nome).toEqual([[nome === "dia" ? "dia" : "tudo", 1990], ["p2027", 2790]]);
+      expect(sessionStorage.getItem(`${antiga}-stripe-ref`), nome).toBe(velha);
+      (await import("@/landing/stripe-checkout"))._zerar();
     }
   });
   it("nenhum 19,90 no texto das 3 (nem na descrição); o preço à vista é 27,90 e a âncora segue 97,90", () => {

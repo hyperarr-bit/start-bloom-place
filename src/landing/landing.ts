@@ -1174,7 +1174,9 @@ const salvar = (novo: Partial<EstadoLanding>) => {
 /* r3 (pix 2): o navegador do Instagram zera o localStorage com a página viva (~5 s depois da chegada). O heap segura a
  * página, mas uma recarga depois disso voltava pra oferta. A cada volta pra aba (e a cada render do v2) a chave é re-semeada. */
 const reSemear = () => {
-  if (LPO_ATIVO) fixarAparelho(aparelho); // 06/11: com o A/B da /oferta ativo, o id zerado voltaria sorteado de novo (a pessoa contaria 2× e poderia trocar de braço)
+  // 06/11: com o A/B da /oferta ativo, o id zerado voltaria sorteado de novo (a pessoa contaria 2× e poderia trocar de braço)
+  // 22/12 (revisor, MÉDIA): o mesmo no termômetro do /organizar — sem isto, quem viu R$ 19,90 recarregava e via R$ 27,90, com outro Pix
+  if (LPO_ATIVO || w.__landing?.preco_org_termometro === true) fixarAparelho(aparelho);
   if (!V2 || (estado.fase !== "qr" && estado.fase !== "pago")) return; // só onde há dinheiro em jogo (a conta pronta já vive no marcador)
   try { if (localStorage.getItem(CHAVE_ESTADO) === null) localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado)); } catch { /* sem storage */ }
 };
@@ -2597,15 +2599,28 @@ const eventoOrganizar: typeof evento = (nome, dados) => {
   if (nome === "landing_stripe_pagar") guardarEmailPagando();
   if (nome === "landing_stripe_pago") { try { aoPagarStripeOrg(); } catch { /* o Purchase vem logo depois: nada aqui pode impedir */ } }
 };
+/** 22/12 (revisor): o pedido que o checkout desta página abre — o preço, a linha do servidor e o prefixo das chaves na aba. É sempre o da
+ *  página, menos na volta do banco (3DS) que atravessou uma troca de preço (saiu às 23h58 a 19,90, voltou às 00h01 numa página de 27,90):
+ *  aí vale o pedido da SAÍDA, senão o cartão aprovado virava "Pagamento recebido?" e o recusado ficava preso no erro. */
+const pedidoOrg: { prefixo: string; pagina: "organizar" | "p2027"; centavos: number } = { prefixo: PREFIXO_ORG, pagina: PAGINA_ORG, centavos: PRECO_ORG_CENTAVOS };
+function pedidoDaVoltaDoBanco(pi: string): void {
+  for (const prefixo of ["organizar", "natal", "vintesete", "anonovo"]) {
+    let guardado: unknown = null;
+    try { guardado = (JSON.parse(sessionStorage.getItem(`${prefixo}-stripe-pi`) || "null") as { pi?: unknown } | null)?.pi; } catch { /* sem storage: fica o da página */ }
+    if (guardado !== pi) continue;
+    Object.assign(pedidoOrg, prefixo === "organizar" ? { prefixo, pagina: "organizar", centavos: 1990 } : { prefixo, pagina: "p2027", centavos: 2790 });
+    return;
+  }
+}
 /** 22/11 (ORGANIZAR_STRIPE): as opções do checkout Stripe do /organizar — só 27,90, Pix marcado + cartão à vista (sem parcelas, sem CPF),
  *  o Pix "copiar primeiro" no Android e a medição da carteira (Apple/Google Pay — só mede, nada aparece). Sem presente, sem indique. */
 const opcoesOrganizar = () => ({
-  pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: PRECO_ORG_CENTAVOS, pagina: PAGINA_ORG, storagePrefix: PREFIXO_ORG, parcelasMax: 1, pedeCpf: false,
-  ...(A_27 ? { prefixoRef: PREFIXO_ORG } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); 22/12: "vintesete-" e "anonovo-"; a 19,90, a ref de sempre
+  pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: pedidoOrg.centavos, pagina: pedidoOrg.pagina, storagePrefix: pedidoOrg.prefixo, parcelasMax: 1, pedeCpf: false,
+  ...(pedidoOrg.pagina === "p2027" ? { prefixoRef: pedidoOrg.prefixo } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); 22/12: "vintesete-" e "anonovo-"; a 19,90, a ref de sempre
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
   evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
-  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(A_27 ? { ...p, pagina: PAGINA_ORG } : p), // 14/12: o de 27,90 leva a página
+  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(pedidoOrg.pagina === "p2027" ? { ...p, pagina: pedidoOrg.pagina } : p), // 14/12: o de 27,90 leva a página
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
  *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na
@@ -2646,6 +2661,7 @@ if (ORG_STRIPE) {
       history.replaceState(history.state, "", `${limpa.pathname}${limpa.search}${limpa.hash}`);
     } catch { /* noop */ }
     const voltaDoBanco = { pi: String(BUSCA.get("payment_intent")), status: String(BUSCA.get("redirect_status")) };
+    pedidoDaVoltaDoBanco(voltaDoBanco.pi);
     void carregarStripeCheckout().then((m) => m.abrirCheckout({ ...opcoesOrganizar(), voltaDoBanco }));
   }
   // rodada 3: a falha do pré-carregamento não vira erro solto ("Unhandled Promise Rejection"); o toque em Pagar pede de novo e mostra o aviso
@@ -3070,8 +3086,16 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
   if (v.outroPreco) {
     // 14/12: o Pix guardado é do outro preço. Pago → a mesma volta de sempre ("Você já tem o CORE" + "Pronto!"). Qualquer outra coisa: a página
     // segue na oferta DESTA visita, sem faixa, sem semear o pedido na aba; o guardado fica (a visita do preço dele ainda o reconhece).
+    // 22/12 (revisor): ainda esperando → a página continua perguntando EM SILÊNCIO (a cada 5 s e na volta pra aba), senão quem gerou o Pix de
+    // 19,90 às 23h50 e pagou depois da virada via a página vender de novo. Só para se vencer; uma falha de rede no meio não para.
     if (primeira) evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: false, tem_email: !!v.ped.email, outro_preco: true });
-    if (e !== "pago") { pararVoltaPix(); return; }
+    else if (e === "pago" || e === "vencido") evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, depois_de_esperar: true, outro_preco: true });
+    if (e === "esperando" && primeira) {
+      v.timer = window.setInterval(() => { void conferirVoltaPix(false); }, 5000);
+      document.addEventListener("visibilitychange", aoVoltarAbaPix);
+      return;
+    }
+    if (e !== "pago") { if (primeira || e === "vencido") pararVoltaPix(); return; }
   } else if (primeira) {
     let mesmaAba = false; try { mesmaAba = sessionStorage.getItem(`${PREFIXO_ORG}-stripe-ref`) === v.ped.ref; } catch { /* sem storage */ }
     evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: mesmaAba, tem_email: !!v.ped.email });

@@ -2018,7 +2018,8 @@ T.meu2027 = {
     const lugares = (ls) =>
       guarda(DA_ESTANTE, 'desejos|' + chaveDe(M, z0, ls.map((x) => x.id).join()), () => {
         const gs = ls.map((x) => ({ id: x.id, g: x.g ? x.g() : so(x.imagem, x.tam) }));
-        return estante(M, gs, z0, 210, gs.length > 2 ? [gs.slice(2, 4), [...gs.slice(0, 2), ...gs.slice(4)]] : [gs]); // cada um fica na tábua em que caiu
+        const teto = gs.length === 1 ? Math.min(430, 240 / gs[0].g.tam) : gs.length === 2 ? 250 : 210; // sozinho, enche a tela
+        return estante(M, gs, z0, teto, gs.length > 2 ? [gs.slice(2, 4), [...gs.slice(0, 2), ...gs.slice(4)]] : [gs]); // cada um fica na tábua em que caiu
       });
     const u = t - quando[ult],
       E = lugares(xs),
@@ -2183,7 +2184,7 @@ export function roteiro(d) {
   }));
 }
 function textosDe(d, id, est) {
-  const fs = T[id].frases(d.mes, est || {}, d),
+  const fs = est && est.titulo ? [est.titulo] : T[id].frases(d.mes, est || {}, d), // titulo: só as peças do perfil do CORE usam
     i = ((((est && est.frase && est.frase[id]) || 0) % fs.length) + fs.length) % fs.length;
   return { frase: fs[i], linha: T[id].linha ? T[id].linha(d.mes, null, est, d) : null, opcoes: fs.length };
 }

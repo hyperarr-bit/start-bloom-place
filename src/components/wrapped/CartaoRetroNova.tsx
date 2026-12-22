@@ -17,12 +17,12 @@ export const MESES_CURTOS = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "A
  * e o novelo da abertura dela. Também é um objeto: igual no claro e no escuro.
  */
 const GRAFITE = { fundo: FUNDO, borda: BORDA, apoio: "#d6d0d8", titulo: "#fffdf8", x: "rgba(255,253,248,.55)", fundoDoX: "rgba(255,255,255,.06)", botao: "#fffdf8", letraDoBotao: "#16121c" };
-const CROCHE: typeof GRAFITE = {
+export const CROCHE: typeof GRAFITE = {
   fundo: "radial-gradient(90% 120% at 12% 0%, rgba(255,255,255,.5), rgba(255,255,255,0)), linear-gradient(172deg, #FBD9E1 0%, #F3BFCD 100%)",
   borda: "inset 0 0 0 1px rgba(42,40,46,.06)", apoio: "rgba(42,40,46,.75)", titulo: "#2A282E", x: "rgba(42,40,46,.65)", fundoDoX: "rgba(42,40,46,.07)", botao: "#2A282E", letraDoBotao: "#FBF4E8",
 };
 const NOVELO = "/retro/objetos/novelo.webp";
-const serifada = { fontFamily: "'Instrument Serif', Georgia, serif", fontStyle: "italic", fontWeight: 400, letterSpacing: "-.005em" } as const;
+export const serifada = { fontFamily: "'Instrument Serif', Georgia, serif", fontStyle: "italic", fontWeight: 400, letterSpacing: "-.005em" } as const;
 
 type Props = {
   /** nome do mês como a retrospectiva guarda ("Outubro") */

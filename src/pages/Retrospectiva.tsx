@@ -12,7 +12,7 @@ import { construirRetroMes, lerDadosDaVida, nomeDaPessoa, type Leitor, type Retr
 import { MonthlyWrapped } from "@/components/wrapped/MonthlyWrapped";
 import { CHAVE_RETRO_NOVA_ABERTA, marcarRetroNovaNoAparelho } from "@/lib/retro-aviso";
 import { CHAVE_DO_TEMA, lerTema, type TemaDaRetro } from "@/components/wrapped/temas";
-import { BORDA, FUNDO, INTER, MESES_CURTOS } from "@/components/wrapped/CartaoRetroNova";
+import { BORDA, CROCHE, FUNDO, INTER, MESES_CURTOS, serifada } from "@/components/wrapped/CartaoRetroNova";
 import { foilCss } from "@/components/wrapped/prancheta";
 import { Espiral, Fita, P3, creme, kicker, linho, relevo, serif, vinheta } from "@/components/wrapped/pecas-planner";
 
@@ -68,6 +68,14 @@ const RESUMO_DE = (r: RetroMes): string => {
 };
 
 const idDe = (r: RetroMes) => `${r.ano}-${r.mesIdx}`;
+
+/** (22/12) com a prateleira ligada, cada mês da lista é um pedaço dela: uma parede de cada cor e um objeto do que a pessoa
+ *  fez no mês. O mais novo é rosa com o novelo, como o cartão da Home. */
+const PAREDES_DA_LISTA = [["#FBD9E1", "#F3BFCD"], ["#FBE9BC", "#F1D48C"], ["#D6EAF8", "#AFD2EC"], ["#DCEBD5", "#B9D5B2"], ["#FCDFC8", "#F3BF9A"], ["#E7DEF7", "#CBB9EA"]];
+const objetoDoMes = (r: RetroMes): string => {
+  const v = r.vida, tem = [v && v.diasAtivos > 0 && "planta4", v && v.treinos > 0 && "halteres", v && v.livros.length > 0 && "livro_frente", r.financas && r.financas.txCount > 0 && "sacola1"].filter(Boolean) as string[];
+  return tem.length ? tem[r.mesIdx % tem.length] : "novelo";
+};
 
 /** (26/09, temas) o fundo da espera = o da capa do tema salvo (a espera emenda na capa sem piscar). */
 const FUNDO_DA_ESPERA: Record<TemaDaRetro, { fundo: string; spinner: string }> = {
@@ -358,7 +366,9 @@ const Retrospectiva = () => {
           // (02/11, dono: "em retrospectivas esse card ainda é o antigo") cada mês no visual NOVO — o mesmo grafite do
           // cartão da Home (CartaoRetroNova): selo "RETROSPECTIVA · OUT / 26", o mês grande, o resumo; o mais recente ganha
           // ", do seu jeito." em magenta. Sai a lombada do planner (linho, espiral, foil).
-          meses.map((r, i) => (
+          meses.map((r, i) => {
+            const croche = retroPrateleiraAtiva(r.ano, r.mesIdx), [claro, escuro] = PAREDES_DA_LISTA[i % PAREDES_DA_LISTA.length];
+            return (
             <motion.button
               key={idDe(r)}
               initial={{ opacity: 0, y: 10 }}
@@ -366,24 +376,26 @@ const Retrospectiva = () => {
               transition={{ delay: i * 0.05, duration: 0.35 }}
               onClick={() => abrir(r, "lista")}
               className="relative block w-full overflow-hidden text-left active:scale-[0.99] transition-transform"
-              style={{ borderRadius: 16, background: FUNDO, boxShadow: BORDA, fontFamily: INTER, WebkitFontSmoothing: "antialiased" }}
-              data-estilo="novo"
+              style={{ borderRadius: 16, background: croche ? `linear-gradient(172deg, ${claro} 0%, ${escuro} 100%)` : FUNDO, boxShadow: croche ? CROCHE.borda : BORDA, fontFamily: INTER, WebkitFontSmoothing: "antialiased" }}
+              data-estilo={croche ? "croche" : "novo"}
             >
               <span className="relative flex items-center gap-3" style={{ padding: "14px 14px 15px 18px" }}>
                 <span className="flex-1 min-w-0">
-                  <span className="block" style={{ color: "#d6d0d8", fontSize: 9.5, letterSpacing: ".1em", fontWeight: 800 }}>
+                  <span className="block whitespace-nowrap" style={{ color: croche ? CROCHE.apoio : "#d6d0d8", fontSize: 9.5, letterSpacing: ".1em", fontWeight: 800 }}>
                     RETROSPECTIVA · {MESES_CURTOS[r.mesIdx] ?? ""} / {String(r.ano).slice(-2)}
                   </span>
                   <span className="block" style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.1, marginTop: 4, whiteSpace: "nowrap" }}>
-                    <span style={{ color: "#fffdf8" }}>{r.mes}</span>
-                    {i === 0 && <span style={{ color: "#db2777" }}>, do seu jeito.</span>}
+                    <span style={{ color: croche ? CROCHE.titulo : "#fffdf8" }}>{r.mes}</span>
+                    {i === 0 && (croche ? <span className="block" style={{ ...serifada, color: CROCHE.titulo, fontSize: 27, lineHeight: 1 }}>virou crochê.</span> : <span style={{ color: "#db2777" }}>, do seu jeito.</span>)}
                   </span>
-                  <span className="block truncate" style={{ fontSize: 12, color: "rgba(255,253,248,.6)", marginTop: 4 }}>{RESUMO_DE(r)}</span>
+                  <span className="block truncate" style={{ fontSize: 12, color: croche ? CROCHE.apoio : "rgba(255,253,248,.6)", marginTop: 4 }}>{RESUMO_DE(r)}</span>
                 </span>
-                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: "#d6d0d8" }} />
+                {croche && <img src={`/retro/objetos/${i === 0 ? "novelo" : objetoDoMes(r)}.webp`} alt="" aria-hidden className="shrink-0 object-contain" style={i === 0 ? { width: "clamp(60px, calc(100vw - 298px), 92px)", height: 88, margin: "-6px -4px -6px -8px" } : { width: 62, height: 58, margin: "-4px -4px -4px -8px" }} />}
+                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: croche ? CROCHE.apoio : "#d6d0d8" }} />
               </span>
             </motion.button>
-          ))
+            );
+          })
         )}
 
         {meses.length > 0 && (

@@ -176,7 +176,7 @@ describe("as duas portas", () => {
 
 describe("a página", () => {
   const prateleira = () => screen.findByTestId("retro-prateleira", undefined, { timeout: 4000 });
-  const lista = () => [...document.querySelectorAll('button[data-estilo="novo"]')].map((b) => /RETROSPECTIVA · (\w{3})/.exec(b.textContent ?? "")![1]);
+  const lista = () => [...document.querySelectorAll("button[data-estilo]")].map((b) => /RETROSPECTIVA · (\w{3})/.exec(b.textContent ?? "")![1]);
   const abriu = () => vi.mocked(trackEvent).mock.calls.filter(([n]) => n === "wrapped_open").map(([, d]) => d as Record<string, unknown>);
 
   it("31/12, ligada: o aviso abre dezembro na prateleira, e ele é o primeiro da lista", async () => {
@@ -187,6 +187,9 @@ describe("a página", () => {
     expect(abriu()).toEqual([expect.objectContaining({ month: "Dezembro", origem: "notif", versao: "prateleira" })]);
     fireEvent.click(screen.getByTestId("retro-fechar"));
     await waitFor(() => expect(lista()).toEqual(["DEZ", "NOV", "OUT"]));
+    // de outubro em diante, a lista também é de crochê, e o mais novo leva a frase do cartão da Home
+    expect([...document.querySelectorAll("button[data-estilo]")].map((b) => b.getAttribute("data-estilo"))).toEqual(["croche", "croche", "croche"]);
+    expect(document.querySelector("button[data-estilo]")!.textContent).toContain("Dezembrovirou crochê.");
     expect(document.body.textContent).toContain("A retrospectiva do mês fica pronta no dia 1º. Te avisamos quando chegar.");
   });
   it("31/12, desligada: dezembro não existe ainda, nem pelo endereço", () => {
@@ -195,6 +198,8 @@ describe("a página", () => {
     render(tela(<Retrospectiva />, "/retrospectiva?mes=Dezembro"));
     expect(lista()).toEqual(["NOV", "OUT"]);
     expect(screen.queryByTestId("retro-prateleira")).toBeNull();
+    expect(document.querySelector('button[data-estilo="croche"]')).toBeNull();
+    expect(document.querySelector("button[data-estilo]")!.textContent).toContain("Novembro, do seu jeito.");
     expect(document.body.textContent).toContain("A retrospectiva do mês fica pronta no dia 1º.");
   });
   it("30/12: ninguém vê dezembro; com a chave ligada a lista diz o dia certo", () => {
@@ -221,7 +226,7 @@ describe("a página", () => {
     fireEvent.click(screen.getByTestId("retro-fechar"));
     await waitFor(() => expect(lista()[0]).toBe("DEZ"));
     vi.setSystemTime(em(2027, 1, 1, 9));
-    fireEvent.click(document.querySelector('button[data-estilo="novo"]')!);
+    fireEvent.click(document.querySelector("button[data-estilo]")!);
     await prateleira();
     expect(dados().mes.financas.dias).toContain(31);
   });

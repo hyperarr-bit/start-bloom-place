@@ -61,6 +61,7 @@ import { registrarAvaliacaoTesteDia2Remoto } from "@/lib/avaliacao-teste-dia2";
 import { registrarDegrau2Remoto, registrarMotivosRemoto } from "@/lib/mensal-degraus";
 import { registrarConstruiuRemoto } from "@/lib/construiu-ab";
 import { registrarRetroOutubroRemoto } from "@/lib/retro-outubro";
+import { registrarPrateleiraRemota } from "@/components/compartilhar/prateleira/chave";
 import { registrarHomeNovaRemoto } from "@/lib/home-nova";
 import { registrarFluxoEnxutoRemoto } from "@/lib/fluxo-enxuto";
 import { registrarAbasRemoto } from "@/lib/abas-caderno";
@@ -95,6 +96,7 @@ const registrarChavesDasOfferings = (offerings: unknown): void => {
     registrarAvaliacaoTesteDia2Remoto, // 1.0.18: `avaliacao_teste_dia2` (on|off, padrão off) — pedir nota também pro teste que voltou no dia 2 (lib/avaliacao-teste-dia2)
     registrarDegrau2Remoto, // 1.0.18: `recusa_degrau2` (on|off, padrão off) — o 2º degrau da recusa, mensal 19,90 (lib/mensal-degraus)
     registrarRetroOutubroRemoto, // 23/10: `retro_outubro` (on|off, padrão off) — a retrospectiva de outubro em cards animados, a partir de 01/11 (lib/retro-outubro)
+    registrarPrateleiraRemota, // 22/12: `retro_prateleira` (on|off, padrão off) — a retrospectiva prateleira, no lugar da tela cheia (compartilhar/prateleira/chave)
     registrarHomeNovaRemoto, // 1.0.19: `home_nova` (off|admin|on|ab|novas|novas+admin; sem a chave = padrão: app "novas+admin", site "off") — a Home do carrossel do dia (lib/home-nova)
     registrarSkanTrialSdkRemoto, // 1.0.19 (varredura 26/10): `skan_trial_sdk` (on|off, padrão off) — o StartTrial pelo SDK da Meta no iPhone (lib/skan-trial-sdk)
     registrarMetaCompraSdkRemoto, // 14/11: `meta_compra_sdk` (on|off, padrão on) — o Purchase pelo SDK da Meta no iPhone, compra paga do paywall sem teste (lib/meta-compra-sdk-ios)

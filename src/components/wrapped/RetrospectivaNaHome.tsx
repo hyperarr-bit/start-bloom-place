@@ -7,6 +7,7 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { trackEvent } from "@/lib/analytics";
 import { construirRetroMes, mesAnterior, type Leitor } from "@/lib/retrospectiva";
 import { retroNovaAtiva } from "@/lib/retro-outubro";
+import { retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
 import { CartaoRetroNova } from "./CartaoRetroNova";
 import { FOIL, foilCss } from "./prancheta";
 import { Espiral, Lacre, P3, creme, kicker, linho, relevo, serif, vinheta } from "./pecas-planner";
@@ -64,9 +65,11 @@ export const RetrospectivaNaHome = ({ agora: agoraFixo }: { agora?: Date }) => {
   const abrir = () => navigate(`/retrospectiva?mes=${encodeURIComponent(retro.mes)}&origem=home`);
 
   // 02/11: com a retrospectiva nova ligada pro mês, o cartão ganha a cara dela (CartaoRetroNova) — o de planner ficou pros meses da antiga
-  if (retroNovaAtiva(retro.ano, retro.mesIdx)) {
+  // (22/12) com a prateleira ligada, a mesma peça em crochê
+  const croche = retroPrateleiraAtiva(retro.ano, retro.mesIdx, agora);
+  if (croche || retroNovaAtiva(retro.ano, retro.mesIdx)) {
     return (
-      <CartaoRetroNova mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx} onAbrir={abrir}
+      <CartaoRetroNova croche={croche} mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx} onAbrir={abrir}
         onFechar={() => { trackEvent("wrapped_dismiss", { month: retro.mes, origem: "home" }); setDispensada(id); }} />
     );
   }

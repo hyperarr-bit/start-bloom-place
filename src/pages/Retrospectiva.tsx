@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { forcaRetroOutubro, guardarForcaRetroOutubro, PARAM_QA_RETRO, RETRO_OUTUBRO, retroNovaAtiva } from "@/lib/retro-outubro";
+import { forcaPrateleira, FUNDO_DA_PRATELEIRA, guardarForcaPrateleira, prateleiraLigada, retroPrateleiraAtiva, VALOR_QA_PRATELEIRA } from "@/components/compartilhar/prateleira/chave";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useVoltarDaSubpagina } from "@/lib/volta-da-demo";
 import { motion } from "framer-motion";
@@ -39,6 +40,13 @@ import { Espiral, Fita, P3, creme, kicker, linho, relevo, serif, vinheta } from 
  * QA: `/retrospectiva?retro=outubro` liga neste navegador e abre direto (com os dados até hoje).
  */
 const RetroOutubro = lazy(() => import("@/components/compartilhar/RetroOutubro"));
+
+/**
+ * (22/12) A RETROSPECTIVA PRATELEIRA (um objeto animado por tela), atrás da chave `retro_prateleira` — DESLIGADA
+ * (compartilhar/prateleira/chave.ts). Ligada, vale de outubro/2026 em diante, no lugar da de hoje; sem dado no mês fica a
+ * de hoje. QA: `/retrospectiva?retro=prateleira` liga neste navegador e abre o mês corrente (com os dados até hoje).
+ */
+const RetroPrateleira = lazy(() => import("@/components/compartilhar/RetroPrateleira"));
 
 /** "1 livros" é o tipo de detalhe que faz o app parecer feito às pressas. */
 const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
@@ -108,6 +116,11 @@ const Retrospectiva = () => {
   const [qaOutubro, setQaOutubro] = useState(() => {
     guardarForcaRetroOutubro(params);
     return params.get(PARAM_QA_RETRO) === "outubro" && forcaRetroOutubro() === "on";
+  });
+  // (22/12) `?retro=prateleira` (QA, só na web): o mês do endereço, se já fechou; senão, o mês corrente direto
+  const [qaPrateleira, setQaPrateleira] = useState(() => {
+    guardarForcaPrateleira(params);
+    return params.get(PARAM_QA_RETRO) === VALOR_QA_PRATELEIRA && forcaPrateleira() === "on" && !mesPedido;
   });
   const lerRetro = useMemo(() => (chave: string) => get<unknown>(chave, undefined), [get]);
 
@@ -184,6 +197,17 @@ const Retrospectiva = () => {
     if (!pedidoEncerrado && !doPedido && (loaded || desistiu)) setPedidoEncerrado(true);
   }, [pedidoEncerrado, doPedido, loaded, desistiu]);
 
+  // (22/12) prateleira ou a de hoje? A escolha vale a abertura inteira: a loja respondendo com a retrospectiva aberta não
+  // troca uma pela outra no meio. Fechou, a próxima abertura escolhe de novo.
+  const escolhida = useRef<{ id: string; prateleira: boolean } | null>(null);
+  const ehPrateleira = useCallback((r: RetroMes): boolean => {
+    if (escolhida.current?.id !== idDe(r)) escolhida.current = { id: idDe(r), prateleira: retroPrateleiraAtiva(r.ano, r.mesIdx) };
+    return escolhida.current.prateleira;
+  }, []);
+  const comVersao = useCallback((r: RetroMes) => (ehPrateleira(r) ? { versao: "prateleira" } : {}), [ehPrateleira]);
+  // o motor do desenho pode vir do site (prateleira/carregar-motor.ts): pergunta já, enquanto a pessoa escolhe o mês
+  useEffect(() => { if (prateleiraLigada()) void import("@/components/compartilhar/prateleira/carregar-motor").then((m) => m.carregarMotor(), () => undefined); }, []);
+
   // (26/09) quem abria pela notificação não gerava wrapped_open — o funil da
   // notificação não tinha o passo "abriu".
   const contouPedido = useRef(false);
@@ -191,11 +215,11 @@ const Retrospectiva = () => {
     if (!doPedido || contouPedido.current) return;
     contouPedido.current = true;
     // (26/09, temas) com o tema salvo: quem abre em qual pele
-    trackEvent("wrapped_open", { month: doPedido.mes, origem: params.get("origem") || "notif", tema: lerTema(getRef.current<unknown>(CHAVE_DO_TEMA, null)) });
-  }, [doPedido, params]);
+    trackEvent("wrapped_open", { month: doPedido.mes, origem: params.get("origem") || "notif", tema: lerTema(getRef.current<unknown>(CHAVE_DO_TEMA, null)), ...comVersao(doPedido) });
+  }, [doPedido, params, comVersao]);
 
   const abrir = (r: RetroMes, origem: string) => {
-    trackEvent("wrapped_open", { month: r.mes, origem, tema: lerTema(get<unknown>(CHAVE_DO_TEMA, null)) });
+    trackEvent("wrapped_open", { month: r.mes, origem, tema: lerTema(get<unknown>(CHAVE_DO_TEMA, null)), ...comVersao(r) });
     setPedidoEncerrado(true);
     setAbertoId(idDe(r));
   };
@@ -227,27 +251,57 @@ const Retrospectiva = () => {
     );
   }
 
+  if (qaPrateleira) {
+    const hoje = new Date();
+    const sair = () => setQaPrateleira(false);
+    return (
+      <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: FUNDO_DA_PRATELEIRA }} />}>
+        <RetroPrateleira
+          ler={lerRetro}
+          ano={hoje.getFullYear()}
+          mesIdx={hoje.getMonth()}
+          chegando={!loaded}
+          onClose={sair}
+          onProximoPasso={(rota) => navigate(rota, { replace: true })}
+          reserva={
+            <div className="fixed inset-0 z-[400] grid place-items-center text-center px-8" style={{ background: FUNDO_DA_PRATELEIRA, color: "#2A282E" }}>
+              <div>
+                <p className="text-base font-bold">Este mês ainda não tem registro nesta conta.</p>
+                <button onClick={sair} className="mt-5 rounded-full font-bold px-6 py-2.5 text-sm" style={{ background: "#2A282E", color: "#FBF4E8" }}>Voltar</button>
+              </div>
+            </div>
+          }
+        />
+      </Suspense>
+    );
+  }
+
   if (aberto) {
     const fechar = () => {
+      escolhida.current = null;
       setPedidoEncerrado(true);
       setAbertoId(null);
     };
     const antiga = <MonthlyWrapped retro={aberto} nome={nome} onClose={fechar} />;
     // outubro/2026 em diante, com a chave ligada (e o mês acabado): os cards animados do mês ABERTO
-    if (retroNovaAtiva(aberto.ano, aberto.mesIdx)) {
-      return (
-        <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: "#0e0e11" }} />}>
-          <MarcaRetroNovaAberta />
-          <RetroOutubro ler={lerRetro} ano={aberto.ano} mesIdx={aberto.mesIdx} onClose={fechar} semDados={antiga} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
-        </Suspense>
-      );
-    }
-    return antiga;
+    const deHoje = retroNovaAtiva(aberto.ano, aberto.mesIdx) ? (
+      <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: "#0e0e11" }} />}>
+        <MarcaRetroNovaAberta />
+        <RetroOutubro ler={lerRetro} ano={aberto.ano} mesIdx={aberto.mesIdx} onClose={fechar} semDados={antiga} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
+      </Suspense>
+    ) : antiga;
+    if (!ehPrateleira(aberto)) return deHoje;
+    return (
+      <Suspense fallback={<div className="fixed inset-0 z-[400]" style={{ background: FUNDO_DA_PRATELEIRA }} />}>
+        <MarcaRetroNovaAberta />
+        <RetroPrateleira key={idDe(aberto)} ler={lerRetro} ano={aberto.ano} mesIdx={aberto.mesIdx} chegando={!loaded} onClose={fechar} reserva={deHoje} onProximoPasso={(rota) => navigate(rota, { replace: true })} />
+      </Suspense>
+    );
   }
 
   if (esperandoPedido) {
     // mesmo fundo da capa (a do tema salvo): a espera emenda na retrospectiva sem piscar a lista
-    const espera = FUNDO_DA_ESPERA[lerTema(get<unknown>(CHAVE_DO_TEMA, null))];
+    const espera = prateleiraLigada() ? { fundo: FUNDO_DA_PRATELEIRA, spinner: "rgba(42,40,46,.45)" } : FUNDO_DA_ESPERA[lerTema(get<unknown>(CHAVE_DO_TEMA, null))];
     return (
       <div
         className="fixed inset-0 z-[400] grid place-items-center"

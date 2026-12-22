@@ -15,6 +15,7 @@ import { resolve } from "node:path";
 import { semPreco27, RE_PRECO27_BLOCO } from "./preco-27-2612";
 import { semNatal } from "./natal-1512";
 import { OFERTAS_STRIPE } from "../../supabase/functions/_shared/stripe-ofertas";
+import { funilOferta, paginaDaRef } from "../../supabase/functions/_shared/vendas-painel";
 
 const raiz = resolve(__dirname, "../..");
 const HTML = readFileSync(resolve(raiz, "landing.html"), "utf8");
@@ -446,5 +447,26 @@ describe("/tudo, /planner e /dia: 27,90 pela mesma linha do servidor", { timeout
       expect(semComentario, nome).toContain("27,90");
     }
     for (const nome of ["tudo", "planner", "dia"]) expect(readFileSync(resolve(raiz, `src/${nome}/payment.ts`), "utf8")).not.toMatch(/19\.9\b|1990[^,]/);
+  });
+});
+
+/* ───────── 7. o painel (/vendas) ───────── */
+describe("o cartão do /organizar no painel conta as vendas de 27,90 (linha p2027)", () => {
+  const uuid = "2792f4af-1b2c-4d3e-8f90-a1b2c3d4e5f6";
+  it("a página vem do começo da ref: vintesete → organizar, natal, anonovo, tudo (e a planner), dia; ref de sempre (uuid) ou desconhecida → nenhuma", () => {
+    expect(["natal", "vintesete", "anonovo", "tudo", "planner", "dia"].map((p) => paginaDaRef(`${p}-${uuid}`))).toEqual(["natal", "organizar", "anonovo", "tudo", "tudo", "dia"]);
+    for (const r of [uuid, `abcdefab-${uuid}`, "constructor-1", "", null, undefined, 7]) expect(paginaDaRef(r)).toBeNull();
+  });
+  it("visitas dos dois preços + vendas dos dois preços no mesmo cartão; a de Natal, a do Ano Novo e a da /tudo ficam fora dele", () => {
+    const ev = [...["a", "b", "c", "d"].map((sid) => ({ event_name: "landing_html", sid, pagina: "organizar" })), { event_name: "landing_html", sid: "n", pagina: "natal" }];
+    const linhas = [["pi_19", 1990, "organizar", uuid], ["pi_27", 2790, "p2027", `vintesete-${uuid}`], ["pi_na", 2790, "p2027", `natal-${uuid}`], ["pi_an", 2790, "p2027", `anonovo-${uuid}`], ["pi_tu", 2790, "p2027", `tudo-${uuid}`], ["pi_20", 2790, "p2027", uuid]] as const;
+    const vendas = linhas.map(([pi, valor_cents, pagina]) => ({ pi, valor_cents, metodo: "pix", pagina }));
+    const ativos = new Set<string>(linhas.map((l) => l[0])), refs = new Map<string, string>(linhas.map((l) => [l[0], l[3]]));
+    expect(funilOferta(ev, vendas, ativos, "organizar", refs)).toMatchObject({ visitas: 4, pagaram: 2, receita: 47.8, pix: 2 });
+    expect(funilOferta(ev, vendas, ativos, "natal", refs)).toMatchObject({ visitas: 1, pagaram: 1, receita: 27.9 });
+    expect(funilOferta(ev, vendas, ativos, "p2027", refs)).toMatchObject({ pagaram: 1 }); // a da /2027 (ref sem página) continua nela
+    // sem as refs (a leitura falhou): como antes, só a de 19,90
+    expect(funilOferta(ev, vendas, ativos, "organizar")).toMatchObject({ visitas: 4, pagaram: 1, receita: 19.9 });
+    expect(funilOferta(ev, vendas, ativos)).toMatchObject({ visitas: 0, pagaram: 0 });
   });
 });

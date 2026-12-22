@@ -260,7 +260,12 @@ async function abaWeb(admin: Admin, hoje: string) {
     .eq("event_name", "stripe_venda").gte("created_at", inicioDiaBRT(hoje)).limit(2000);
   const oferta = funilOferta(eventos, (vendasSt ?? []) as VendaStripe[], piStripeAtivos);
   // 22/11 (ORGANIZAR_STRIPE): o /organizar pagando pela Stripe (eventos com pagina "organizar") num funil próprio, com as vendas dele
-  const organizarStripe = funilOferta(eventos, (vendasSt ?? []) as VendaStripe[], piStripeAtivos, "organizar");
+  // 22/12: a de 27,90 sai na linha "p2027" (como o Natal); a ref do pedido diz de que página veio. Pedidos desde ontem: o Pix das 23h50 pago à
+  // meia-noite. Se esta leitura falhar, o painel abre igual (a venda de 27,90 só não aparece neste cartão).
+  const pedidosSt = await todas<{ pi: string | null; ref: string | null }>((a, b) => admin.from("analytics_events").select("pi:event_data->>pi,ref:event_data->>ref")
+    .eq("event_name", "stripe_order_created").gte("created_at", inicioDiaBRT(somaDias(hoje, -1))).order("created_at", { ascending: true }).range(a, b)).catch(() => []);
+  const refDoPi = new Map(pedidosSt.filter((x) => x.pi && x.ref).map((x) => [String(x.pi), String(x.ref)]));
+  const organizarStripe = funilOferta(eventos, (vendasSt ?? []) as VendaStripe[], piStripeAtivos, "organizar", refDoPi);
   return { dia: hoje, ...roi, landing: funilLanding(eventos, pagos), vida, oferta, organizarStripe, errosMeta: ins.erros };
 }
 

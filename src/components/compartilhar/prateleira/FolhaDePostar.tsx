@@ -66,6 +66,8 @@ export default function FolhaDePostar({ motor, dados, tela, estado, onEstado, or
   const vivo = useRef(true);
   const [ocupada, setOcupada] = useState<Acao | null>(null);
   const [progresso, setProgresso] = useState(0);
+  /** a peça já existe e está sendo guardada, ou a folha do sistema está aberta */
+  const [entregando, setEntregando] = useState(false);
   const [feito, setFeito] = useState<Acao | null>(null);
   /** o aviso mora na folha, perto do dedo: um aviso do app cobriria o X, que é o próximo toque de quem salvou */
   const [recado, setRecado] = useState<{ texto: string } | null>(null);
@@ -113,6 +115,7 @@ export default function FolhaDePostar({ motor, dados, tela, estado, onEstado, or
     setOcupada(acao);
     const fornada = assar();
     setProgresso(fornada.progresso);
+    setEntregando(fornada.pronta);
     if (segundoToque.current !== toque) contarToque(acao, pedido, origem);
     segundoToque.current = "";
     try {
@@ -123,6 +126,7 @@ export default function FolhaDePostar({ motor, dados, tela, estado, onEstado, or
         dizer(`Pronto. Toque de novo em ${acao === "salvar" ? "Salvar" : "Postar"}.`);
         return;
       }
+      setEntregando(true);
       const r = await entregar(acao, pedido, pronta, desde, dizer);
       onResultado(r);
       if (!vivo.current) return;
@@ -268,7 +272,7 @@ export default function FolhaDePostar({ motor, dados, tela, estado, onEstado, or
           {comNomes && <Interruptor {...visual} ligado={!!estado.esconderNome && !!estado.esconderTitulos} onMudar={(v) => onEstado({ esconderNome: v, esconderTitulos: v })} testid="retro-folha-nomes">Esconder nomes e títulos</Interruptor>}
           <div className="grid grid-cols-2" style={{ gap: 10, marginTop: comValores || comNomes ? 6 : 0 }}>
             {(["salvar", "postar"] as const).map((a) => (
-              <Botao key={a} {...visual} acao={a} fazendo={ocupada === a ? progresso : null} feito={feito === a} travado={!!ocupada} onClick={() => void sair(a)} />
+              <Botao key={a} {...visual} acao={a} fazendo={ocupada === a ? (entregando ? "entregando" : progresso) : null} feito={feito === a} travado={!!ocupada} onClick={() => void sair(a)} />
             ))}
           </div>
         </div>
@@ -316,14 +320,14 @@ function Interruptor({ alto, estreita, ligado, onMudar, testid, children }: Visu
   );
 }
 
-function Botao({ alto, estreita, acao, fazendo, feito, travado, onClick }: Visual & { acao: Acao; /** de 0 a 1 enquanto a peça fica pronta; null = não é este */ fazendo: number | null; feito: boolean; travado: boolean; onClick: () => void }) {
+function Botao({ alto, estreita, acao, fazendo, feito, travado, onClick }: Visual & { acao: Acao; /** de 0 a 1 enquanto a peça fica pronta; null = não é este */ fazendo: number | "entregando" | null; feito: boolean; travado: boolean; onClick: () => void }) {
   const altura = alto ? 52 : 46, Icone = feito ? Check : acao === "salvar" ? Download : Share;
-  const pct = Math.floor((fazendo ?? 0) * 100);
+  const pct = typeof fazendo === "number" ? Math.floor(fazendo * 100) : 0;
   return (
     <button type="button" onClick={onClick} disabled={travado} aria-live="polite" className="relative overflow-hidden inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold active:scale-[.97] transition-[transform,opacity]" style={{ height: altura, borderRadius: altura / 2, border: 0, padding: 0, background: TINTA, color: CREME, fontSize: estreita ? 15 : 16, letterSpacing: "-.01em", opacity: travado && fazendo === null ? 0.45 : 1 }} data-testid={`retro-folha-${acao}`}>
-      {fazendo !== null && <i aria-hidden className="absolute inset-0" style={{ background: "rgba(251,244,232,.2)", transformOrigin: "0 50%", transform: `scaleX(${fazendo})`, transition: "transform .2s linear" }} />}
+      {typeof fazendo === "number" && <i aria-hidden className="absolute inset-0" style={{ background: "rgba(251,244,232,.2)", transformOrigin: "0 50%", transform: `scaleX(${fazendo})`, transition: "transform .2s linear" }} />}
       <span className="relative inline-flex items-center gap-2" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {fazendo !== null ? `Preparando${pct ? ` ${pct}%` : "…"}` : <><Icone aria-hidden width={17} height={17} strokeWidth={feito ? 2.8 : 2.2} />{feito ? (acao === "salvar" ? "Salvo" : "Pronto") : acao === "salvar" ? "Salvar" : "Postar"}</>}
+        {fazendo === "entregando" ? (acao === "salvar" ? "Salvando…" : "Postando…") : fazendo !== null ? `Preparando${pct ? ` ${pct}%` : "…"}` : <><Icone aria-hidden width={17} height={17} strokeWidth={feito ? 2.8 : 2.2} />{feito ? (acao === "salvar" ? "Salvo" : "Pronto") : acao === "salvar" ? "Salvar" : "Postar"}</>}
       </span>
     </button>
   );

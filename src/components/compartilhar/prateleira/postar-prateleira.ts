@@ -259,14 +259,14 @@ export function relogioDoTrecho(t: Trecho, u: number): number {
 export function roteiroDoVideo(peca: Peca, telas: string[] = [peca.tela]): Roteiro {
   const p: Peca = { ...peca, estado: estadoDaPeca(peca.estado, true) };
   const m = medidaDaPeca(p.formato);
-  let alvo: CanvasRenderingContext2D | null = null, feito = "", parada = false;
+  // o que está no canvas agora: a tela, o instante e se dali pra frente nada mais mexe
+  let alvo: CanvasRenderingContext2D | null = null, naTela = "", noMs = 0, parada = false;
   const pintar = (ctx: CanvasRenderingContext2D, escala: number, tela: string, ms: number, anterior?: Quadro["anterior"]) => {
-    if (ctx !== alvo) { alvo = ctx; feito = ""; parada = false; } // canvas novo (o 720p depois do 1080p): nada desenhado ainda
-    const este = `${tela}|${ms}`;
-    if (este === feito || (parada && feito.startsWith(`${tela}|`))) return;
+    // outro canvas (o 720p depois do 1080p) ou o relógio voltou (a prévia recomeçando): desenha de novo
+    if (ctx === alvo && tela === naTela && (ms === noMs || (parada && ms > noMs))) return;
     ctx.setTransform(ESCALA * escala, 0, 0, ESCALA * escala, 0, 0);
     parada = p.motor.desenhar(ctx, p.dados, quadroDaPeca({ ...p, tela }, m, ms, anterior)).emRepouso;
-    feito = este;
+    alvo = ctx; naTela = tela; noMs = ms;
   };
   if (telas.length === 1) {
     const dura = duracaoDaTela({ ...p, tela: telas[0] });

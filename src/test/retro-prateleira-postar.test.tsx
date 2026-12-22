@@ -185,6 +185,13 @@ describe("o filme do mês", () => {
     expect(quadros.length).toBe(antes + 1);
   });
 
+  it("a prévia em laço: quando o relógio volta, a tela que já tinha parado é desenhada de novo", () => {
+    const r = roteiroDoVideo(peca("campea")), ctx = ctxFalso(), volta = () => { const de = quadros.length; for (let t = 0; t < r.duracao; t += 0.1) r.desenhar(ctx, t, 0.5); return quadros.length - de; };
+    const primeira = volta();
+    expect(primeira).toBeGreaterThan(20);
+    expect(volta()).toBe(primeira);
+  });
+
   it("um vídeo de 1 tela tem teto de 4 s e 8 Mb/s; o filme, 8 s e 6 Mb/s; em 720p, menos", async () => {
     await gerarVideo(peca("campea"));
     await gerarVideo(peca("resumo"), ["abertura", "campea", "resumo"]);
@@ -225,15 +232,20 @@ describe("o que entra em cada peça", () => {
 
 describe("a entrega", () => {
   it("o nome do arquivo tem o mês e a tela, sem acento e sem nada do que ela escreveu", () => {
-    expect(nomesDosArquivos(pedido(peca("habito")), 1)).toEqual(["core-marco-habito-story.png"]);
-    expect(nomesDosArquivos(pedido(peca("resumo"), "filme"), 1)).toEqual(["core-marco-filme-story.mp4"]);
-    expect(nomesDosArquivos(pedido(peca("resumo", { formato: "feed" }), "carrossel"), 2)).toEqual(["core-marco-carrossel-feed-1.png", "core-marco-carrossel-feed-2.png"]);
+    expect(nomesDosArquivos(pedido(peca("habito")), 1)).toEqual(["meu-marco-habito.png"]);
+    expect(nomesDosArquivos(pedido(peca("habito"), "video"), 1)).toEqual(["meu-marco-habito.mp4"]);
+    expect(nomesDosArquivos(pedido(peca("campea", { formato: "papel" })), 1)).toEqual(["meu-marco-destaque-papel-de-parede.png"]);
+    expect(nomesDosArquivos(pedido(peca("resumo")), 1)).toEqual(["meu-marco.png"]);
+    expect(nomesDosArquivos(pedido(peca("resumo", { formato: "feed" })), 1)).toEqual(["meu-marco-feed.png"]);
+    expect(nomesDosArquivos(pedido(peca("resumo"), "filme"), 1)).toEqual(["meu-marco-filme.mp4"]);
+    expect(nomesDosArquivos(pedido(peca("resumo", { formato: "feed" }), "carrossel"), 2)).toEqual(["meu-marco-1.png", "meu-marco-2.png"]);
+    expect(nomesDosArquivos(pedido(peca("meu2027"), "video"), 1)).toEqual([`meu-${DADOS.mes.ano + 1}.mp4`]);
   });
 
   it("Salvar guarda no aparelho; Postar abre a folha do sistema, com 1 ou várias", async () => {
     const dizer = vi.fn(), p = pedido(peca("campea"));
     await entregar("salvar", p, await fazer(p), 0, dizer);
-    expect(lib.guardarNoAparelho).toHaveBeenCalledWith([expect.any(Blob)], ["core-marco-campea-story.png"], "Meu mês no CORE", "card-prateleira-campea");
+    expect(lib.guardarNoAparelho).toHaveBeenCalledWith([expect.any(Blob)], ["meu-marco-destaque.png"], "Meu março no CORE", "card-prateleira-campea");
     expect(dizer).toHaveBeenCalledWith("Imagem salva nos seus downloads.");
     await entregar("postar", p, await fazer(p), 0, dizer);
     expect(lib.compartilharImagem).toHaveBeenCalledTimes(1);
@@ -248,7 +260,7 @@ describe("a entrega", () => {
     const dizer = vi.fn(), p = pedido(peca("resumo"), "filme", ["abertura", "resumo"]);
     expect(await entregar("postar", p, await fazer(p), 0, dizer)).toEqual({ acao: "postar", midia: "imagem", resultado: "shared" });
     expect(lib.compartilharVideo).not.toHaveBeenCalled();
-    expect(lib.compartilharImagem.mock.calls[0][1]).toBe("core-marco-resumo-story.png");
+    expect(lib.compartilharImagem.mock.calls[0][1]).toBe("meu-marco.png");
     expect(dizer.mock.calls[0][0]).toMatch(/Vai a imagem/);
     expect(eventos).toEqual([["card_video", expect.objectContaining({ tipo: "prateleira-filme", ok: false, fallback: "imagem", versao: "prateleira" })]]);
   });
@@ -277,7 +289,7 @@ describe("a entrega", () => {
   it("salvarAgora: num toque, sem folha; quem mostra o erro é a tela", async () => {
     const p = { motor: motorDe(), dados: DADOS, tela: "meu2027", estado: { escolhas: ["gato"] }, formato: "papel" as const };
     expect(await salvarAgora(p)).toEqual({ acao: "salvar", midia: "imagem", resultado: "downloaded" });
-    expect(lib.guardarNoAparelho.mock.calls[0].slice(1, 3)).toEqual([["core-marco-meu2027-papel.png"], "Meu 2027 no CORE"]);
+    expect(lib.guardarNoAparelho.mock.calls[0].slice(1, 3)).toEqual([[`meu-${DADOS.mes.ano + 1}-papel-de-parede.png`], `Meu ${DADOS.mes.ano + 1} no CORE`]);
     expect(eventos[0]).toEqual(["card_share", { tipo: "prateleira-meu2027", formato: "papel", midia: "imagem", acao: "salvar", origem: "meu2027", valores: false, versao: "prateleira" }]);
     expect(aviso).toHaveBeenCalledWith("Imagem salva nos seus downloads.");
     aviso.mockClear();
@@ -373,6 +385,19 @@ describe("a folha", () => {
     expect(el("salvar").textContent).toContain("Salvo");
     expect(el("recado").textContent).toBe("Imagem salva nos seus downloads.");
     expect(eventos).toEqual([["card_share", { tipo: "prateleira-campea", formato: "stories", midia: "imagem", acao: "salvar", origem: "tela", valores: false, versao: "prateleira" }]]);
+  });
+
+  it("com a peça pronta e a folha do sistema aberta: diz Salvando ou Postando, não Preparando", async () => {
+    await abrir();
+    await act(async () => { await new Promise((ok) => setTimeout(ok, 450)); }); // a imagem já saiu
+    let fechar: (r: "shared") => void = () => undefined;
+    for (const [id, f, diz] of [["postar", lib.compartilharImagem, "Postando…"], ["salvar", lib.guardarNoAparelho, "Salvando…"]] as const) {
+      f.mockReturnValue(new Promise((ok) => { fechar = ok; }) as never);
+      await tocar(id);
+      expect(el(id).textContent).toBe(diz);
+      await act(async () => { fechar("shared"); });
+      expect(el(id).textContent).toBe(id === "salvar" ? "Salvo" : "Pronto");
+    }
   });
 
   it("nenhum evento leva texto da pessoa", async () => {

@@ -15,14 +15,20 @@ import { limparCacheDeSuporte } from "@/components/conquistas/video/suporte";
 /** o relógio de mentira: cada quadro custa `custo(largura)` ms */
 let relogio = 0;
 let nucleos = 8;
-const configuracoes: { width: number; bitrate: number; framerate: number }[] = [];
+interface Config { width: number; bitrate: number; framerate: number; codec: string }
+const configuracoes: Config[] = [];
+/** o que este aparelho aceita e não consegue: "para" (engole o quadro e não devolve nada) ou "falha" */
+let defeito: (c: Config) => "para" | "falha" | null = () => null;
 class Codificador {
   static isConfigSupported = async () => ({ supported: true });
-  state = "unconfigured"; encodeQueueSize = 0; primeiro = true;
-  constructor(private o: { output: (c: unknown, m?: unknown) => void }) {}
-  configure(c: { width: number; bitrate: number; framerate: number }) { this.state = "configured"; configuracoes.push(c); }
+  state = "unconfigured"; fila = 0; primeiro = true;
+  /** com a fila cheia, cada olhada é meio segundo de espera */
+  get encodeQueueSize() { if (this.fila > 6) relogio += 500; return this.fila; }
+  constructor(private o: { output: (c: unknown, m?: unknown) => void; error: (e: unknown) => void }) {}
+  configure(c: Config) { this.state = "configured"; configuracoes.push(c); if (defeito(c) === "falha") this.o.error(new Error("codificador quebrou")); }
   addEventListener() { /* nada */ }
   encode(f: { timestamp: number }, o: { keyFrame?: boolean }) {
+    if (defeito(configuracoes[configuracoes.length - 1])) { this.fila++; return; }
     this.o.output({ byteLength: 1, type: o?.keyFrame ? "key" : "delta", timestamp: f.timestamp, copyTo: () => undefined }, this.primeiro ? { decoderConfig: { description: new Uint8Array([1, 0x4d, 0, 0x28, 0xff, 0xe1, 0, 0]) } } : undefined);
     this.primeiro = false;
   }
@@ -32,7 +38,7 @@ class Codificador {
 class Quadro { constructor(_c: unknown, public o: { timestamp: number }) {} get timestamp() { return this.o.timestamp; } close() { /* nada */ } }
 
 beforeEach(() => {
-  relogio = 0; nucleos = 8; configuracoes.length = 0;
+  relogio = 0; nucleos = 8; configuracoes.length = 0; defeito = () => null;
   Object.assign(globalThis, { VideoEncoder: Codificador, VideoFrame: Quadro });
   vi.spyOn(performance, "now").mockImplementation(() => relogio);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as never);
@@ -74,6 +80,32 @@ describe("os degraus", () => {
     expect(await codificarRoteiro(custando(() => 10))).toMatchObject({ largura: 720 }); // sem teto, a regra de sempre
     Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 11)", configurable: true });
     expect(await codificarRoteiro(custando(() => 10), undefined, 0, 1920, { tetoMs: 4000 })).toMatchObject({ largura: 720 });
+  });
+
+  it("no iPhone o 1080p sai em Baseline (Main e High não devolvem quadro nenhum no Simulador); no Android, a ordem de sempre", async () => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)", configurable: true });
+    await codificarRoteiro(custando(() => 10), undefined, 0, 1920, { tetoMs: 4000 });
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Linux; Android 11)", configurable: true });
+    await codificarRoteiro(custando(() => 10), undefined, 0, 1920, { tetoMs: 4000 });
+    expect(configuracoes.map((c) => c.codec)).toEqual(["avc1.42E028", "avc1.4D0028"]);
+  });
+
+  it("codificador que para ou quebra em 1080p: vai em 720p na hora, sem o gravador em tempo real; em 720p, não insiste", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const jeito of ["para", "falha"] as const) {
+      configuracoes.length = 0; relogio = 0;
+      defeito = (c) => (c.width === 1080 ? jeito : null);
+      expect(await codificarRoteiro(custando(() => 1), undefined, 0, 1920, { tetoMs: 4000 })).toMatchObject({ formato: "webcodecs", largura: 720 });
+      expect(tamanhos()).toEqual(["1080@30", "720@30"]);
+    }
+    configuracoes.length = 0;
+    defeito = () => "falha";
+    expect(await codificarRoteiro(custando(() => 1), undefined, 0, 1920, { tetoMs: 4000 })).toBeNull(); // sem gravador no jsdom: vira imagem
+    expect(tamanhos()).toEqual(["1080@30", "720@30"]);
+    configuracoes.length = 0;
+    expect(await codificarRoteiro(custando(() => 1))).toBeNull(); // as conquistas: uma tentativa, como sempre
+    expect(tamanhos()).toEqual(["1080@30"]);
   });
 
   it("a pessoa saiu: devolve null e não tenta outro caminho", async () => {

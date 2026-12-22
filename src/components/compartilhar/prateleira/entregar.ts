@@ -28,10 +28,15 @@ const assunto = (p: Pedido) => (p.midia === "filme" || p.midia === "carrossel" ?
 const tipoDe = (p: Pedido) => `prateleira-${assunto(p)}`;
 const formatoDoEvento = (p: Pedido) => (p.formato === "story" ? "stories" : p.formato);
 
-/** "core-marco-campea-story.png". Só o mês e os ids: nada do que ela escreveu. */
+/**
+ * "meu-marco-habito.png". A folha do sistema mostra este nome em cima da peça, então ele é pra gente ler. Só o mês e o id
+ * da tela: nada do que ela escreveu.
+ */
 export function nomesDosArquivos(p: Pedido, quantos: number): string[] {
-  const limpo = (s: string) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const base = ["core", nomeDoMes(p.dados.mes.mesIdx), assunto(p), p.formato].map(limpo).join("-");
+  const { mesIdx, ano } = p.dados.mes, mes = nomeDoMes(mesIdx);
+  const de: Partial<Record<string, string>> = { resumo: mes, carrossel: mes, campea: `${mes} destaque`, ano: `${ano}`, meu2027: `${ano + 1}` };
+  const lugar = p.midia === "carrossel" || p.formato === "story" ? "" : p.formato === "papel" ? "papel de parede" : "feed";
+  const base = `meu ${de[assunto(p)] ?? `${mes} ${assunto(p)}`} ${lugar}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
   const ext = ehVideo(p.midia) ? "mp4" : "png";
   return Array.from({ length: quantos }, (_, i) => `${base}${quantos > 1 ? `-${i + 1}` : ""}.${ext}`);
 }
@@ -59,7 +64,7 @@ export const contarToque = (acao: Acao, p: Pedido, origem: string): void =>
 
 const entregarArquivos = (acao: Acao, p: Pedido, blobs: Blob[]): Promise<ResultadoCompartilhar> => {
   const nomes = nomesDosArquivos(p, blobs.length), origem = `card-${tipoDe(p)}`;
-  const titulo = p.tela === "ano" ? "Meu ano no CORE" : p.tela === "meu2027" ? `Meu ${p.dados.mes.ano + 1} no CORE` : "Meu mês no CORE";
+  const titulo = p.tela === "ano" ? "Meu ano no CORE" : `Meu ${p.tela === "meu2027" ? p.dados.mes.ano + 1 : nomeDoMes(p.dados.mes.mesIdx)} no CORE`;
   if (acao === "salvar") return guardarNoAparelho(blobs, nomes, titulo, origem);
   if (blobs.length > 1) return compartilharImagens(blobs, nomes, titulo, origem);
   return (ehVideo(p.midia) ? compartilharVideo : compartilharImagem)(blobs[0], nomes[0], titulo, origem);

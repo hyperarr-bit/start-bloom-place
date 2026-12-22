@@ -41,13 +41,19 @@ export interface QualidadeDoVideo {
   sinal?: AbortSignal;
   /** (22/12) ver `OpcoesCodificar.fatiaMs`: fazer o vídeo enquanto a tela anima */
   fatiaMs?: () => number;
-  /** (22/12) se o trabalho for passar disto em 1080p, refaz em 720p; se nem assim couber em 2,5 vezes isto, com menos quadros */
+  /**
+   * (22/12) se o trabalho for passar disto em 1080p, refaz em 720p; se nem assim couber em 2,5 vezes isto, com menos
+   * quadros. Com teto, o codificador que para ou falha em 1080p também ganha a chance em 720p antes do MediaRecorder
+   * (que grava em tempo real: 14 s de espera no filme do mês).
+   */
   tetoMs?: number;
 }
 
 /** (22/12, prateleira) O último degrau de quem é lento demais até em 720p: 20 quadros por segundo, a mesma nitidez. */
 const FPS_LENTO = 20;
 const FOLGA_DO_720 = 2.5;
+/** Com teto de tempo, esperar os 5 s de sempre por um codificador parado já seria estourar. */
+const PARADO_COM_TETO_MS = 2500;
 
 /**
  * Codifica um roteiro pronto (duração + a função que pinta o instante t, no
@@ -73,7 +79,7 @@ export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: 
     const aquecer = qualidade.aquecer === true ? FPS : Math.max(0, Number(qualidade.aquecer) || 0);
     try {
       return await (formato === "webcodecs"
-        ? codificarComWebCodecs(canvas, desenhar, { codec: codec!, largura, altura, fps, duracao: roteiro.duracao, bitrate, onProgresso: prog, aquecer, sinal, fatiaMs, tetoMs })
+        ? codificarComWebCodecs(canvas, desenhar, { codec: codec!, largura, altura, fps, duracao: roteiro.duracao, bitrate, onProgresso: prog, aquecer, sinal, fatiaMs, tetoMs, paradoMaxMs: qualidade.tetoMs ? PARADO_COM_TETO_MS : undefined })
         : gravarComMediaRecorder(canvas, desenhar, { largura, altura, fps: FPS, duracao: roteiro.duracao, bitrate, onProgresso: prog, sinal }));
     } finally {
       canvas.width = canvas.height = 0; // devolve a memória já: o iPhone tem um teto somado pra todos os canvas
@@ -100,7 +106,10 @@ export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: 
         blob = await tentar(sup.formato, largura, altura, d.codec, d.fps, k < degraus.length - 1 ? d.tetoMs : undefined);
         break;
       } catch (e) {
-        if (!(e instanceof Devagar)) throw e;
+        if (e instanceof Devagar) continue;
+        // parou ou falhou: em 1080p ainda vale tentar menor; em 720p, só o gravador
+        if (e instanceof Cancelado || largura < 1080 || degraus.length === 1) throw e;
+        console.warn("[compartilhar] vídeo em 1080p falhou, vai em 720p:", e);
       }
     }
   } catch (e) {

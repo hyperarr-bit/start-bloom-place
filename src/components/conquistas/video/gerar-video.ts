@@ -1,8 +1,8 @@
 import type { ArteComVideo, DadosArtes } from "../artes-dados";
 import { FPS, LARGURA } from "./animacao";
 import { prepararRoteiro, type Roteiro } from "./camadas";
-import { codificarComWebCodecs, gravarComMediaRecorder } from "./codificar";
-import { bitrateDe, suporteVideo, temGravadorMp4, type FormatoVideo } from "./suporte";
+import { Cancelado, codificarComWebCodecs, Devagar, gravarComMediaRecorder } from "./codificar";
+import { bitrateDe, codecPara, nucleosEscondidos, suporteVideo, temGravadorMp4, type FormatoVideo } from "./suporte";
 
 /**
  * O VÍDEO DOS STORIES, no aparelho (27/09): detecta o que dá pra usar,
@@ -31,17 +31,36 @@ export interface VideoGerado {
 
 export type EtapaVideo = "camadas" | "quadros" | "arquivo";
 
+/** (17/12, cartaz) Ajustes de qualidade de quem chama. Sem eles, o vídeo de sempre. */
+export interface QualidadeDoVideo {
+  /** quadros de aquecimento no WebCodecs (ver `OpcoesCodificar.aquecer`); `true` = 1 segundo */
+  aquecer?: boolean | number;
+  /** a taxa pela altura do vídeo (padrão: `bitrateDe`) */
+  bitrate?: (altura: number) => number;
+  /** (22/12, prateleira) parar no meio: devolve null na hora, sem tentar o próximo caminho */
+  sinal?: AbortSignal;
+  /** (22/12) ver `OpcoesCodificar.fatiaMs`: fazer o vídeo enquanto a tela anima */
+  fatiaMs?: () => number;
+  /** (22/12) se o trabalho for passar disto em 1080p, refaz em 720p; se nem assim couber em 2,5 vezes isto, com menos quadros */
+  tetoMs?: number;
+}
+
+/** (22/12, prateleira) O último degrau de quem é lento demais até em 720p: 20 quadros por segundo, a mesma nitidez. */
+const FPS_LENTO = 20;
+const FOLGA_DO_720 = 2.5;
+
 /**
  * Codifica um roteiro pronto (duração + a função que pinta o instante t, no
  * espaço 1080 de largura). `t0` = quando o trabalho começou (pra `ms` contar
  * também as camadas). null = não deu (quem chama manda a imagem).
  */
-export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: number, etapa: EtapaVideo) => void, t0 = performance.now(), alturaBase = 1920): Promise<VideoGerado | null> {
+export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: number, etapa: EtapaVideo) => void, t0 = performance.now(), alturaBase = 1920, qualidade: QualidadeDoVideo = {}): Promise<VideoGerado | null> {
   const sup = await suporteVideo();
   if (!sup) return null;
   // o suporte vem pensado em 9:16; num roteiro 4:5 a altura acompanha a proporção
   const proporcao = alturaBase / LARGURA;
-  const tentar = async (formato: FormatoVideo, largura: number, altura: number): Promise<Blob | null> => {
+  const { sinal, fatiaMs } = qualidade;
+  const tentar = async (formato: FormatoVideo, largura: number, altura: number, codec = sup.codec, fps = FPS, tetoMs?: number): Promise<Blob | null> => {
     const canvas = document.createElement("canvas");
     canvas.width = largura;
     canvas.height = altura;
@@ -50,9 +69,15 @@ export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: 
     const escala = largura / LARGURA;
     const desenhar = (t: number) => roteiro.desenhar(ctx, t, escala);
     const prog = (f: number) => onProgresso?.(0.3 + 0.68 * f, "quadros");
-    return formato === "webcodecs"
-      ? codificarComWebCodecs(canvas, desenhar, { codec: sup.codec!, largura, altura, fps: FPS, duracao: roteiro.duracao, bitrate: bitrateDe(altura), onProgresso: prog })
-      : gravarComMediaRecorder(canvas, desenhar, { largura, altura, fps: FPS, duracao: roteiro.duracao, bitrate: bitrateDe(altura), onProgresso: prog });
+    const bitrate = (qualidade.bitrate ?? bitrateDe)(altura);
+    const aquecer = qualidade.aquecer === true ? FPS : Math.max(0, Number(qualidade.aquecer) || 0);
+    try {
+      return await (formato === "webcodecs"
+        ? codificarComWebCodecs(canvas, desenhar, { codec: codec!, largura, altura, fps, duracao: roteiro.duracao, bitrate, onProgresso: prog, aquecer, sinal, fatiaMs, tetoMs })
+        : gravarComMediaRecorder(canvas, desenhar, { largura, altura, fps: FPS, duracao: roteiro.duracao, bitrate, onProgresso: prog, sinal }));
+    } finally {
+      canvas.width = canvas.height = 0; // devolve a memória já: o iPhone tem um teto somado pra todos os canvas
+    }
   };
   const alturaDe = (largura: number) => Math.round((largura * proporcao) / 2) * 2;
 
@@ -60,8 +85,26 @@ export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: 
   let formato = sup.formato;
   let largura = sup.largura, altura = alturaDe(sup.largura);
   try {
-    blob = await tentar(sup.formato, largura, altura);
+    // os degraus: sem teto (ou sem WebCodecs), só o primeiro, como sempre foi
+    let degraus: { largura: number; codec?: string; fps: number; tetoMs?: number }[] = [];
+    if (qualidade.tetoMs && sup.formato === "webcodecs") {
+      const hd = sup.largura >= 1080 || nucleosEscondidos() ? await codecPara(1080) : null, sd = await codecPara(720);
+      if (hd) degraus.push({ largura: 1080, codec: hd, fps: FPS, tetoMs: qualidade.tetoMs });
+      if (sd) degraus.push({ largura: 720, codec: sd, fps: FPS, tetoMs: qualidade.tetoMs * FOLGA_DO_720 }, { largura: 720, codec: sd, fps: FPS_LENTO });
+    }
+    if (!degraus.length) degraus = [{ largura: sup.largura, codec: sup.codec, fps: FPS }];
+    for (const [k, d] of degraus.entries()) {
+      largura = d.largura;
+      altura = alturaDe(d.largura);
+      try {
+        blob = await tentar(sup.formato, largura, altura, d.codec, d.fps, k < degraus.length - 1 ? d.tetoMs : undefined);
+        break;
+      } catch (e) {
+        if (!(e instanceof Devagar)) throw e;
+      }
+    }
   } catch (e) {
+    if (e instanceof Cancelado) return null;
     console.error(`[compartilhar] vídeo (${sup.formato}) falhou:`, e);
     blob = null;
   }
@@ -72,6 +115,7 @@ export async function codificarRoteiro(roteiro: Roteiro, onProgresso?: (fracao: 
       altura = alturaDe(720);
       blob = await tentar("mediarecorder", largura, altura);
     } catch (e) {
+      if (e instanceof Cancelado) return null;
       console.error("[compartilhar] vídeo (mediarecorder) falhou:", e);
       blob = null;
     }

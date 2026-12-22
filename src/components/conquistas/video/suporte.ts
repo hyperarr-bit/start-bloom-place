@@ -67,6 +67,30 @@ async function detectar(): Promise<SuporteVideo | null> {
   return null;
 }
 
+/**
+ * (22/12, prateleira) O codec pra um tamanho; null = este aparelho não codifica nele. Pra quem tem teto de tempo
+ * (`QualidadeDoVideo.tetoMs`): a velocidade é medida no próprio vídeo, não adivinhada pelos núcleos.
+ */
+export async function codecPara(largura: 1080 | 720): Promise<string | null> {
+  const altura = (largura * 16) / 9;
+  for (const codec of largura === 1080 ? CODECS.hd : CODECS.sd) {
+    try {
+      const s = await VideoEncoder.isConfigSupported({ codec, width: largura, height: altura, bitrate: bitrateDe(altura), framerate: 30, avc: { format: "avc" } });
+      if (s.supported) return codec;
+    } catch {
+      /* próximo codec */
+    }
+  }
+  return null;
+}
+
+/**
+ * (22/12) iPhone e iPad com WebCodecs (iOS 16.4+) têm todos 6 núcleos ou mais, mas o WebKit responde 4 em qualquer
+ * aparelho com menos de 8 (NavigatorBase.cpp): pela regra dos 6 núcleos de `detectar`, todo iPhone fica em 720p.
+ * No Simulador não aparece: ele responde pelos núcleos do Mac.
+ */
+export const nucleosEscondidos = (): boolean => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent || "");
+
 let cache: Promise<SuporteVideo | null> | null = null;
 
 /** Detecta uma vez por sessão (rápido: só `isConfigSupported`). */

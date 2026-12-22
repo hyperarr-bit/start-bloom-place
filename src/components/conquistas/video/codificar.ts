@@ -26,6 +26,27 @@ export interface OpcoesCodificar {
   onProgresso?: (fracao: number) => void;
   /** Quanto o codificador pode ficar sem andar (fila parada, flush sem voltar) antes de a gente desistir. */
   paradoMaxMs?: number;
+  /**
+   * (17/12, cartaz) Quadros de AQUECIMENTO: o 1º quadro é codificado `aquecer` vezes ANTES do vídeo e esses pedaços
+   * são jogados fora; o vídeo começa num quadro-chave novo. O controle de taxa do codificador começa medroso (o 1º
+   * quadro saía com metade do grão do papel e a letra fina borrada); com o aquecimento ele já chega no 1º quadro de
+   * verdade com a qualidade do resto. 0 (padrão) = como sempre.
+   */
+  aquecer?: number;
+  /** (22/12, prateleira) Parar no meio: a folha fechou ou a pessoa mudou a escolha. Sai com `Cancelado`. */
+  sinal?: AbortSignal;
+  /**
+   * (22/12, prateleira) Por quantos ms seguidos trabalhar antes de devolver o fio pra tela: o vídeo é feito ENQUANTO a
+   * prévia toca. É função porque muda no meio (a pessoa tocou em Salvar: pode trabalhar mais). Sem isto, a cada 5
+   * quadros, como sempre.
+   */
+  fatiaMs?: () => number;
+  /**
+   * (22/12, prateleira) O tempo máximo de trabalho aceitável. Na 1ª metade do vídeo a conta é refeita a cada 12 quadros
+   * pelo ritmo dos últimos 12; se vai passar disto, sai com `Devagar` e quem chama refaz menor. Sem isto, nunca desiste
+   * por demora.
+   */
+  tetoMs?: number;
 }
 
 /**
@@ -44,6 +65,25 @@ export class CodificadorParado extends Error {
     this.name = "CodificadorParado";
   }
 }
+
+/** Quem chamou desistiu (22/12). Não é falha: não tenta o próximo caminho. */
+export class Cancelado extends Error {
+  constructor() {
+    super("vídeo cancelado");
+    this.name = "Cancelado";
+  }
+}
+
+/** Neste tamanho o aparelho demoraria demais (22/12). */
+export class Devagar extends Error {
+  constructor(public readonly previsaoMs: number) {
+    super(`o vídeo levaria ${Math.round(previsaoMs)} ms`);
+    this.name = "Devagar";
+  }
+}
+
+/** De quantos em quantos quadros a conta do tempo é refeita. */
+const QUADROS_DA_CONTA = 12;
 
 const respiro = () => new Promise<void>((ok) => setTimeout(ok, 0));
 
@@ -87,12 +127,18 @@ export async function codificarComWebCodecs(canvas: HTMLCanvasElement, desenhar:
     const n = Math.round(o.duracao * o.fps);
     const dur = Math.round(1e6 / o.fps);
     const paradoMax = o.paradoMaxMs ?? PARADO_MAX_MS;
-    for (let i = 0; i < n; i++) {
+    const aquecer = Math.max(0, Math.floor(o.aquecer ?? 0));
+    // o tempo de TRABALHO (desenhar + esperar o codificador), sem o que a tela usou nos respiros
+    let trabalhado = 0, fatia = performance.now(), marca = 0;
+    for (let j = 0; j < aquecer + n; j++) {
       if (erro) throw erro;
-      desenhar(i / o.fps);
-      const frame = new VideoFrame(canvas, { timestamp: i * dur, duration: dur });
+      if (o.sinal?.aborted) throw new Cancelado();
+      // j < aquecer: o aquecimento (o 1º quadro repetido); depois, o quadro i do vídeo
+      const i = j - aquecer;
+      desenhar(Math.max(0, i) / o.fps);
+      const frame = new VideoFrame(canvas, { timestamp: j * dur, duration: dur });
       try {
-        enc.encode(frame, { keyFrame: i % o.fps === 0 });
+        enc.encode(frame, { keyFrame: i < 0 ? j === 0 : i % o.fps === 0 });
       } finally {
         frame.close();
       }
@@ -103,17 +149,32 @@ export async function codificarComWebCodecs(canvas: HTMLCanvasElement, desenhar:
         if (enc.encodeQueueSize < fila) { fila = enc.encodeQueueSize; andou = performance.now(); }
         else if (performance.now() - andou > paradoMax) throw new CodificadorParado(`fila em ${enc.encodeQueueSize} no quadro ${i + 1}/${n}`);
       }
-      if (i % 5 === 4) {
-        o.onProgresso?.((i + 1) / n);
+      const passou = performance.now() - fatia;
+      // o aquecimento não entra no ritmo: ele repete o 1º quadro, que sai quase de graça
+      if (o.tetoMs && i >= 0 && i <= n / 2 && i % QUADROS_DA_CONTA === 0) {
+        const agora = trabalhado + passou;
+        const previsao = agora + (i ? ((agora - marca) / QUADROS_DA_CONTA) * (n - i) : 0);
+        if (previsao > o.tetoMs) throw new Devagar(previsao);
+        marca = agora;
+      }
+      if (o.fatiaMs ? passou >= o.fatiaMs() : j % 5 === 4) {
+        trabalhado += passou;
+        o.onProgresso?.((j + 1) / (aquecer + n));
         await respiro();
+        fatia = performance.now();
       }
     }
     await comLimite(enc.flush(), paradoMax * 2, "flush");
     if (erro) throw erro;
+    if (o.sinal?.aborted) throw new Cancelado();
     if (!avcC) throw new Error("o codificador não entregou a avcC");
-    if (amostras.length !== n) throw new Error(`codificação incompleta: ${amostras.length}/${n} quadros`);
+    if (amostras.length !== aquecer + n) throw new Error(`codificação incompleta: ${amostras.length}/${aquecer + n} quadros`);
+    // sem o aquecimento: o vídeo começa no quadro-chave forçado do quadro 0 (o codificador do app não usa quadro B,
+    // então os pedaços saem na ordem dos quadros)
+    const doVideo = amostras.slice(aquecer);
+    if (aquecer && !doVideo[0]?.chave) throw new Error("o 1º quadro depois do aquecimento não é quadro-chave");
     o.onProgresso?.(1);
-    return muxarMp4({ largura: o.largura, altura: o.altura, fps: o.fps, avcC, amostras });
+    return muxarMp4({ largura: o.largura, altura: o.altura, fps: o.fps, avcC, amostras: doVideo });
   } finally {
     try {
       if (enc.state !== "closed") enc.close();
@@ -137,8 +198,14 @@ export async function gravarComMediaRecorder(canvas: HTMLCanvasElement, desenhar
   });
   rec.start(250);
   const t0 = performance.now();
-  await new Promise<void>((ok) => {
+  await new Promise<void>((ok, falha) => {
     const passo = () => {
+      if (o.sinal?.aborted) {
+        try { rec.stop(); } catch { /* já parado */ }
+        stream.getTracks().forEach((tr) => tr.stop());
+        falha(new Cancelado());
+        return;
+      }
       const t = (performance.now() - t0) / 1000;
       if (t >= o.duracao) { desenhar(o.duracao - 1 / o.fps); ok(); return; }
       desenhar(t);

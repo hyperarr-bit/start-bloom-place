@@ -875,7 +875,7 @@ describe("9. o motor de verdade lê tudo que sai daqui", () => {
   /** de onde tem que vir o número da linha pequena de cada tela */
   const NUMERO: Record<string, (m: MesDaPrateleira, d: DadosDaPrateleira) => number> = {
     campea: (m) => m.campea!.vezes, contas: (m) => m.contas!.pagas, azul: (m) => m.financas!.mesesSeguidosNoAzul, semgastar: (m) => m.semGastar!.dias.length, guardei: (m) => m.guardei!.dias.length,
-    treino: (m) => m.treino!.diasDeTreino, habito: (m) => m.rotina!.habitoCampeao!.vezes, agua: (m) => m.agua!.diasNaMeta, foco: (m) => Math.floor(Object.values(m.foco!.minutosPorDia).reduce((a, b) => a + b, 0) / 60),
+    treino: (m) => m.treino!.diasDeTreino, habito: (m) => m.rotina!.habitoCampeao!.vezes, agua: (m) => m.agua!.diasNaMeta, foco: (m) => Object.values(m.foco!.minutosPorDia).filter((min) => min > 0).length,
     skincare: (m) => m.skincare!.dias.length, estudos: (m) => m.estudos!.dias.length, sono: (m) => m.sono!.noitesNaMeta.length, ritual: (m) => m.ritual!.manhas.length, pet: (m) => m.pet!.dias.length,
     momentos: (m) => m.momentos!.vezes, leitura: (m) => m.leitura!.livros.length, voltei: (m) => m.voltou!.dia, ano: (_m, d) => d.ano!.diasComRegistro,
   };

@@ -704,6 +704,19 @@ describe("9. a casca: nada cobre nada", () => {
     expect([telaAtual(), quadro().largura, quadro().altura]).toEqual(["resumo", 664, 1180]);
     Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 });
   });
+  it("letra do aparelho grande: o texto que não cabe na caixa encolhe o pé inteiro junto, até caber", async () => {
+    // o jsdom não mede texto: 10 pontos por letra, vezes o que o pé já encolheu, numa caixa de 100
+    const letra = (e: Element) => Number((e.closest('[data-testid="retro-pe"]') as HTMLElement).style.getPropertyValue("--letra"));
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) { return this.hasAttribute("data-cabe") ? 100 : 0; });
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) { return this.hasAttribute("data-cabe") ? Math.ceil(this.textContent!.trim().length * 10 * letra(this)) : 0; });
+    await abrir(POUCO);
+    await irAte("resumo");
+    expect(letra(screen.getByTestId("retro-salvar"))).toBeCloseTo((100 / 150) * 0.99, 2); // "Montar meu 2027"
+    await irAte("meu2027");
+    fireEvent.click(document.querySelector('[data-desejo="ler"]')!); await passar(20);
+    for (const b of document.querySelectorAll("[data-cabe]")) expect(b.scrollWidth, b.textContent!).toBeLessThanOrEqual(100);
+    expect(letra(screen.getByTestId("retro-papel"))).toBeCloseTo((100 / 240) * 0.99, 2); // "mais tempo com a família"
+  });
   it("só ao avançar o motor sabe de onde ela veio (a passagem), e só no começo da tela", async () => {
     await abrir();
     await passar(900);

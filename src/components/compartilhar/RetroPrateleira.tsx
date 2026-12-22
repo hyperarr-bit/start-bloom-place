@@ -55,6 +55,11 @@ const DESISTE_MS = 8000;
 const JA_ESTAVA = -1_000_000;
 /** no "Sortear", entre a queda de uma coisa e a da seguinte */
 const ENTRE_QUEDAS_MS = 420;
+/** a letra do pé não encolhe pra menos disto (a do aparelho já está enorme quando chega aqui) */
+const LETRA_MINIMA = 0.4;
+/** Tamanho de letra do pé, que encolhe junto com os outros (`letra`, no Palco); `data-cabe` marca o texto que é medido. */
+const emLetra = (px: number) => `calc(${px}px * var(--letra, 1))`;
+const CABE = "min-w-0 overflow-hidden whitespace-nowrap";
 
 interface Props {
   ler: Leitor;
@@ -463,6 +468,18 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
     guardarEscolhasDe2027(conta, novas, sorteio);
   };
 
+  /* ---------------- a letra dos botões ---------------- */
+  // o Android aumenta a letra do app junto com a do sistema, e o motor do site pode mandar um rótulo mais comprido: se um
+  // texto não cabe na caixa dele, o pé inteiro encolhe junto, e os dois botões continuam iguais
+  const caixaDoPe = useRef<HTMLDivElement>(null);
+  const [letra, setLetra] = useState(1);
+  const comEscolha = escolhas.length > 0;
+  useLayoutEffect(() => {
+    let cabe = 1;
+    caixaDoPe.current?.querySelectorAll("[data-cabe]").forEach((e) => { if (e.scrollWidth > e.clientWidth) cabe = Math.min(cabe, e.clientWidth / e.scrollWidth); });
+    if (cabe < 1 && letra > LETRA_MINIMA) setLetra(letra * cabe * 0.99);
+  }, [pe.tipo, bora, comEscolha, salvando, geo, desejos, letra]);
+
   const textos = useMemo(() => { try { return motor.textos(dados, tela.id, estado); } catch { return { frase: "", linha: null, opcoes: 1 }; } }, [motor, dados, tela.id, estado]);
   const anoQueVem = dados.mes.ano + 1;
   const entrada = reduzir ? undefined : "rpEntra .32s ease-out both";
@@ -510,8 +527,9 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
         {pe.tipo !== "nada" && (
           <div
             key={pe.tipo}
+            ref={caixaDoPe}
             className={`absolute left-0 right-0 flex flex-col items-center justify-end ${pe.tipo === "postar" ? "pointer-events-none" : ""}`}
-            style={{ bottom: baseDoPe(geo, pe), height: alturaDoPe(geo, pe), zIndex: 4, animation: entrada }}
+            style={{ bottom: baseDoPe(geo, pe), height: alturaDoPe(geo, pe), zIndex: 4, animation: entrada, "--letra": letra } as CSSProperties}
             data-testid="retro-pe"
           >
             {pe.tipo === "postar" && <Pilula geo={geo} claro={claro} onClick={() => abrirFolha("tela")} testid="retro-postar"><Share aria-hidden width={17} height={17} strokeWidth={2.2} /> Postar</Pilula>}
@@ -519,8 +537,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
             {pe.tipo === "resumo" && (
               <>
                 {pe.valores && (
-                  <label className="flex items-center gap-3 cursor-pointer font-semibold text-[15px]" style={{ height: ALVO_DO_DEDO, marginBottom: 4, color: tinta }}>
-                    Mostrar valores em R$
+                  <label className="flex items-center gap-3 max-w-full px-5 cursor-pointer font-semibold" style={{ height: ALVO_DO_DEDO, marginBottom: 4, color: tinta, fontSize: emLetra(15) }}>
+                    <span data-cabe="" className={CABE}>Mostrar valores em R$</span>
                     <Switch checked={!!estado.valores} onCheckedChange={mostrarValores} className="data-[state=unchecked]:bg-[#2A282E]/20 data-[state=checked]:bg-[#2A282E] [&>span]:bg-white" data-testid="retro-valores" />
                   </label>
                 )}
@@ -529,8 +547,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                   <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => abrirFolha("resumo")} testid="retro-postar"><Share aria-hidden width={17} height={17} strokeWidth={2.2} /> Postar</Pilula>
                 </DoisBotoes>
                 {pe.montar && (
-                  <button type="button" onClick={() => irPara(k + 1, "botao")} className="inline-flex items-center gap-1.5 rounded-full px-5 font-semibold text-[15px] active:scale-[.97] transition-transform" style={{ height: geo.botaoMenor, marginTop: geo.vao, border: 0, background: claro ? "rgba(42,40,46,.09)" : "rgba(251,244,232,.14)", color: tinta, letterSpacing: "-.01em" }} data-testid="retro-montar">
-                    Montar meu {anoQueVem} <ArrowRight aria-hidden width={16} height={16} strokeWidth={2.4} />
+                  <button type="button" onClick={() => irPara(k + 1, "botao")} className="inline-flex items-center gap-1.5 rounded-full px-5 font-semibold active:scale-[.97] transition-transform" style={{ maxWidth: LARGURA_DO_PE, height: geo.botaoMenor, marginTop: geo.vao, border: 0, background: claro ? "rgba(42,40,46,.09)" : "rgba(251,244,232,.14)", color: tinta, fontSize: emLetra(15), letterSpacing: "-.01em" }} data-testid="retro-montar">
+                    <span data-cabe="" className={CABE}>Montar meu {anoQueVem}</span> <ArrowRight aria-hidden width={16} height={16} strokeWidth={2.4} />
                   </button>
                 )}
               </>
@@ -590,15 +608,17 @@ function Pilula({ geo, claro, cheia, onClick, disabled, testid, children }: { ge
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`pointer-events-auto inline-flex items-center justify-center gap-2 whitespace-nowrap active:scale-[.97] transition-transform disabled:opacity-60 ${cheia ? "w-full" : ""}`}
-      style={{ height: geo.botaoAltura, padding: cheia ? "0 8px" : "0 26px", borderRadius: geo.botaoAltura / 2, border: 0, background: claro ? TINTA : CREME, color: claro ? CREME : TINTA, fontWeight: 600, fontSize: geo.coluna < 350 ? 15 : 16, letterSpacing: "-.01em" }}
+      className={`pointer-events-auto inline-flex items-center justify-center active:scale-[.97] transition-transform disabled:opacity-60 ${cheia ? "w-full min-w-0" : ""}`}
+      style={{ maxWidth: cheia ? undefined : LARGURA_DO_PE, height: geo.botaoAltura, padding: cheia ? "0 8px" : "0 26px", borderRadius: geo.botaoAltura / 2, border: 0, background: claro ? TINTA : CREME, color: claro ? CREME : TINTA, fontWeight: 600, fontSize: emLetra(geo.coluna < 350 ? 15 : 16), letterSpacing: "-.01em" }}
       data-testid={testid}
     >
-      {children}
+      <span data-cabe="" className={`inline-flex items-center gap-2 [&>svg]:shrink-0 ${CABE}`}>{children}</span>
     </button>
   );
 }
 
+/** nenhum botão encosta na beirada */
+const LARGURA_DO_PE = "calc(100% - 40px)";
 const DoisBotoes = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-2.5 w-full" style={{ padding: "0 20px" }}>{children}</div>;
 
 /* ------------------------------------------------------------------------- *
@@ -620,14 +640,14 @@ interface PropsDoPe {
 function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolher, onSortear, bora, salvando, onPapel, onPostar, onAgoraNao, onComecar, onRegistrar, onFechar }: PropsDoPe) {
   const tinta = claro ? TINTA : CREME;
   const textoFino = (texto: string, aoTocar: () => void, testid: string) => (
-    <button type="button" onClick={aoTocar} className="px-6 font-semibold text-[15px]" style={{ height: geo.botaoMenor, border: 0, background: "none", color: tinta, opacity: 0.62 }} data-testid={testid}>{texto}</button>
+    <button type="button" onClick={aoTocar} className="px-6 font-semibold" style={{ height: geo.botaoMenor, border: 0, fontSize: emLetra(15), background: "none", color: tinta, opacity: 0.62 }} data-testid={testid}>{texto}</button>
   );
   if (bora) {
     const primeira = escolhaComRota(escolhas, desejos);
     return (
-      <div className="flex flex-col items-center" style={{ animation: entrada }}>
-        <p style={{ marginBottom: geo.vao + 6, color: tinta, fontWeight: 800, fontSize: 32, letterSpacing: "-.03em", lineHeight: "36px" }}>
-          Bora <em style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontWeight: 400, fontSize: 37, letterSpacing: "-.01em" }}>começar?</em>
+      <div className="flex flex-col items-center w-full" style={{ animation: entrada }}>
+        <p data-cabe="" className={CABE} style={{ maxWidth: LARGURA_DO_PE, paddingBottom: 6, marginBottom: geo.vao, color: tinta, fontWeight: 800, fontSize: emLetra(32), letterSpacing: "-.03em", lineHeight: "36px" }}>
+          Bora <em style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontWeight: 400, fontSize: emLetra(37), letterSpacing: "-.01em" }}>começar?</em>
         </p>
         {primeira
           ? <Pilula geo={geo} claro={claro} onClick={() => onComecar(primeira.rota!, primeira.id)} testid="retro-comecar">{primeira.comeco || capitalizar(primeira.rotulo)} <ArrowRight aria-hidden width={17} height={17} strokeWidth={2.4} /></Pilula>
@@ -638,7 +658,7 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
   }
   const cheia = escolhas.length >= motor.MAX_DESEJOS, comBotoes = escolhas.length > 0, { grade } = geo;
   const quadradinho: CSSProperties = { height: grade.altura, padding: 0, gap: 4, border: 0, borderRadius: 16, transition: "opacity .2s, background-color .15s, transform .15s" };
-  const rotulo: CSSProperties = { maxWidth: grade.largura - 6, fontSize: geo.coluna < 350 ? 10.5 : 11.5, lineHeight: "13px", fontWeight: 600, letterSpacing: "-.01em" };
+  const rotulo: CSSProperties = { maxWidth: grade.largura - 6, fontSize: emLetra(geo.coluna < 350 ? 10.5 : 11.5), lineHeight: "13px", fontWeight: 600, letterSpacing: "-.01em" };
   return (
     <>
       <div
@@ -652,7 +672,7 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
           {onSortear && (
             <button type="button" onClick={onSortear} className={QUADRADINHO} style={{ ...quadradinho, background: tinta, color: claro ? CREME : TINTA }} data-testid="retro-2027-sortear">
               <Dices aria-hidden width={grade.figura} height={grade.figura} strokeWidth={1.5} />
-              <span style={rotulo}>Sortear</span>
+              <span data-cabe="" className={CABE} style={rotulo}>Sortear</span>
             </button>
           )}
           {desejos.map((d) => {
@@ -669,7 +689,7 @@ function PeDe2027({ geo, claro, entrada, ano, motor, desejos, escolhas, onEscolh
                 data-desejo={d.id}
               >
                 {figura && <img src={figura} crossOrigin="anonymous" alt="" loading="lazy" decoding="async" draggable={false} style={{ width: grade.figura * 1.25, height: grade.figura, objectFit: "contain" }} />}
-                <span className="line-clamp-2 text-center" style={rotulo}>{d.rotulo}</span>
+                <span data-cabe="" className="line-clamp-2 text-center" style={rotulo}>{d.rotulo}</span>
               </button>
             );
           })}

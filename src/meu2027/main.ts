@@ -128,9 +128,10 @@ grade.addEventListener('click', (e) => {
 
 /* ---- sortear: a prateleira gira como caça-níquel e as três caem */
 let ultimas: string[] = [];
+const combinados = QA ? (busca.get('saem') || '').split(',').filter(Boolean) : []; // só em teste: pra gravar a demonstração
 async function sortear(de: string) {
   if (girando) return;
-  const saiu = motor.sortear({ fora: ultimas });
+  const saiu = combinados.shift()?.split('.') ?? motor.sortear({ fora: ultimas });
   ultimas = saiu; jeito = 'sorteio'; vez++; arquivo = null; versao++;
   evento('meu2027_sorteou', { vez, onde: de, saiu: saiu.join('.') });
   girando = true; escolhas = saiu; quando = {}; acordar(300);

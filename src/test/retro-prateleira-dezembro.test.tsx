@@ -150,6 +150,19 @@ describe("as duas portas", () => {
       }
     });
   }
+  it("o cartão em crochê já chama o motor enquanto a pessoa olha (o toque não espera); com a chave desligada, nada é baixado", async () => {
+    for (const v of ["ligada", "desligada"] as Chave[]) {
+      daLoja(v); _esquecerMotor();
+      const pedidos = vi.fn(async (_url: string) => { throw new Error("sem rede"); });
+      vi.stubGlobal("fetch", pedidos);
+      vi.setSystemTime(em(2027, 1, 1));
+      render(tela(<RetrospectivaNaHome />));
+      expect(pedidos).not.toHaveBeenCalled();
+      if (v === "ligada") await waitFor(() => expect(pedidos.mock.calls.map(([u]) => String(u))).toContainEqual(expect.stringContaining("/retro/versao.json")), { timeout: 4000 });
+      else { await new Promise((r) => setTimeout(r, 1500)); expect(pedidos).not.toHaveBeenCalled(); }
+      cleanup();
+    }
+  });
   it("Finanças: ter dispensado novembro não esconde dezembro no dia 31", () => {
     daLoja("ligada");
     for (const [dia, mes] of [[30, null], [31, "dezembro"]] as const) {

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ChevronRight, X } from "lucide-react";
 
 /**
@@ -41,6 +42,19 @@ export function CartaoRetroNova({ mes, ano, mesIdx, onAbrir, onFechar, variante 
   const cor = croche ? CROCHE : GRAFITE;
   const estilo = croche ? "croche" : "novo";
   const selo = `${MESES_CURTOS[mesIdx] ?? ""} / ${String(ano).slice(-2)}`;
+
+  // com a prateleira ligada, a tela e o motor dela já vêm vindo enquanto a pessoa olha o cartão: o toque não cai numa
+  // parede vazia (0,8 s no 1º toque do iPhone). Depois de a Home assentar, e falhar aqui não muda nada: o toque carrega.
+  useEffect(() => {
+    if (!croche) return;
+    const t = window.setTimeout(() => {
+      const nada = () => undefined;
+      void import("@/pages/Retrospectiva").catch(nada);
+      void import("@/components/compartilhar/RetroPrateleira").catch(nada);
+      void import("@/components/compartilhar/prateleira/carregar-motor").then((m) => m.carregarMotor()).catch(nada);
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [croche]);
 
   if (variante === "banner") {
     return (

@@ -286,6 +286,14 @@ export default function FolhaDePostar({ motor, dados, tela, estado, onEstado, or
 interface Visual { alto: boolean; estreita: boolean }
 const NOMES: Record<FormatoDaPeca, string> = { story: "Stories", papel: "Papel de parede", feed: "Feed" };
 
+/** o Android aumenta a letra do app junto com a do sistema: "Papel de parede" encolhe o que faltar pra não sair do quadro */
+const caberNoQuadro = (rotulo: HTMLSpanElement | null) => {
+  if (!rotulo?.parentElement) return;
+  rotulo.style.transform = "";
+  const k = (rotulo.parentElement.clientWidth - 12) / (rotulo.offsetWidth || 1);
+  if (k > 0 && k < 1) rotulo.style.transform = `scale(${k.toFixed(3)})`;
+};
+
 /** Um dos três destinos: a própria peça em miniatura, e uma costura em volta da escolhida. */
 function Destino({ alto, estreita, pedido, formato, escolhido, onClick }: Visual & { pedido: Pedido; formato: FormatoDaPeca; escolhido: boolean; onClick: () => void }) {
   const m = medidaDaPeca(formato), altura = alto ? 64 : 46;
@@ -293,7 +301,7 @@ function Destino({ alto, estreita, pedido, formato, escolhido, onClick }: Visual
     <button type="button" role="radio" aria-checked={escolhido} onClick={onClick} className="relative flex flex-col items-center justify-end font-semibold transition-colors" style={{ height: altura + (alto ? 42 : 34), paddingBottom: alto ? 9 : 7, gap: alto ? 7 : 5, border: 0, borderRadius: 16, background: escolhido ? "#fff" : "rgba(42,40,46,.055)", color: TINTA, fontSize: estreita ? 11.5 : 13, letterSpacing: estreita ? "-.025em" : "-.01em", WebkitTapHighlightColor: "transparent" }} data-testid={`retro-folha-${formato}`}>
       {escolhido && <i aria-hidden className="absolute" style={{ inset: 3, borderRadius: 13, border: `1.6px dashed ${FIO}` }} />}
       <Quadro pedido={pedido} formato={formato} tela={pedido.tela} pixels={(altura * 3) / m.altura} style={{ height: formato === "feed" ? altura * 0.82 : altura, aspectRatio: `${m.largura} / ${m.altura}`, borderRadius: formato === "papel" ? 8 : 5 }} />
-      <span className="leading-none whitespace-nowrap">{NOMES[formato]}</span>
+      <span ref={caberNoQuadro} className="leading-none whitespace-nowrap">{NOMES[formato]}</span>
     </button>
   );
 }

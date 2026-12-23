@@ -106,6 +106,17 @@ describe("CSV do banco: a coluna certa vira o nome do gasto", () => {
   it("o CSV que o próprio app exporta segue no aviso (os gastos dele são positivos e virariam receita)", () => {
     expect(ler("DESPESAS", "Tipo;Descrição;Categoria;Valor;Data;Forma de pagamento", "Fixa;Aluguel;Casa;1200,00;05/12/2026;Pix")).toEqual([]);
     expect(ler("RECEITAS", "Descrição;Valor;Data", "Salário;3000,00;05/12/2026", "DESPESAS", "Tipo;Descrição;Categoria;Valor;Data", "Fixa;Aluguel;Casa;1200,00;05/12/2026")).toEqual([]);
+    // salvo de novo numa planilha, a 1ª linha ganha as colunas vazias
+    expect(ler("DESPESAS;;;;;", "Tipo;Descrição;Categoria;Valor;Data;Forma de pagamento", "Fixa;Aluguel;Casa;1200,00;05/12/2026;Pix")).toEqual([]);
+    expect(ler("DESPESAS,,,,,", "Tipo,Descrição,Categoria,Valor,Data,Forma de pagamento", 'Fixa,Aluguel,Casa,"1200,00",05/12/2026,Pix')).toEqual([]);
+  });
+  it("valor com letra no fim não vira um valor cem vezes maior", () => {
+    expect(ler("Data;Descrição;Valor", "20/12/2026;Mercado;150,00D", "21/12/2026;Padaria;-8,00", "22/12/2026;Salário;R$ 3.000,00", "23/12/2026;Ajuste;+10.50").map((t) => [t.description, t.amount]))
+      .toEqual([["Padaria", -8], ["Salário", 3000], ["Ajuste", 10.5]]);
+  });
+  it("Mercado Pago: o nome vem do TRANSACTION_TYPE", () => {
+    expect(ler("INITIAL_BALANCE;CREDITS;DEBITS;FINAL_BALANCE", "100,00;50,00;-25,90;124,10", "RELEASE_DATE;TRANSACTION_TYPE;REFERENCE_ID;TRANSACTION_NET_AMOUNT;PARTIAL_BALANCE", "20-12-2026;Pagamento com QR Pix Padaria;123456;-25,90;74,10", "21-12-2026;Transferência Pix recebida Ana;123457;50,00;124,10"))
+      .toEqual([{ date: "2026-12-20", description: "Pagamento com QR Pix Padaria", amount: -25.9 }, { date: "2026-12-21", description: "Transferência Pix recebida Ana", amount: 50 }]);
   });
   it("o que já lia certo continua: fatura do Nubank, e só o Identificador quando não há outro nome", () => {
     expect(ler("date,title,amount", "2026-12-20,Ifood,45.90")).toEqual([{ date: "2026-12-20", description: "Ifood", amount: 45.9 }]);

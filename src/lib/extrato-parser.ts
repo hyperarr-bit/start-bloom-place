@@ -56,7 +56,8 @@ const parseDate = (raw: string): string | null => {
 // "1.234,56", "-45,90", "R$ 12,00", "45.90" → number
 const parseAmount = (raw: string): number | null => {
   let s = raw.replace(/[R$\s]/g, "").trim();
-  if (!s) return null;
+  // "150,00D" não é número: sem isto o parseFloat lia 15000
+  if (!/^[-+]?[\d.,]+$/.test(s)) return null;
   if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
   else s = s.replace(/,/g, "");
   const n = parseFloat(s);
@@ -81,8 +82,9 @@ const splitCSVLine = (line: string, sep: string): string[] => {
  */
 export const parseCSV = (text: string): ParsedTx[] => {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  // o CSV que o próprio app exporta não é extrato: lá os gastos são positivos e virariam receita
-  if (lines.length < 2 || /^(RECEITAS|DESPESAS)$/.test(lines[0].trim())) return [];
+  // o CSV que o próprio app exporta não é extrato: lá os gastos são positivos e virariam receita (salvo de novo numa
+  // planilha, a 1ª linha vira "DESPESAS;;;;;")
+  if (lines.length < 2 || /^(RECEITAS|DESPESAS)[;,\s]*$/.test(lines[0].trim())) return [];
   let sep = ",", header: string[] = [], dateCol = -1, amountCol = -1, cabecalho = 0;
   const findCol = (...names: string[]) =>
     header.findIndex((h) => names.some((n) => h.includes(n)));
@@ -101,7 +103,7 @@ export const parseCSV = (text: string): ParsedTx[] => {
   if (dateCol < 0 || amountCol < 0 || dateCol === amountCol) return [];
   // (23/12) pela ordem dos NOMES, não das colunas: na conta do Nubank o "Identificador" (um código) vem antes da "Descrição",
   // e "Data Lançamento" não é descrição. Vazia na linha? Vale a próxima da lista
-  const descCols = ["descri", "histor", "title", "titulo", "estabelecimento", "memo", "lancamento", "identifica"]
+  const descCols = ["descri", "histor", "title", "titulo", "estabelecimento", "memo", "lancamento", "transaction_type", "identifica"]
     .map((n) => header.findIndex((h, i) => i !== dateCol && i !== amountCol && h.includes(n)))
     .filter((i) => i >= 0);
 

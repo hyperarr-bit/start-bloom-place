@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { UserDataContext, type UserDataContextType } from "@/hooks/use-user-data";
 import { ImportExtrato } from "@/components/finance/ImportExtrato";
+import { parseExtrato, suggestCategory } from "@/lib/extrato-parser";
 
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ isSubscribed: true, user: null }) }));
 const avisos = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn() }));
@@ -49,6 +50,17 @@ describe("Importar extrato: o OFX pode ser escolhido no celular", () => {
     await screen.findByText("Revisar importação");
     expect(screen.getByText("Farmácia Teste")).toBeInTheDocument();
   });
+  it("UTF-8 com uma letra estragada: só ela sai feia, os outros nomes seguem certos", async () => {
+    escolher(IPHONE, new File(["Data;Histórico;Valor\n20/12/2026;Farmácia São João;-25,90\n21/12/2026;Padaria Pã\uFFFD;-8,00"], "extrato.csv", { type: "text/csv" }));
+    await screen.findByText("Revisar importação");
+    expect(screen.getByText("Farmácia São João")).toBeInTheDocument();
+  });
+  it("arquivo da nuvem que não abre: avisa e o botão volta", async () => {
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) { setTimeout(() => this.onerror?.(new ProgressEvent("error") as ProgressEvent<FileReader>)); });
+    escolher(ANDROID, new File(["x"], "extrato.csv", { type: "text/csv" }));
+    await waitFor(() => expect(avisos.error).toHaveBeenCalledWith("Não deu pra ler esse arquivo. Baixa ele no celular e tenta de novo."));
+    expect(screen.getByRole("button", { name: /Importar extrato/ })).toBeEnabled();
+  });
   it("CSV em UTF-8 segue igual", async () => {
     escolher(IPHONE, new File(["Data;Histórico;Valor\n20/12/2026;Farmácia Teste;-25,90"], "extrato.csv", { type: "text/csv" }));
     await screen.findByText("Revisar importação");
@@ -68,5 +80,28 @@ describe("Importar extrato: o OFX pode ser escolhido no celular", () => {
     escolher(ANDROID, video);
     expect(avisos.error).toHaveBeenCalledWith(NAO_E_EXTRATO);
     expect(ler).not.toHaveBeenCalled();
+  });
+});
+
+describe("CSV do banco: a coluna certa vira o nome do gasto", () => {
+  const ler = (...linhas: string[]) => parseExtrato(linhas.join("\n"));
+  it("conta do Nubank: a Descrição, não o código da coluna Identificador", () => {
+    const tx = ler("Data,Valor,Identificador,Descrição", "20/12/2026,-45.90,6580a1b2-1111-4c3d,Compra no débito - Farmacia Teste", "21/12/2026,-30.00,6580a1b2-2222-4c3d,Transferência enviada pelo Pix - Fulana");
+    expect(tx.map((t) => t.description)).toEqual(["Compra no débito - Farmacia Teste", "Transferência enviada pelo Pix - Fulana"]);
+    expect(suggestCategory(tx[0].description, {})).toBe("farmacia");
+  });
+  it("conta, período e saldo antes do cabeçalho: acha o cabeçalho, e 'Data Lançamento' não vira o nome", () => {
+    const antes = ["Extrato Conta Corrente", "Conta ;123456", "Período ;01/12/2026 a 20/12/2026", "Saldo ;1.234,56", ""];
+    const linhas = ["Data Lançamento;Histórico;Descrição;Valor;Saldo", "20/12/2026;Pix enviado;Padaria Teste;-25,90;1.208,66"];
+    const certo = [{ date: "2026-12-20", description: "Padaria Teste", amount: -25.9 }];
+    expect(ler(...antes, ...linhas)).toEqual(certo);
+    expect(ler(...linhas)).toEqual(certo);
+    expect(ler("Data Lançamento;Valor;Saldo", "20/12/2026;-25,90;10,00")).toEqual([{ ...certo[0], description: "Lançamento" }]);
+  });
+  it("o que já lia certo continua: fatura do Nubank, e só o Identificador quando não há outro nome", () => {
+    expect(ler("date,title,amount", "2026-12-20,Ifood,45.90")).toEqual([{ date: "2026-12-20", description: "Ifood", amount: 45.9 }]);
+    expect(ler("Data,Valor,Identificador", "20/12/2026,-45.90,abc")).toEqual([{ date: "2026-12-20", description: "abc", amount: -45.9 }]);
+    expect(ler("Relatório de data e valor", "20/12/2026;-45,90")).toEqual([]);
+    expect(ler("qualquer coisa", "sem coluna nenhuma")).toEqual([]);
   });
 });

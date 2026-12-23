@@ -117,8 +117,9 @@ export const ImportExtrato = ({ expenses, incomes, setExpenses, setIncomes }: Pr
     let releu = false;
     reader.onload = (e) => {
       const texto = (e.target?.result as string) || "";
-      // banco que salva em Windows-1252: lido como UTF-8, o acento vira "\uFFFD" e a coluna "Histórico" não é achada
-      if (!releu && texto.includes("\uFFFD")) { releu = true; reader.readAsText(file, "windows-1252"); return; }
+      // banco que salva em Windows-1252: lido como UTF-8, todo acento vira "\uFFFD" e a coluna "Histórico" não é achada.
+      // Se algum acento veio certo, o arquivo É UTF-8 com uma letra estragada: reler estragaria o resto
+      if (!releu && texto.includes("\uFFFD") && !/[À-ſ]/.test(texto)) { releu = true; reader.readAsText(file, "windows-1252"); return; }
       setBusy(false);
       const parsed = parseExtrato(texto);
       // CSV da fatura do Nubank (cabeçalho em inglês date,title,amount): já marca "Fatura do cartão"
@@ -147,6 +148,8 @@ export const ImportExtrato = ({ expenses, incomes, setExpenses, setIncomes }: Pr
       trackEvent("extrato_parsed", { count: review.length, duplicates: review.filter((r) => r.duplicate).length });
       setRows(review);
     };
+    // arquivo que só existe na nuvem e não baixa: sem isto o botão girava pra sempre
+    reader.onerror = () => { setBusy(false); toast.error("Não deu pra ler esse arquivo. Baixa ele no celular e tenta de novo."); };
     reader.readAsText(file);
   };
 

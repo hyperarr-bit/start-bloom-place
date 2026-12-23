@@ -82,21 +82,28 @@ const splitCSVLine = (line: string, sep: string): string[] => {
 export const parseCSV = (text: string): ParsedTx[] => {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return [];
-  const sep = (lines[0].match(/;/g)?.length ?? 0) >= (lines[0].match(/,/g)?.length ?? 0) ? ";" : ",";
-
-  const header = splitCSVLine(lines[0], sep).map((h) =>
-    h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""),
-  );
+  let sep = ",", header: string[] = [], dateCol = -1, amountCol = -1, cabecalho = 0;
   const findCol = (...names: string[]) =>
     header.findIndex((h) => names.some((n) => h.includes(n)));
 
-  const dateCol = findCol("data", "date", "dia");
-  const amountCol = findCol("valor", "amount", "montante", "quantia");
-  const descCol = findCol("descri", "histor", "title", "titulo", "lancamento", "estabelecimento", "memo", "identifica");
-  if (dateCol < 0 || amountCol < 0) return [];
+  // (23/12) tem banco que escreve conta, período e saldo antes: o cabeçalho é a 1ª linha que tem data E valor
+  for (; cabecalho < Math.min(lines.length - 1, 20); cabecalho++) {
+    const l = lines[cabecalho];
+    sep = (l.match(/;/g)?.length ?? 0) >= (l.match(/,/g)?.length ?? 0) ? ";" : ",";
+    header = splitCSVLine(l, sep).map((h) => h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""));
+    dateCol = findCol("data", "date", "dia");
+    amountCol = findCol("valor", "amount", "montante", "quantia");
+    if (dateCol >= 0 && amountCol >= 0 && dateCol !== amountCol) break;
+  }
+  if (dateCol < 0 || amountCol < 0 || dateCol === amountCol) return [];
+  // (23/12) pela ordem dos NOMES, não das colunas: na conta do Nubank o "Identificador" (um código) vem antes da "Descrição",
+  // e "Data Lançamento" não é descrição
+  const descCol = ["descri", "histor", "title", "titulo", "estabelecimento", "memo", "lancamento", "identifica"]
+    .map((n) => header.findIndex((h, i) => i !== dateCol && i !== amountCol && h.includes(n)))
+    .find((i) => i >= 0) ?? -1;
 
   const out: ParsedTx[] = [];
-  for (const line of lines.slice(1)) {
+  for (const line of lines.slice(cabecalho + 1)) {
     const cols = splitCSVLine(line, sep);
     const date = parseDate(cols[dateCol] ?? "");
     const amount = parseAmount(cols[amountCol] ?? "");

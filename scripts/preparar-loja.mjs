@@ -67,10 +67,13 @@ const MORTO = ["v3-hero.mp4", "v3-hero-poster.jpg", "videos", "hero-phones.png",
   // 23/11: a /tudo (a página de venda que é o checkout) — só no site
   "tudo.html", "tudo",
   // 23/11: a /dia (página de venda com o checkout Stripe) — só no site
-  "dia.html", "dia"];
+  "dia.html", "dia",
+  // 22/12: a /meu-2027 (a prateleira de crochê que qualquer um monta sem conta) — só no site. A pasta public/retro FICA:
+  // são os objetos da retrospectiva de dentro do app
+  "meu-2027.html", "meu2027"];
 // as páginas do site que NUNCA podem ir no binário (a trava do fim confere)
 const SO_SITE = ["landing.html", "vendas.html", "vida-obrigado.html", "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html", "download.html",
-  "completo.html", "pra-sempre.html", "pra-sempre-67.html", "tudo.html", "dia.html"];
+  "completo.html", "pra-sempre.html", "pra-sempre-67.html", "tudo.html", "dia.html", "meu-2027.html"];
 
 // Rastreadores de anúncio que moram no index.html da WEB e vinham de carona
 // pro binário (o Capacitor copia a pasta public inteira).

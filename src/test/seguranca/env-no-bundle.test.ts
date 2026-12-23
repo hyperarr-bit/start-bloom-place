@@ -90,7 +90,9 @@ describe("cabeçalhos de segurança do site (vercel.json)", () => {
     // 24/11 (main 52c32b23): + /2027 e /2027/ → /2027.html (a página do carrossel 2027; a conta daqui tinha ficado em 36)
     // 26/11 (ramo pagina-sem-financas-26-11): + /planner e /planner/ → /planner.html (a /tudo com outra vitrine, chave PAGINA_PLANNER)
     // 16/12 (ramo link-bio): + /download e /download/ → /download.html (o link da bio do Instagram)
-    expect(cfg.rewrites).toHaveLength(42);
+    // 22/12 (ramo meu-2027-22-12): + /meu2027 e /meu-2027, com e sem a barra → /meu-2027.html (a brincadeira pública da retrospectiva)
+    expect(cfg.rewrites).toHaveLength(46);
+    expect(rotas0(cfg).find((r) => r.source === "/meu2027")?.destination).toBe("/meu-2027.html");
     expect(rotas0(cfg).find((r) => r.source === "/download")?.destination).toBe("/download.html");
     expect(rotas0(cfg).find((r) => r.source === "/2027")?.destination).toBe("/2027.html");
     expect(rotas0(cfg).find((r) => r.source === "/planner")?.destination).toBe("/planner.html");

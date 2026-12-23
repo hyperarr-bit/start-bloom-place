@@ -299,7 +299,8 @@ describe("a demo no B", () => {
     for (const h of hrefsDasPilulas()) { expect(h).toContain("f=b"); expect(h).toContain("guia=1"); }
     // a missão está na tela (a trava suave no lugar do "Quase lá") — pergunta 1 no post-it
     expect(await screen.findByTestId("demo-guia-pergunta1", {}, { timeout: 4000 })).toBeTruthy();
-    expect(screen.getByTestId("demo-cta-travado")).toBeTruthy();
+    // a faixa de baixo entra um instante depois da pergunta (é a missão que avisa): com o Mac ocupado, olhar na hora falhava
+    expect(await screen.findByTestId("demo-cta-travado", {}, { timeout: 4000 })).toBeTruthy();
     act(() => { fireEvent.click(screen.getByTestId("demo-cta-travado")); });
     const volta = await waitFor(() => { const a = botaoDeBaixo(); if (!a) throw new Error("sem botão"); return a; });
     expect(volta.getAttribute("href")).toBe("/inicio?step=guardando&porta=vida&f=b");

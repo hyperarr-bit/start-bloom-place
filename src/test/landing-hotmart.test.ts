@@ -321,7 +321,7 @@ describe("hotmart.ts, rotas e obrigado", () => {
     // 16/11 (1.0.28): + /completo e /pra-sempre(-67)
     // 23/11: + /tudo (a página de venda que é o checkout) e + /dia (ramo pagina-dia)
     // 16/12: + /download (o link da bio do Instagram)
-    expect(loja).toContain('const SO_SITE = ["landing.html", "vendas.html", "vida-obrigado.html", "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html", "download.html",\n  "completo.html", "pra-sempre.html", "pra-sempre-67.html", "tudo.html", "dia.html"];');
+    expect(loja).toContain('const SO_SITE = ["landing.html", "vendas.html", "vida-obrigado.html", "conhecer.html", "conhecer-demo.html", "instalar.html", "instalar-demo.html", "download.html",\n  "completo.html", "pra-sempre.html", "pra-sempre-67.html", "tudo.html", "dia.html", "meu-2027.html"];');
     expect(loja).toContain("SO_SITE.some((f) => existsSync(join(ASSETS, f)))");
   });
   it("loja (11/11): a /vitalicio (checkout do vitalício), a /instalar e as duas demos ficam fora do binário, com os pedaços de entrada delas", () => {

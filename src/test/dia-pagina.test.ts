@@ -913,8 +913,8 @@ describe("rotas, build e o que NÃO mudou", () => {
     expect(ler("src/dia/main.ts")).toContain("ms_desde_abertura:Math.round(performance.now())");
   });
   it("a /dia não vai no binário das lojas", () => {
-    expect(loja).toMatch(/"tudo\.html", "tudo",\n[^\n]*\n\s*"dia\.html", "dia"\];/);
-    expect(loja).toMatch(/const SO_SITE = \[[^\]]*"dia\.html"\];/);
+    expect(loja).toMatch(/"tudo\.html", "tudo",\n[^\n]*\n\s*"dia\.html", "dia"[,\]]/); // 22/12: a /meu2027 entrou depois dela nas duas listas
+    expect(loja).toMatch(/const SO_SITE = \[[^\]]*"dia\.html"[,\]]/);
     // os pedaços de entrada (com a chave pública da Stripe e os ids de pixel) saem junto: dia-*.js, dia-carga-*.js e tudo-*.js|css
     const regra = new RegExp(loja.match(/if \(!\/(\^\(landing\|[^/]+)\/\.test\(f\)\) continue;/)![1]);
     for (const f of ["dia-Ut9k4Csb.js", "dia-carga-B1x_9-aa.js", "tudo-DwMVz28F.js", "tudo-S-nhKimt.css", "praSempre67-abc.js", "landing-abc.css"]) expect(regra.test(f), f).toBe(true);

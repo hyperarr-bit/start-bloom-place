@@ -253,7 +253,7 @@ const NOSSO = new Set(Object.keys(LUGAR));
 function lugares() {
   const nossas = escolhas.filter((id) => NOSSO.has(id)), resto = escolhas.filter((id) => !NOSSO.has(id));
   const xs = nossas.length ? nossas : ['dinheiro', 'academia', 'casa', 'viagem'], vistos = new Set<string>();
-  el('core-titulo').lastElementChild!.textContent = !nossas.length ? 'pro resto da vida.' : resto.length ? 'pra quase tudo isso.' : xs.length === 1 ? 'pra isso.' : 'pra tudo isso.';
+  el('titulo-core').lastElementChild!.textContent = !nossas.length ? 'pro resto da vida.' : resto.length ? 'pra quase tudo isso.' : xs.length === 1 ? 'pra isso.' : 'pra tudo isso.';
   const nomes = resto.map((id) => motor.textos(DADOS, 'meu2027', { escolhas: [id] }).frase.replace(/^Meu 2027 vai ter /, '').replace(/\.$/, ''));
   el('sua-conta').hidden = !resto.length;
   el('sua-conta').textContent = resto.length ? `${nomes.join(' e ').replace(/^./, (x) => x.toUpperCase())} ${resto.length > 1 ? 'ficam' : 'fica'} por sua conta.` : '';

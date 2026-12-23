@@ -872,7 +872,7 @@ function redor(grandes, itens, n, zona, { sobe = 0.5, porte = 0.36, teto = 0.44,
       else if (n - f - g < g) testa([f, g, n - f - g]);
     }
   }
-  const { r: turma, o: bom } = aQueMostraTodos(opcoes, (o, v) => empilhar(v ? repartir(gira(itens, n + v).slice(v), o.ls, false) : o.grupos, o.u, sobe, aperto, emFila));
+  const { r: turma, o: bom } = aQueMostraTodos(opcoes, (o, v) => noMeio(empilhar(v ? repartir(gira(itens, n + v).slice(v), o.ls, false) : o.grupos, o.u, sobe, aperto, emFila)));
   if (bom.grupos.length === 1) {
     // sobrou largura? metade pra cada lado
     const vao = Math.min(zona.w - bom.w, larg * a * 0.5),
@@ -993,6 +993,7 @@ export const CATEGORIAS = {
     jeito: 'monte',
     itens: (m) => existe(m.mesIdx === 11 ? ['sacola1', 'panetone', 'sacola2', 'sacola3', 'sacola4'] : ['sacola1', 'sacola2', 'sacola3', 'sacola4']), // em dezembro vem um panetone junto
     primeiro: ['pao', 0.42],
+    aperto: 0.13,
     frases: ['Só fui comprar *um pão.*', 'Era só *um item.*', 'Fui rapidinho *no mercado.*'],
     linha: (n, m) => `${pl(n, 'compra', 'compras')} no mercado em ${m}`,
   },
@@ -1011,6 +1012,7 @@ export const CATEGORIAS = {
     jeito: 'monte',
     itens: ['presente1', 'presente3', 'presente2', 'presente4'],
     primeiro: ['presente4', 0.46],
+    aperto: 0.16,
     frases: (m) => ['Era só *uma lembrancinha.*', m.mesIdx === 11 ? 'O Papai Noel *fui eu.*' : 'Meu amor *vem embrulhado.*'],
     linha: (n, m) => `${pl(n, 'compra', 'compras')} de presente em ${m}`,
   },
@@ -1037,6 +1039,7 @@ export const CATEGORIAS = {
     jeito: 'monte',
     itens: existe(['burger', 'pastel', 'lamen', 'coxinha', 'milkshake', 'batata']),
     primeiro: ['batata', 0.6],
+    aperto: 0.2,
     frases: ['Só vou *beliscar.*', 'Nem tô com *tanta fome.*'],
     linha: (n, m) => `${pl(n, 'conta', 'contas')} de restaurante em ${m}`,
   },
@@ -1072,6 +1075,7 @@ export const CATEGORIAS = {
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com combustível em ${m}`,
   },
   lazer: {
+    aperto: 0.16,
     nome: 'rolê',
     parede: 'lilas',
     jeito: 'monte',
@@ -1171,8 +1175,9 @@ const letraDaLinha = (s) => `600 ${s}px Inter, system-ui, sans-serif`;
 function comporLinha(ctx, M, texto) {
   // cabe em 1 linha, ou parte no " · " em 2
   const larg = M.W - 2 * M.mx,
-    tam = 18 * M.k,
-    chave = `linha|${texto}|${larg.toFixed(1)}|${tam.toFixed(2)}`;
+    noCelular = M.formato === 'tela', // ali se lê de verdade: nunca menor que 12 px (11, já partida em duas)
+    tam = noCelular ? Math.max(12, 18 * M.k) : 18 * M.k,
+    chave = `linha|${texto}|${larg.toFixed(1)}|${tam.toFixed(2)}|${noCelular ? 1 : 0}`;
   if (COMPOSTOS.has(chave)) return COMPOSTOS.get(chave);
   const mede = (x, s) => {
       ctx.font = letraDaLinha(s);
@@ -1184,13 +1189,13 @@ function comporLinha(ctx, M, texto) {
       return s;
     };
   let ls = [texto],
-    s = encolhe(ls, 13.5 * M.k);
+    s = encolhe(ls, noCelular ? Math.max(12, 13.5 * M.k) : 13.5 * M.k);
   const ps = texto.split(' · ');
   if (mede(texto, s) > larg && ps.length > 1) {
     const meio = Math.ceil(ps.length / 2);
     ls = [ps.slice(0, meio).join(' · '), ps.slice(meio).join(' · ')];
   }
-  s = encolhe(ls, 10);
+  s = encolhe(ls, noCelular ? 11 : 10);
   if (ls.some((l) => mede(l, s) > larg)) {
     s = Math.min(tam, 13);
     const p = [''];
@@ -1346,13 +1351,15 @@ T.azul = {
         w = a * prop('porquinho') * 0.74,
         h = w / prop('oculos');
       if (o) {
+        const surge = sai(u / 0.16);
         ctx.save();
-        ctx.translate(M.W / 2, mist(-h, yAlvo, v));
+        ctx.globalAlpha = surge;
+        ctx.translate(M.W / 2, mist(Math.min(yAlvo, Y_LINHA(M, y) + 24 * M.k + h * 0.7), yAlvo, v)); // surge já embaixo da linha pequena: nunca passa atrás das letras
         ctx.rotate(mist(-0.5, 0, v));
         ctx.scale(1 + e * 0.4, 1 - e);
         if (o.sombra) {
           ctx.save();
-          ctx.globalAlpha = 0.22 * v;
+          ctx.globalAlpha = 0.22 * v * surge;
           ctx.drawImage(o.sombra.c, -w / 2, -h / 2 + h * 0.12, w * 1.08, h * 1.15);
           ctx.restore();
         }
@@ -1480,7 +1487,7 @@ pilhaSimples('treino', {
   alt: 0.46,
   altMax: 140,
   sobe: 0.6,
-  aperto: 0.2, // são largos: um pouco por cima do outro, senão a pilha fica miudinha
+  aperto: 0.45, // são largos: um pouco por cima do outro, senão a pilha fica miudinha
   linha: (m, k) => `${pl(k == null ? m.treino.diasDeTreino : k, 'dia', 'dias')} de treino em ${m.mes}`,
 });
 pilhaSimples('skincare', {
@@ -1636,7 +1643,7 @@ heroi('foco', {
   depois(ctx, M, m, t, a, z0) {
     // o celular dorme e as mensagens vão chegando, uma por dia
     if (!CATALOGO.recado) return;
-    const n = Math.min(6, T.foco.n(m)),
+    const n = Math.min(10, T.foco.n(m)),
       h = a * 0.36,
       w = h * prop('recado');
     for (let i = 0; i < n; i++) {
@@ -1788,7 +1795,7 @@ T.leitura = {
     const m = d.mes,
       ls = m.leitura.livros,
       n = ls.length,
-      de = Math.min(3, n),
+      de = n === 4 || n === 6 ? 2 : Math.min(3, n), // 4 e 6 livros: dois embaixo, senão os de fora ficam no ar
       pilha = Math.min(4, n - de),
       y = cabeca(ctx, M, d, 'leitura', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
@@ -1799,7 +1806,11 @@ T.leitura = {
       andares = base2.length,
       deitado = andares ? Math.min((z0.w * (pilha === 1 ? 0.62 : 0.47)) / prop('livro1'), (z0.h * 0.36) / andares / 0.82) : 0,
       hp = deitado * 0.82;
-    const altura = Math.min((z0.h - andares * hp) * 0.94, de === 1 ? 300 * M.k : (z0.w * 1.04) / (prop('livro_frente') * (1 + (de - 1) * VAI)));
+    const altura = Math.min(
+      (z0.h - andares * hp) * 0.94,
+      de === 1 ? 300 * M.k : (z0.w * 1.04) / (prop('livro_frente') * (1 + (de - 1) * VAI)),
+      andares ? (2.01 * deitado * prop('livro1')) / (prop('livro_frente') * (0.5 + (de - 1) * VAI)) : Infinity // os de fora passam no máximo 1/4 da base
+    );
     const base = M.chao - andares * hp;
     let k = 0,
       i0 = 0;

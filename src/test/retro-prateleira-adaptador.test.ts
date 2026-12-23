@@ -234,7 +234,8 @@ describe("a conta cheia: cada campo, conferido à mão", () => {
       guardei: { dias: [6] }, // no dia 8 o desejo nasceu já com dinheiro
       skincare: { dias: [4, 5] },
       estudos: { dias: [9, 11] }, // 12/12 à 1h em Londres ainda é dia 11 aqui
-      pet: { nome: "Thor", especie: "cachorro", dias: [3, 4], passeios: [3] },
+      pet: { nome: "Thor", especie: "cachorro", especies: ["cachorro"], dias: [3, 4], passeios: [3] },
+      bichos: ["cachorro"],
       momentos: { vezes: 2, dias: [25] },
     });
     expect(d.ano!.meses.map((m) => [m.mes, m.diasComRegistro])).toEqual([["outubro", 6], ["novembro", 10], ["dezembro", 23]]);
@@ -731,6 +732,21 @@ describe("6. cada área: com dado, sem dado e no limite", () => {
     expect(pet([["1", "Piu", "Calopsita"]], { 1: feito })).toEqual(["Piu", null, [6], []]);
     expect(pet([["1", "Mia", "gata"]], { 1: feito, 9: feito })).toEqual([null, null, [6], []]);
     expect(pet([["1", "Mia", "gata"]], { 1: { food: false } })).toBeNull();
+  });
+
+  it("pet: os bichos que têm figura; com cachorro e gato vão os dois, com ave ou sem espécie não vai nenhum", () => {
+    const lista = (...especies: string[]) => especies.map((species, i) => ({ id: String(i + 1), name: `Bicho ${i + 1}`, species }));
+    const cuidou = (especies: string[], ...ids: number[]) => com({ "pet-list": lista(...especies), [`pet-routine-${dez(6)}`]: Object.fromEntries(ids.map((id) => [id, { food: true }])) });
+    expect(cuidou(["gata", "Vira-lata"], 1, 2).pet!.especies).toEqual(["cachorro", "gato"]);
+    expect(cuidou(["gata", "Vira-lata"], 1).pet!.especies).toEqual(["gato"]);
+    expect(cuidou(["Calopsita"], 1).pet!.especies).toEqual([]);
+    expect(cuidou(["Calopsita", "cão"], 1, 2).pet!.especies).toEqual(["cachorro"]);
+    // o gasto com pet olha a casa toda, e não precisa de cuidado marcado
+    expect(cuidou(["gata", "Vira-lata"], 1).bichos).toEqual(["cachorro", "gato"]);
+    const semCuidado = com({ "pet-list": lista("gata"), "finance-sem-gasto": { [dez(2)]: true } });
+    expect([semCuidado.pet, semCuidado.bichos]).toEqual([null, ["gato"]]);
+    expect(com({ "pet-list": lista("", "coelho") }).bichos).toEqual([]);
+    expect(com({}).bichos).toBeNull();
   });
 
   it("momentos: cada um conta, o dia uma vez; data com hora é o dia no relógio dela", () => {

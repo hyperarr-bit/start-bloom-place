@@ -476,6 +476,18 @@ function sonoDe(c: Contexto, j: Janela): MesDaPrateleira["sono"] {
 
 const refeicaoSeguida = (v: unknown) => Object.values(objeto(objeto(v).meals)).some((m) => objeto(m).followed === true);
 
+/** as espécies que têm figura no motor; ave, peixe, coelho ou sem espécie anotada ficam de fora (o motor põe só o potinho) */
+const comFigura = (especies: Iterable<string>): ("cachorro" | "gato")[] => {
+  const s = new Set(especies);
+  return [...(s.has("cao") ? ["cachorro" as const] : []), ...(s.has("gato") ? ["gato" as const] : [])];
+};
+
+/** os bichos da casa, pela lista do Pet: pro gasto com pet, que não depende de ter marcado cuidado no mês. null = lista vazia */
+function bichosDaCasa(c: Contexto): MesDaPrateleira["bichos"] {
+  const pets = petsValidos(c.ler("pet-list"));
+  return pets.length ? comFigura(pets.map((p) => especieDe(p.species))) : null;
+}
+
 function petDe(c: Contexto, j: Janela): MesDaPrateleira["pet"] {
   const dias: number[] = [], passeios: number[] = [], cuidados = new Set<string>();
   for (let d = 1; d <= j.diasNoMes; d++) {
@@ -495,6 +507,7 @@ function petDe(c: Contexto, j: Janela): MesDaPrateleira["pet"] {
   return {
     nome: deles.length === 1 ? deles[0]?.name ?? null : null,
     especie: especies.size !== 1 ? null : unica === "cao" ? "cachorro" : unica === "gato" ? "gato" : null,
+    especies: comFigura(especies),
     dias: emOrdem(dias), passeios: emOrdem(passeios),
   };
 }
@@ -635,6 +648,7 @@ function montarMes(c: Contexto, ano: number, mesIdx: number): MesDaPrateleira | 
     skincare: comDias(r.skincare),
     estudos: comDias(r.estudos),
     pet: r.pet,
+    bichos: bichosDaCasa(c),
     momentos: r.momentos,
   };
 }

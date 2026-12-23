@@ -1,7 +1,7 @@
 // CORE · a retrospectiva de crochê: o motor. Desenha cada tela num canvas 2D com objetos de crochê (imagens).
 // Função pura do tempo: o mesmo (dados, quadro) dá sempre o mesmo desenho. Sem React, sem rede além das imagens.
 // O texto da pessoa entra por fillText, então não há HTML pra escapar; só limitamos o tamanho.
-import { CATALOGO } from './catalogo.js';
+import { CATALOGO, CONTORNO } from './catalogo.js';
 
 export const CONTRATO = 1;
 export const VERSAO = 1;
@@ -430,6 +430,36 @@ function quebrar(ctx, ps, tam, larg) {
     }
   return { ls: melhor, esp, ws, cabe: Math.max(...ws) <= larg };
 }
+// Das quebras com o mesmo número de linhas, a mais bonita: linhas parecidas e palavra miúda nunca pendurada no fim ("Sobrevivi a / dezembro")
+const MIUDA = /^(a|à|as|o|os|e|de|da|do|das|dos|em|no|na|um|uma|pra|pro|que|com|se|eu|meu|minha)$/i;
+function melhorQuebra(ps, q, larg) {
+  const n = q.ls.length,
+    fecha = ps.length > 2 && ps[ps.length - 1].e;
+  if (n < 2 || ps.length > 12) return q;
+  const conta = (l) => l.reduce((s, i, j) => s + q.ws[i] + (j ? q.esp : 0), 0);
+  let melhor = q.ls,
+    menor = Infinity;
+  const vai = (ls, i) => {
+    if (i === ps.length) {
+      if (ls.length !== n) return;
+      const w = ls.map(conta),
+        m = Math.max(...w),
+        pendura = ls.slice(0, -1).filter((l) => MIUDA.test(ps[l[l.length - 1]].t)).length,
+        custo = m / larg + w.reduce((s, x) => s + ((m - x) / larg) ** 2, 0) * 0.5 + pendura * 0.4;
+      if (custo < menor - 1e-6) {
+        menor = custo;
+        melhor = ls;
+      }
+      return;
+    }
+    const u = ls[ls.length - 1],
+      forca = fecha && ps[i].e && !ps[i - 1].e;
+    if (!forca && conta([...u, i]) <= larg) vai([...ls.slice(0, -1), [...u, i]], i + 1);
+    if (ls.length < n) vai([...ls, [i]], i + 1);
+  };
+  vai([[0]], 1);
+  return { ...q, ls: melhor };
+}
 function composicao(ctx, texto, larg, altMax, tamMax, linhas, lista = false) {
   const chave = [texto, larg.toFixed(1), altMax.toFixed(1), tamMax.toFixed(2), linhas, lista].join('|');
   if (COMPOSTOS.has(chave)) return COMPOSTOS.get(chave);
@@ -448,7 +478,9 @@ function composicao(ctx, texto, larg, altMax, tamMax, linhas, lista = false) {
     }
     if (q.cabe && q.ls.length <= linhas && q.ls.length * tam * 1.06 <= altMax) break;
   }
-  for (let t2 = tam - 1; !lista && q.ls.length > 2 && t2 >= tam * 0.84; t2 -= 1) {
+  if (!lista) q = melhorQuebra(ps, q, larg);
+  const sozinha = q.ls.slice(0, -1).some((l) => l.length === 1 && MIUDA.test(ps[l[0]].t)); // "Meu / dezembro teve": aqui vale diminuir um pouco mais
+  for (let t2 = tam - 1; !lista && q.ls.length > 2 && t2 >= tam * (sozinha ? 0.7 : 0.76); t2 -= 1) {
     const ps2 = [juntos, soltos].find((x) => {
       const q2 = quebrar(ctx, x, t2, larg);
       return q2.cabe && q2.ls.length < q.ls.length;
@@ -461,11 +493,13 @@ function composicao(ctx, texto, larg, altMax, tamMax, linhas, lista = false) {
     }
   } // 1 linha a menos, quase do mesmo tamanho, ganha (menos na lista de desejos: ali cada um na sua linha lê melhor)
   if (COMPOSTOS.size > 60) COMPOSTOS.clear();
+  if (!lista) q = melhorQuebra(ps, q, larg);
   const c = { ps, q, tam, alt: q.ls.length * tam * 1.06 };
   COMPOSTOS.set(chave, c);
   return c;
 }
-function pintarFrase(ctx, c, x, y, cor, t) {
+function pintarFrase(ctx, c, x, y, cor, t, nasce = null) {
+  // nasce: a hora em que cada pedaço entra (só a frase do 2027, que se escreve junto com as quedas)
   const { ps, q, tam } = c,
     ultima = q.ls.reduce((r, l, i) => (l.some((j) => ps[j].e) ? i : r), -1),
     palavras = [];
@@ -477,7 +511,7 @@ function pintarFrase(ctx, c, x, y, cor, t) {
       fim = null;
     l.forEach((i, j) => {
       if (j) xx += q.esp;
-      palavras.push([ps[i], xx, yy]);
+      palavras.push([ps[i], xx, yy, nasce && nasce[i]]);
       if (ps[i].e) {
         if (ini == null) ini = xx;
         fim = xx + q.ws[i];
@@ -487,13 +521,14 @@ function pintarFrase(ctx, c, x, y, cor, t) {
     if (ini != null && n === ultima) linha = onda(ini + 1, fim - 1, yy + tam * 0.205, tam * 0.03, tam * 0.34);
     yy += tam * 1.06;
   });
-  if (linha) fio(ctx, linha, Math.max(3.4, tam * 0.095), sai((t - 0.35) / 0.55)); // o fio passa por trás das pernas do g e do q
+  if (linha) fio(ctx, linha, Math.max(3.4, tam * 0.095), nasce ? sai((t - Math.max(...nasce) - 0.1) / 0.4) : sai((t - 0.35) / 0.55)); // o fio passa por trás das pernas do g e do q
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = cor;
-  palavras.forEach(([p, px, py], ordem) => {
-    const v = sai((t - ordem * 0.035) / 0.3);
-    ctx.globalAlpha = lim(0.35 + v * 0.65);
+  palavras.forEach(([p, px, py, quando], ordem) => {
+    const v = nasce ? sai((t - quando) / 0.26) : sai((t - ordem * 0.035) / 0.3);
+    if (nasce && v <= 0) return;
+    ctx.globalAlpha = nasce ? v : lim(0.35 + v * 0.65);
     escreve(ctx, p, tam, px, py + (1 - v) * 7);
   });
   ctx.restore();
@@ -515,60 +550,288 @@ function medidas(q) {
 
 // ---------------------------------------------------------------- arrumações
 const MAXIMO = 15;
-const FILEIRAS = new Map(); // montanhas possíveis: cada fileira igual ou 1 a menos que a de baixo (a do topo pode sobrar menor)
-function fileiras(n) {
-  if (FILEIRAS.has(n)) return FILEIRAS.get(n);
-  const teto = n <= 2 ? 1 : n <= 5 ? 2 : n <= 9 ? 3 : 4,
-    r = [];
-  const vai = (ls, falta) => {
-    if (!falta) return r.push(ls);
-    if (ls.length >= teto) return;
-    const u = ls[ls.length - 1];
-    for (const q of u == null ? [1, 2, 3, 4, 5] : [u, u - 1])
-      if (q > 0) {
-        if (q <= falta) vai([...ls, q], falta - q);
-        else if (u != null) vai([...ls, falta], 0);
-      }
-  };
-  vai([], n);
-  const u = r.filter((x, i) => r.findIndex((y) => y.join() === x.join()) === i);
-  FILEIRAS.set(n, u.length ? u : [[n]]);
-  return FILEIRAS.get(n);
-}
-const PORTE = { tigela: 0.6, osso: 0.5, ingresso: 0.8, pao_de_queijo: 0.82 }; // na pilha todos têm a mesma altura; estes ficariam maiores que o dono
-// plateia: a fila da frente na tábua, as outras aparecendo atrás. passoX/passoY em alturas de objeto
-function monte(itens, alt, passoX, passoY, zona, escala1 = 1) {
-  // escala1: o tamanho do primeiro, quando ele é a desculpa (o pãozinho que virou oito sacolas)
-  const n = itens.length;
-  let melhor = null;
-  const porte = (nome) => PORTE[nome] || 1,
-    larg = Math.max(...itens.map((x) => prop(x) * porte(x)));
-  for (const ls of fileiras(n)) {
-    const w = (ls[0] - 1) * passoX + larg,
-      h = 1 + (ls.length - 1) * passoY;
-    const degraus = ls.filter((v, i) => i && v < ls[i - 1]).length;
-    const e = Math.min(zona.w / w, zona.h / h) * (1 + 0.05 * degraus);
-    if (!melhor || e > melhor.e) melhor = { e, ls };
+const PORTE = { tigela: 0.6, osso: 0.5, ingresso: 0.8, pao_de_queijo: 0.82, creme: 0.7, panetone: 0.74, halter: 0.66, halter_lilas: 0.66, tenis: 0.9, capelo: 0.74, canecas: 0.52, livro1: 0.42, chinelo: 0.8 }; // na pilha todos têm a mesma altura; estes ficariam maiores que o dono
+const porteDe = (nome) => PORTE[nome] || 1;
+// onde fica a carinha de quem tem uma, em fração da figura: [esquerda, direita, alto, baixo]. Ninguém para na frente dela
+const ROSTO = { coxinha: [0.22, 0.78, 0.5, 0.74], pastel: [0.22, 0.78, 0.38, 0.64], bomba: [0.14, 0.58, 0.42, 0.62], canecas: [0.16, 0.84, 0.38, 0.76], cachorro: [0.2, 0.8, 0.14, 0.54], gato: [0.18, 0.82, 0.2, 0.52] };
+const rostoBaixo = (nome) => !!ROSTO[nome] && ROSTO[nome][3] > 0.6; // quem tem a cara na barriga vai na fileira da frente
+const COLUNAS = 16,
+  CONTORNOS = new Map();
+function contorno(nome) {
+  // o desenho de cada figura em 16 colunas: onde a parte cheia começa, onde acaba, e quais colunas encostam no chão
+  let c = CONTORNOS.get(nome);
+  if (c) return c;
+  const s = CONTORNO[nome] || '0099'.repeat(COLUNAS),
+    n = (i) => {
+      const v = +s.slice(i, i + 2);
+      return v === 99 ? 1 : v / 100;
+    };
+  c = { topo: [], pe: [], base: [] };
+  for (let i = 0; i < COLUNAS; i++) {
+    c.topo.push(n(i * 4));
+    c.pe.push(n(i * 4 + 2));
   }
-  const r = [];
-  let i = 0;
-  melhor.ls.forEach((m, l) => {
-    const lado = l && m === melhor.ls[l - 1] ? (l % 2 ? 0.24 : -0.24) : 0;
-    const ordem = [...Array(m).keys()].sort((a, b) => Math.abs(a - (m - 1) / 2) - Math.abs(b - (m - 1) / 2));
-    ordem.forEach((c) => {
-      const nome = itens[i];
-      r.push({
-        i,
-        nome,
-        l,
-        x: ((c - (m - 1) / 2 + lado) * passoX + (sorte(nome + i) - 0.5) * passoX * 0.1) * alt,
-        y: -l * passoY * alt,
-        alt: alt * (1 - l * 0.03) * (i ? porte(nome) : escala1 === 1 ? porte(nome) : escala1),
-        giro: (sorte(i + nome) - 0.5) * 0.09,
-      });
-      i++;
-    });
+  const fundo = Math.max(...c.pe);
+  c.pe.forEach((v, i) => v > c.topo[i] && v >= fundo - 0.1 && c.base.push(i));
+  CONTORNOS.set(nome, c);
+  return c;
+}
+/** o ponto (x, y) cai em cima do corpo de p? */
+const dentroDe = (p, x, y) => {
+  const w = p.alt * prop(p.nome),
+    u = (x - p.x) / w + 0.5;
+  if (u < 0 || u >= 1) return false;
+  const c = contorno(p.nome),
+    i = (u * COLUNAS) | 0,
+    v = 1 + (y - p.y) / p.alt; // 0 = alto da figura, 1 = pé
+  return v > c.topo[i] + 0.015 && v < c.pe[i];
+};
+/** até onde a turma da frente tapa em x, da tábua pra cima (negativo = pra cima). Fresta de canto arredondado não conta como buraco */
+function horizonte(x, frente) {
+  const vs = [];
+  frente.forEach((p) => {
+    const w = p.alt * prop(p.nome),
+      u = (x - p.x) / w + 0.5;
+    if (u < 0 || u >= 1) return;
+    const c = contorno(p.nome),
+      i = (u * COLUNAS) | 0;
+    vs.push([p.y - p.alt * (0.7 - c.pe[i]), p.y - p.alt * (1 - c.topo[i])]);
   });
+  let h = 0;
+  vs.sort((a, b) => b[0] - a[0]).forEach(([pe, topo]) => {
+    if (pe >= h && topo < h) h = topo;
+  });
+  return h;
+}
+/** o lugar mais alto (até `teto`) em que p, no x pedido, tem a base escondida atrás de quem está na frente. `parte` = quanto da base precisa sumir */
+function subida(p, x, frente, parte, teto) {
+  const c = contorno(p.nome),
+    w = p.alt * prop(p.nome),
+    ys = c.base.map((i) => horizonte(x - w / 2 + ((i + 0.5) / COLUNAS) * w, frente) + p.alt * (1 - c.pe[i]) + p.alt * 0.03).sort((a, b) => a - b);
+  let y = Math.min(0, Math.max(-teto, ys[Math.ceil(parte * ys.length) - 1]));
+  const sumiu = () => {
+    // confere no desenho: cada pedaço da base está na tábua ou em cima do corpo de alguém
+    const ok = c.base.filter((i) => {
+      const b = y - p.alt * (1 - c.pe[i]);
+      return b >= -0.03 * p.alt || frente.some((f) => dentroDe(f, x - w / 2 + ((i + 0.5) / COLUNAS) * w, b));
+    });
+    return ok.length >= parte * c.base.length - 0.01;
+  };
+  while (y < 0 && !sumiu()) y = Math.min(0, y + 0.03 * p.alt);
+  return y;
+}
+/** quanto de um retângulo da figura fica à vista (a figura toda, ou só o rosto) */
+function aVista(p, frente, [x0, x1, y0, y1] = [0, 1, 0, 1]) {
+  const c = contorno(p.nome),
+    w = p.alt * prop(p.nome);
+  let tem = 0,
+    ve = 0;
+  for (let i = 0; i < 12; i++)
+    for (let j = 0; j < 10; j++) {
+      const u = x0 + ((x1 - x0) * (i + 0.5)) / 12,
+        v = y0 + ((y1 - y0) * (j + 0.5)) / 10,
+        k = (u * COLUNAS) | 0;
+      if (v < c.topo[k] || v > c.pe[k]) continue;
+      tem++;
+      if (!frente.some((f) => dentroDe(f, p.x + (u - 0.5) * w, p.y - p.alt * (1 - v)))) ve++;
+    }
+  return tem ? ve / tem : 1;
+}
+const FILEIRAS = new Map();
+function fileiras(n) {
+  // as montanhas possíveis, da tábua pra cima. Até 6, cada fileira tem menos que a de baixo (6 = 3 + 2 + 1); com mais, pode repetir: a pilha cresce pra cima, não pros lados
+  if (FILEIRAS.has(n)) return FILEIRAS.get(n);
+  const r = [],
+    vai = (ls, falta) => {
+      if (!falta) return r.push(ls);
+      if (ls.length >= 5) return;
+      const u = ls[ls.length - 1];
+      for (let q = Math.min(falta, !ls.length ? 5 : n <= 6 ? u - 1 : u); q > 0; q--) vai([...ls, q], falta - q);
+    };
+  vai([], n);
+  FILEIRAS.set(n, r);
+  return r;
+}
+const repetidas = (ls) => ls.filter((v, i) => i && v === ls[i - 1]).length;
+const doMeioPraFora = (m) => [...Array(m).keys()].sort((a, b) => Math.abs(a - (m - 1) / 2) - Math.abs(b - (m - 1) / 2));
+/**
+ * Quem vai em cada lugar, fileira por fileira, da esquerda pra direita. Dois iguais nunca ficam lado a lado nem um na frente do outro, se der pra evitar;
+ * quem tem o rosto na barriga vai na fileira da frente (e fora do meio, quando a desculpa para ali). A quantidade não muda nunca.
+ */
+function repartir(itens, ls, meioOcupado) {
+  const lisos = itens.filter((x) => !rostoBaixo(x)),
+    soCaras = !lisos.length,
+    b = ls[0],
+    maxCaras = soCaras ? b : meioOcupado && b === 2 ? 1 : Math.max(1, Math.ceil((b - (meioOcupado && b % 2 ? 1 : 0)) * 0.6)),
+    grupos = [];
+  let saco = itens.slice();
+  ls.forEach((m, l) => {
+    if (l === 1 && !soCaras) {
+      let k = 0;
+      saco = saco.map((x) => (rostoBaixo(x) ? lisos[k++ % lisos.length] : x)); // rosto que não coube na frente vira outro da mesma lista
+    }
+    const r = Array(m),
+      baixo = grupos[l - 1];
+    let caras = 0;
+    doMeioPraFora(m).forEach((c) => {
+      const x = c - (m - 1) / 2;
+      let bom = null;
+      saco.forEach((nome, k) => {
+        const cara = !l && !soCaras && rostoBaixo(nome);
+        let custo = k * 0.02 + (l ? -2 : 2) * porteDe(nome) + (r[c - 1] === nome ? 2 : 0) + (r[c + 1] === nome ? 2 : 0) + r.filter((y) => y === nome).length * 0.3; // foto de turma: os baixos na frente, os altos atrás
+        if (baixo) baixo.forEach((y, j) => y === nome && (custo += 1.6 * Math.max(0, 1 - Math.abs(j - (baixo.length - 1) / 2 - x))));
+        if (cara) custo += caras >= maxCaras || (meioOcupado && (b % 2 ? !x : b > 2 && Math.abs(x) < 1)) ? 50 : -3; // na frente do meio fica a desculpa: ali, rosto não
+        if (!bom || custo < bom.custo - 1e-9) bom = { custo, k, cara };
+      });
+      if (bom.cara) caras++;
+      r[c] = saco.splice(bom.k, 1)[0];
+    });
+    grupos.push(r);
+  });
+  return grupos;
+}
+/** uma fileira de pé na tábua, um encostado no outro pela largura de verdade; devolve os x (centro), da esquerda pra direita */
+function enfileirar(ws, aperto) {
+  const xs = [];
+  let x = 0;
+  ws.forEach((w, i) => {
+    if (i) x += (ws[i - 1] + w) / 2 - aperto * Math.min(ws[i - 1], w);
+    xs.push(x);
+  });
+  const meio = (xs[0] - ws[0] / 2 + xs[xs.length - 1] + ws[ws.length - 1] / 2) / 2;
+  return xs.map((v) => v - meio);
+}
+// Plateia: a fila da frente na tábua, as outras aparecendo atrás. Quem está atrás desce até a base sumir atrás de quem está na frente: nada para no ar.
+function empilhar(grupos, alt, sobe, aperto, emFila = false) {
+  const r = [],
+    filas = [];
+  let i = 0;
+  grupos.forEach((lugar, l) => {
+    const m = lugar.length,
+      ordem = emFila ? [...Array(m).keys()] : doMeioPraFora(m), // caem do meio pra fora, ou um atrás do outro
+      hs = lugar.map((x) => alt * (1 - l * 0.03) * porteDe(x)),
+      ws = lugar.map((x, c) => hs[c] * prop(x));
+    let xs;
+    const de = filas[l - 1];
+    if (de && m === de.length - 1) {
+      xs = de.slice(1).map((p, c) => (de[c].x + (de[c].alt * prop(de[c].nome)) / 2 + p.x - (p.alt * prop(p.nome)) / 2) / 2); // no vão entre dois da frente
+      for (let v = 0; v < 6; v++)
+        for (let c = 1; c < m; c++) {
+          const falta = ((ws[c - 1] + ws[c]) / 2) * 0.86 - (xs[c] - xs[c - 1]);
+          if (falta > 0) {
+            xs[c - 1] -= falta / 2;
+            xs[c] += falta / 2;
+          }
+        }
+    } else xs = enfileirar(ws, aperto).map((x) => x + (de && m === de.length ? (l % 2 ? 0.14 : -0.14) * alt : 0)); // mesma quantidade: um tico pro lado, pra não virar coluna
+    const postos = [];
+    ordem.forEach((c) => {
+      const p = { i: i++, nome: lugar[c], l, x: xs[c], y: 0, alt: hs[c], giro: (sorte(i + lugar[c]) - 0.5) * 0.09 };
+      if (l) {
+        const cara = ROSTO[p.nome],
+          frente = r.filter((q) => q.l < l),
+          vizinhos = r
+            .filter((q) => q.l === l)
+            .map((q) => ({ q, frente: frente.filter((o) => Math.abs(o.x - q.x) < (o.alt * prop(o.nome) + q.alt * prop(q.nome)) / 2) }))
+            .map((o) => ({ ...o, ve: aVista(o.q, o.frente) })); // já postos nesta fileira: p entra por cima deles
+        let bom = null;
+        for (let d = 0; d <= 18; d++) {
+          // procura um pouco pros lados: ganha quem fica mais à vista, com o rosto livre
+          const x = xs[c] + (d % 2 ? 1 : -1) * Math.ceil(d / 2) * 0.05 * alt,
+            perto = (o) => Math.abs(o.x - x) < (o.alt * prop(o.nome) + p.alt * prop(p.nome)) / 2, // quem nem encosta nele não entra na conta
+            daqui = frente.filter(perto),
+            y = subida(p, x, daqui, cara ? 0.78 : 0.93, (l * sobe + (1 - porteDe(p.nome)) * 0.8) * alt), // o baixinho pode subir mais: senão some atrás dos altos
+            q = { ...p, x, y },
+            nota =
+              aVista(q, daqui) -
+              (Math.abs(x - xs[c]) / alt) * 0.5 -
+              (cara ? (1 - aVista(q, daqui, cara)) * 0.6 : 0) -
+              vizinhos.reduce((t, o) => (perto(o.q) ? t + Math.max(0, o.ve - aVista(o.q, [...o.frente, q])) : t), 0);
+          if (!bom || nota > bom.nota + 1e-6) bom = { nota, x, y };
+        }
+        p.x = bom.x;
+        p.y = bom.y;
+      }
+      postos[c] = p;
+      r.push(p);
+    });
+    filas.push(postos);
+  });
+  return r;
+}
+/** o menos visto da turma: quanto dele aparece com todo mundo no lugar. O número diz 12, então dá pra contar 12 */
+const menosVisto = (r) => Math.min(1, ...r.filter((p) => p.l !== 9).map((p) => aVista(p, r.filter((q) => q.l < p.l || (q.l === p.l && q.i > p.i)))));
+/** o buraco da silhueta, em alturas de objeto: uma montanha sobe e desce uma vez só; duas torres com um vão no meio não */
+function buraco(r) {
+  const alt = Math.max(...r.map((p) => p.alt)),
+    beira = (p) => (p.alt * prop(p.nome)) / 2,
+    x0 = Math.min(...r.map((p) => p.x - beira(p))),
+    x1 = Math.max(...r.map((p) => p.x + beira(p))),
+    hs = [...Array(28)].map((_, i) => {
+      const x = x0 + ((x1 - x0) * (i + 0.5)) / 28;
+      return Math.max(0, ...r.map((p) => (Math.abs(x - p.x) < beira(p) ? p.alt * (1 - contorno(p.nome).topo[((x - p.x) / (2 * beira(p)) + 0.5) * COLUNAS | 0]) - p.y : 0)));
+    });
+  return Math.max(0, ...hs.map((h, i) => Math.min(Math.max(...hs.slice(0, i + 1)), Math.max(...hs.slice(i))) - h)) / alt;
+}
+/** a turma no meio da tábua: quem não coube atrás e ficou de pé na ponta puxava o conjunto pro lado, e o zoom encolhia tudo */
+function noMeio(r) {
+  const beiras = r.flatMap((p) => [p.x - (p.alt * prop(p.nome)) / 2, p.x + (p.alt * prop(p.nome)) / 2]),
+    dx = (Math.min(...beiras) + Math.max(...beiras)) / 2;
+  return r.map((p) => ({ ...p, x: p.x - dx }));
+}
+/**
+ * Das arrumações possíveis, a que fica maior na tela sem ninguém sumir e sem buraco no meio. Monta pelo menos as três mais promissoras;
+ * se nenhuma for limpa, segue tentando, e depois troca a ordem da turma. No fim, a que perde menos.
+ */
+function aQueMostraTodos(opcoes, montar, tamanho = (r, o) => o.e) {
+  let bom = null,
+    feitas = 0;
+  opcoes.sort((a, b) => b.e - a.e);
+  for (let v = 0; v < 2; v++)
+    for (const o of opcoes.slice(0, v ? 3 : 5)) {
+      const r = montar(o, v),
+        ve = menosVisto(r),
+        vao = Math.max(0, buraco(r) - 0.55),
+        nota = tamanho(r, o) * Math.min(1, 0.28 + ve * 2) * (1 - Math.min(0.4, vao * 0.3));
+      if (!bom || nota > bom.nota) bom = { nota, r, o, limpa: ve >= 0.36 && !vao };
+      if (++feitas >= 3 && bom.limpa) return bom;
+    }
+  return bom;
+}
+const PILHAS = new Map();
+/** sobe = quanto cada fileira pode subir, em alturas de objeto. escala1 = o tamanho do primeiro, quando ele é a desculpa (o pãozinho que virou oito sacolas) */
+function monte(itens, alt, sobe, zona, escala1 = 1, aperto = 0.07) {
+  const chave = [itens.join(), alt.toFixed(2), sobe, zona.w.toFixed(1), zona.h.toFixed(1), escala1, aperto].join('|');
+  if (PILHAS.has(chave)) return PILHAS.get(chave);
+  const temDesculpa = escala1 !== 1,
+    xs = temDesculpa ? itens.slice(1) : itens;
+  const opcoes = [];
+  for (const ls of fileiras(xs.length)) {
+    const grupos = repartir(xs, ls, temDesculpa),
+      w = Math.max(
+        ...grupos.map((g) => {
+          const ws = g.map((x) => prop(x) * porteDe(x));
+          return ws.reduce((s, v) => s + v, 0) * (1 - aperto * (1 - 1 / ws.length));
+        })
+      ),
+      h = 1 + (ls.length - 1) * sobe * 0.85;
+    const gosto = (1 + 0.05 * ls.length) * Math.pow(0.9, repetidas(ls)); // mais alta que larga, e cada fileira menor que a de baixo
+    opcoes.push({ e: Math.min(zona.w / w, zona.h / h) * gosto, gosto, ls, grupos });
+  }
+  const { r } = aQueMostraTodos(opcoes, ({ ls, grupos }, v) => {
+    const turma = noMeio(empilhar(v ? repartir([...xs.slice(v), ...xs.slice(0, v)], ls, temDesculpa) : grupos, alt, sobe, aperto));
+    if (!temDesculpa) return turma;
+    const miudo = { i: 0, nome: itens[0], l: -1, x: 0, y: alt * 0.025, alt: alt * escala1, giro: 0 }, // na frente de todos, sem ocupar vaga na fileira
+      caras = turma.filter((p) => !p.l && ROSTO[p.nome]),
+      tapa = (x) => caras.reduce((t, p) => t + 1 - aVista(p, [{ ...miudo, x }], ROSTO[p.nome]), 0) * 3 + Math.abs(x) / alt;
+    if (caras.length) for (let d = 1; d <= 10; d++) [-d, d].forEach((s) => tapa(s * 0.05 * alt) < tapa(miudo.x) - 1e-6 && (miudo.x = s * 0.05 * alt)); // e chega pro lado se parar na frente de um rosto
+    return [miudo, ...turma.map((p) => ({ ...p, i: p.i + 1 }))];
+  }, (r, o) => {
+    const c = caixaDe(r);
+    return Math.min(zona.w / c.w, zona.h / c.h) * alt * o.gosto; // o tamanho de verdade, já com o zoom da tela
+  });
+  if (PILHAS.size > 80) PILHAS.clear();
+  PILHAS.set(chave, r);
   return r;
 }
 function torre(itens, larg, encaixe) {
@@ -580,23 +843,46 @@ function torre(itens, larg, encaixe) {
     return p;
   });
 }
-function redor(nomeGrande, itens, n, zona) {
-  // o grande atrás, os pequenos em fila na frente, dos lados pro meio
-  const a = Math.min(zona.h * 0.82, (zona.w * 0.78) / prop(nomeGrande));
-  const r = [{ i: 0, nome: nomeGrande, l: 1, x: 0, y: 0, alt: a, giro: 0 }];
-  const m = n - 1;
-  const h = a * 0.34,
-    lado = [-1, 1];
-  for (let j = 0; j < m; j++) {
-    const nome = itens[j % itens.length],
-      f = (j / 2) | 0,
-      s = lado[j % 2];
-    const col = f % 3,
-      lin = (f / 3) | 0;
-    const w = h * prop(nome),
-      x = s * Math.max(0, zona.w / 2 - w / 2 - col * h * 0.8);
-    r.push({ i: j + 1, nome, l: -lin * 0.1 - 0.1 * col, x, y: -lin * h * 0.62, alt: h, giro: (sorte(j + nome) - 0.5) * 0.12 });
+/** O grande atrás (ou dois, lado a lado) e os miúdos na frente, 1 por gasto: o grande não conta. Com poucos, eles ficam dos lados e o meio respira. */
+function redor(grandes, itens, n, zona, { sobe = 0.5, porte = 0.36, teto = 0.44, aperto = 0.07, emFila = false }) {
+  // porte = tamanho máximo do miúdo; teto = até onde a turma da frente sobe: a cara do bicho e a janela da casa ficam à vista. Os dois em alturas do grande
+  const chave = ['redor', grandes.join('+'), itens.join(), n, zona.w.toFixed(1), zona.h.toFixed(1), sobe, porte, teto, aperto].join('|');
+  if (PILHAS.has(chave)) return PILHAS.get(chave);
+  const larg = grandes.reduce((t, x) => t + prop(x), 0),
+    a = Math.min(zona.h * 0.82, (zona.w * (grandes.length > 1 ? 0.86 : 0.78)) / larg);
+  let x0 = (-larg * a) / 2;
+  const fundo = grandes.map((nome, i) => {
+    const p = { i, nome, l: 9, x: x0 + (prop(nome) * a) / 2, y: 0, alt: a, giro: 0 };
+    x0 += prop(nome) * a;
+    return p;
+  });
+  const opcoes = [];
+  const testa = (ls) => {
+    const grupos = repartir(gira(itens, n), ls, false),
+      w = Math.max(...grupos.map((g) => g.reduce((t, x) => t + prop(x) * porteDe(x), 0) * (1 - aperto * (1 - 1 / g.length)))),
+      maior = Math.max(...grupos[0].map(porteDe));
+    const u = Math.min(a * porte, zona.w / w, (a * teto) / (maior + (ls.length - 1) * sobe * maior * 0.8));
+    opcoes.push({ e: u * (1 - 0.04 * ls.length), u, ls, grupos, w: w * u });
+  };
+  for (let f = Math.min(8, n); f > 0; f--) {
+    // 1, 2 ou 3 fileiras, cada uma com menos que a da frente
+    if (f === n) testa([n]);
+    for (let g = Math.min(f - 1, n - f); g > 0; g--) {
+      if (f + g === n) testa([f, g]);
+      else if (n - f - g < g) testa([f, g, n - f - g]);
+    }
   }
+  const { r: turma, o: bom } = aQueMostraTodos(opcoes, (o, v) => empilhar(v ? repartir(gira(itens, n + v).slice(v), o.ls, false) : o.grupos, o.u, sobe, aperto, emFila));
+  if (bom.grupos.length === 1) {
+    // sobrou largura? metade pra cada lado
+    const vao = Math.min(zona.w - bom.w, larg * a * 0.5),
+      metade = Math.ceil(n / 2),
+      deLado = turma.slice().sort((p, q) => p.x - q.x);
+    if (vao > 0) deLado.forEach((p, i) => (p.x += (i < metade ? -1 : 1) * (vao / 2)));
+  }
+  const r = [...fundo, ...turma.map((p) => ({ ...p, i: p.i + fundo.length }))];
+  if (PILHAS.size > 80) PILHAS.clear();
+  PILHAS.set(chave, r);
   return r;
 }
 const caixaDe = (ps) => {
@@ -681,7 +967,7 @@ function cair(ctx, M, ps, hs, t, z, cx, balanco, enfeite) {
       }
       const nivel = i / Math.max(1, ps.length - 1),
         desvio = Math.sin(meneio) * -p.y * nivel;
-      pousa(ctx, p.nome, p.x + desvio, p.y, p.alt, { dy, sx, sy, giro: (p.giro || 0) + meneio * nivel, contato: p.y === 0 ? 1 : 0.3, sombra: balanco ? 0.75 : 1 });
+      pousa(ctx, p.nome, p.x + desvio, p.y, p.alt, { dy, sx, sy, giro: (p.giro || 0) + meneio * nivel, contato: p.y >= 0 ? 1 : 0.3, sombra: balanco ? 0.75 : 1 });
       if (enfeite) enfeite(p, t - hs[i] - QUEDA, dy);
     });
   ctx.restore();
@@ -705,7 +991,7 @@ export const CATEGORIAS = {
     nome: 'mercado',
     parede: 'ceu',
     jeito: 'monte',
-    itens: ['sacola1', 'sacola2', 'sacola3', 'sacola4'],
+    itens: (m) => existe(m.mesIdx === 11 ? ['sacola1', 'panetone', 'sacola2', 'sacola3', 'sacola4'] : ['sacola1', 'sacola2', 'sacola3', 'sacola4']), // em dezembro vem um panetone junto
     primeiro: ['pao', 0.42],
     frases: ['Só fui comprar *um pão.*', 'Era só *um item.*', 'Fui rapidinho *no mercado.*'],
     linha: (n, m) => `${pl(n, 'compra', 'compras')} no mercado em ${m}`,
@@ -740,7 +1026,7 @@ export const CATEGORIAS = {
     nome: 'autocuidado',
     parede: 'lilas',
     jeito: 'monte',
-    passoY: 0.4,
+    sobe: 0.4,
     itens: ['esmalte', 'batom', 'perfume', 'creme'],
     frases: ['Isso é *autocuidado,* tá?', 'Ah, vai. *Eu mereço.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com beleza em ${m}`, // salão e barbearia também caem aqui
@@ -768,6 +1054,7 @@ export const CATEGORIAS = {
     jeito: 'monte',
     itens: ['carro', 'onibus'],
     frases: ['Já tô *chegando.*', 'Tô saindo *de casa agora.*'],
+    aperto: 0.24, // engarrafamento: um por cima do outro
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} de transporte em ${m}`,
   },
   combustivel: {
@@ -776,6 +1063,11 @@ export const CATEGORIAS = {
     jeito: 'redor',
     grande: 'carro',
     itens: ['bomba'],
+    sobe: 0.66, // a carinha da bomba de trás passa por cima da bomba da frente
+    porte: 0.56, // o carro é baixo e comprido: a bomba pode bater na janela
+    teto: 0.68,
+    aperto: 0.33, // a mangueira fica atrás da bomba seguinte
+    emFila: true,
     frases: ['Ué, *eu enchi ontem.*', 'Completa, *por favor.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com combustível em ${m}`,
   },
@@ -790,8 +1082,9 @@ export const CATEGORIAS = {
   pets: {
     nome: 'pet mimado',
     parede: 'pessego',
-    jeito: 'monte',
-    itens: (m) => (bichoDe(m) === 'gato' ? ['gato', 'tigela'] : bichoDe(m) === 'cachorro' ? ['cachorro', 'tigela', 'osso'] : ['cachorro', 'tigela', 'gato']),
+    jeito: (m) => (bichosDoGasto(m).length ? 'redor' : 'monte'), // o bicho no meio dos mimos; de outra espécie, só os potes
+    grande: (m) => bichosDoGasto(m),
+    itens: (m) => (bichosDoGasto(m).includes('cachorro') ? ['tigela', 'osso'] : ['tigela']),
     frases: ['Eu nem mimo *tanto assim.*', 'Quem manda aqui *não paga conta.*'],
     linha: (n, m) => `${pl(n, 'gasto', 'gastos')} com o pet em ${m}`,
   },
@@ -824,10 +1117,25 @@ export const CATEGORIAS = {
   },
 };
 CATEGORIAS.entretenimento = CATEGORIAS.lazer;
-const bichoDe = (m) => (m && m.pet && (m.pet.especie === 'gato' || m.pet.especie === 'cachorro') ? m.pet.especie : null); // só quando ela disse qual é
+/** os bichos que ela disse que tem e que existem em crochê: [], ['gato'], ['cachorro'] ou ['cachorro', 'gato'] */
+const bichosDe = (m) => {
+  const p = (m && m.pet) || {},
+    es = p.especies || (p.especie ? [p.especie] : []);
+  return ['cachorro', 'gato'].filter((x) => es.includes(x));
+};
+// no gasto valem todos os bichos da casa (`bichos`, da lista do app). Gastou com pet e nunca disse qual é: os dois
+const bichosDoGasto = (m) => (m && m.bichos) || (m && m.pet ? bichosDe(m) : ['cachorro', 'gato']);
 const itensDe = (cat, m) => {
   const c = CATEGORIAS[cat];
   return typeof c.itens === 'function' ? c.itens(m) : c.itens;
+};
+const jeitoDe = (c, m) => (typeof c.jeito === 'function' ? c.jeito(m) : c.jeito);
+const grandesDe = (c, m) => (typeof c.grande === 'function' ? c.grande(m) : c.grande ? [c.grande] : []);
+/** quantos objetos caem na tela da campeã: 1 por gasto, mais o grande de trás, que não conta */
+const quedasDe = (m) => {
+  const c = CATEGORIAS[m.campea.categoria],
+    s = Math.min(MAXIMO, m.campea.vezes);
+  return jeitoDe(c, m) === 'redor' ? s + grandesDe(c, m).length : s;
 };
 
 const nomeCurto = (s, n = 22) => {
@@ -921,7 +1229,7 @@ T.campea = {
   parede: (m) => CATEGORIAS[m.campea.categoria].parede,
   imagens: (m) => {
     const c = CATEGORIAS[m.campea.categoria];
-    return [...itensDe(m.campea.categoria, m), c.topo, c.grande, c.primeiro && CATALOGO[c.primeiro[0]] && c.primeiro[0]].filter(Boolean);
+    return [...itensDe(m.campea.categoria, m), c.topo, ...grandesDe(c, m), c.primeiro && CATALOGO[c.primeiro[0]] && c.primeiro[0]].filter(Boolean);
   },
   frases: (m) => {
     const f = CATEGORIAS[m.campea.categoria].frases;
@@ -929,28 +1237,30 @@ T.campea = {
   },
   linha: (m, k) => CATEGORIAS[m.campea.categoria].linha(k == null ? m.campea.vezes : k, m.mes),
   dur: (m) => T.campea.batidas(m).slice(-1)[0] + 2.2,
-  batidas: (m) => horas(Math.min(MAXIMO, m.campea.vezes)),
+  batidas: (m) => horas(quedasDe(m)),
   desenha(ctx, M, d, est, t) {
     const m = d.mes,
       c = CATEGORIAS[m.campea.categoria],
       n = m.campea.vezes,
-      s = Math.min(MAXIMO, n);
+      s = Math.min(MAXIMO, n),
+      jeito = jeitoDe(c, m),
+      fundo = jeito === 'redor' ? grandesDe(c, m) : [];
     let [itens, escala1] = comDesculpa(gira(itensDe(m.campea.categoria, m), s), c);
     if (c.topo && s > 1) itens[s - 1] = c.topo;
     const y = cabeca(ctx, M, d, 'campea', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k),
-      hs = horas(s);
+      hs = horas(quedasDe(m));
     const alt = Math.min(z0.h * 0.62, 210 * M.k);
     const ps =
-      c.jeito === 'redor'
-        ? redor(c.grande, itensDe(m.campea.categoria, m), s, z0)
-        : c.jeito === 'torre'
+      jeito === 'redor'
+        ? redor(fundo, itensDe(m.campea.categoria, m), s, z0, c)
+        : jeito === 'torre'
         ? torre(itens, Math.min(z0.w * 0.74, 250 * M.k), c.topo ? 0.6 : 0.7)
-        : monte(itens, alt, 0.8, c.passoY || 0.5, z0, escala1);
+        : monte(itens, alt, c.sobe || 0.5, z0, escala1, c.aperto);
     const z = zoomDe(ps, hs, t, z0);
     madeira(ctx, M, z);
-    const k = cair(ctx, M, ps, hs, t, z, M.W / 2, c.jeito === 'torre');
-    linhaDe(ctx, M, k ? T.campea.linha(m, conta(k, s, n)) : '', Y_LINHA(M, y), t - hs[0] - QUEDA);
+    const k = cair(ctx, M, ps, hs, t, z, M.W / 2, jeito === 'torre') - fundo.length; // quantos gastos já caíram
+    linhaDe(ctx, M, k > 0 ? T.campea.linha(m, conta(k, s, n)) : '', Y_LINHA(M, y), t - hs[fundo.length] - QUEDA);
   },
 };
 const tudoPago = (m) => m.contas && m.contas.pagas === m.contas.total && m.contas.total >= 3;
@@ -963,16 +1273,16 @@ T.contas = {
   frases: (m) => (tudoPago(m) ? ['Livre até o *próximo boleto.*', `${maiuscula(m.mes)} *tá pago.*`] : ['Um boleto *de cada vez.*', 'Paguei e *nem doeu.*']),
   linha: (m, k) => `${pl(k == null ? m.contas.pagas : k, 'conta paga', 'contas pagas')} em ${m.mes}`,
   dur: (m) => T.contas.batidas(m).slice(-1)[0] + 2.5,
-  batidas: (m) => horas(Math.min(12, m.contas.pagas)),
+  batidas: (m) => horas(Math.min(MAXIMO, m.contas.pagas)),
   desenha(ctx, M, d, est, t) {
     const m = d.mes,
       n = m.contas.pagas,
-      s = Math.min(12, n),
+      s = Math.min(MAXIMO, n),
       y = cabeca(ctx, M, d, 'contas', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k),
       hs = horas(s);
     const alt = Math.min(z0.h * 0.66, 210 * M.k);
-    const ps = monte(gira(['boleto1', 'boleto2'], s), alt, 0.78, 0.46, z0),
+    const ps = monte(gira(['boleto1', 'boleto2'], s), alt, 0.46, z0),
       z = zoomDe(ps, hs, t, z0);
     madeira(ctx, M, z);
     const k = cair(ctx, M, ps, hs, t, z, M.W / 2, false, (p, u0, dy) => {
@@ -1094,7 +1404,12 @@ T.habito = {
   n: (m) => (m.rotina && m.rotina.habitoCampeao && m.rotina.habitoCampeao.vezes >= 4 ? m.rotina.habitoCampeao.vezes : 0),
   parede: () => 'rosa',
   imagens: (m) => [1, 2, 3, 4].slice(0, estagio(m.rotina.habitoCampeao.vezes)).map((i) => 'planta' + i),
-  frases: () => ['Segunda *eu começo.*', 'Um pouquinho por dia *e brotou.*'],
+  // "Dessa vez eu não larguei" só com o hábito de pé boa parte do mês; com poucos dias, o broto fala por ele
+  frases: (m) => {
+    const n = m.rotina.habitoCampeao.vezes;
+    if (n < 10) return ['Um pouquinho por dia *e brotou.*', 'Tá pequeno, *mas tá vivo.*'];
+    return ['Dessa vez *eu não larguei.*', n >= 20 ? 'Um pouquinho por dia *e deu flor.*' : 'Um pouquinho por dia *e brotou.*']; // com 20 a planta já tem três flores
+  },
   linha: (m, k, est) => {
     const h = m.rotina.habitoCampeao,
       n = k == null ? h.vezes : k;
@@ -1138,18 +1453,17 @@ const pilhaSimples = (id, cfg) => {
     frases: () => cfg.frases,
     linha: cfg.linha,
     dur: (m) => T[id].batidas(m).slice(-1)[0] + 2.2,
-    batidas: (m) => horas(Math.min(cfg.max || MAXIMO, cfg.n(m))),
+    batidas: (m) => horas(Math.min(MAXIMO, cfg.n(m))),
     desenha(ctx, M, d, est, t) {
       const m = d.mes,
         n = cfg.n(m),
-        s = Math.min(cfg.max || MAXIMO, n),
+        s = Math.min(MAXIMO, n),
         y = cabeca(ctx, M, d, id, est, t),
         z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k),
         hs = horas(s);
       const alt = Math.min(z0.h * (cfg.alt || 0.5), (cfg.altMax || 150) * M.k);
-      const w = prop(cfg.itens[0]);
       const [itens, escala1] = comDesculpa(gira(cfg.itens, s), cfg);
-      const ps = monte(itens, alt, Math.min(1.3, w) * (cfg.px || 0.92), cfg.py || 0.55, z0, escala1),
+      const ps = monte(itens, alt, cfg.sobe || 0.55, z0, escala1, cfg.aperto),
         z = zoomDe(ps, hs, t, z0);
       madeira(ctx, M, z);
       const k = cair(ctx, M, ps, hs, t, z, M.W / 2, false);
@@ -1160,45 +1474,45 @@ const pilhaSimples = (id, cfg) => {
 pilhaSimples('treino', {
   area: 'treino',
   n: (m) => (m.treino && m.treino.diasDeTreino >= 2 ? m.treino.diasDeTreino : 0),
-  max: 8,
   parede: 'manteiga',
-  itens: ['halteres', 'tenis', 'halter'],
+  itens: ['halter_lilas', 'tenis', 'halter'], // um por dia: o par de halteres contava como dois
   frases: ['Sem vontade, *mas fui.*', 'Tá *pago.*'],
-  alt: 0.4,
-  altMax: 120,
-  px: 0.8,
-  py: 0.7,
+  alt: 0.46,
+  altMax: 140,
+  sobe: 0.6,
+  aperto: 0.2, // são largos: um pouco por cima do outro, senão a pilha fica miudinha
   linha: (m, k) => `${pl(k == null ? m.treino.diasDeTreino : k, 'dia', 'dias')} de treino em ${m.mes}`,
 });
 pilhaSimples('skincare', {
   area: 'pele',
   n: (m) => (m.skincare && m.skincare.dias.length >= 4 ? m.skincare.dias.length : 0),
-  max: 10,
   parede: 'salvia',
   itens: existe(['creme', 'serum', 'locao', 'protetor']),
   primeiro: ['sabonete', 0.55],
   frases: ['Só lavo com *água e sabonete.*', 'Eu acordo assim, *juro.*'],
+  alt: 0.6,
+  altMax: 185,
+  sobe: 0.5,
   linha: (m, k) => `${pl(k == null ? m.skincare.dias.length : k, 'dia', 'dias')} cuidando da pele em ${m.mes}`,
 });
 pilhaSimples('guardei', {
   area: 'dinheiro',
   n: (m) => (m.guardei && m.guardei.dias.length >= 2 ? m.guardei.dias.length : 0),
-  max: 10,
   parede: 'manteiga',
   itens: ['moedas'],
-  frases: ['Escondi esse dinheiro *de mim.*', 'Esse aqui *ninguém mexe.*'],
-  alt: 0.42,
-  altMax: 130,
-  px: 0.96,
-  py: 0.62,
+  frases: ['Esse aqui *ninguém mexe.*', 'Escondi esse dinheiro *de mim.*'],
+  alt: 0.5,
+  altMax: 155,
+  sobe: 0.6,
   linha: (m, k) => `guardei dinheiro em ${dias(k == null ? m.guardei.dias.length : k)} de ${m.mes}`,
 });
 pilhaSimples('estudos', {
   area: 'estudos',
   n: (m) => (m.estudos && m.estudos.dias.length >= 3 ? m.estudos.dias.length : 0),
-  max: 10,
   parede: 'ceu',
-  itens: ['caderno', 'capelo'],
+  itens: ['caderno', 'capelo', 'livro_frente'],
+  alt: 0.55,
+  altMax: 170,
   frases: ['Hoje não posso, *tô estudando.*', 'Só uma pausa *de 5 minutos.*'],
   linha: (m, k) => `${pl(k == null ? m.estudos.dias.length : k, 'dia', 'dias')} de estudo em ${m.mes}`,
 });
@@ -1212,19 +1526,21 @@ const heroi = (id, cfg) => {
     imagens: cfg.imagens,
     frases: cfg.frases,
     linha: cfg.linha,
+    fato: cfg.fato,
     dur: () => cfg.dur || 4.6,
-    batidas: () => cfg.batidas || [0.45],
+    batidas: (m) => (typeof cfg.batidas === 'function' ? cfg.batidas(m) : cfg.batidas || [0.45]),
     desenha(ctx, M, d, est, t) {
       const m = d.mes,
         cor = escura(cfg.parede) ? '#FBF1E2' : TINTA,
         y = cabeca(ctx, M, d, id, est, t, cor),
         z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
       const nome = cfg.objeto(m),
-        a = Math.min(z0.h * (cfg.alt || 0.8), (z0.w * 0.82) / prop(nome), (cfg.altMax || 270) * M.k);
+        a = Math.min(z0.h * (cfg.alt || 0.8), (z0.w * 0.86) / (cfg.larg ? cfg.larg(m) : prop(nome) * 1.05), (cfg.altMax || 270) * M.k),
+        dx = typeof cfg.dx === 'function' ? cfg.dx(m) : cfg.dx || 0;
       if (cfg.antes) cfg.antes(ctx, M, m, t, a, z0);
       madeira(ctx, M);
       const f = pelucia(t - 0.45, M.chao + 80);
-      if (f) pousa(ctx, nome, M.W / 2 + (cfg.dx || 0) * a, M.chao, a, f);
+      if (f) pousa(ctx, nome, M.W / 2 + dx * a, M.chao, a, cfg.gesto ? { ...f, giro: cfg.gesto(t) } : f);
       if (cfg.depois) cfg.depois(ctx, M, m, t, a, z0);
       linhaDe(ctx, M, cfg.linha(m, null, est), Y_LINHA(M, y), t - (cfg.tLinha || 0.9), cor);
     },
@@ -1235,30 +1551,13 @@ heroi('agua', {
   area: 'agua',
   n: (m) => (m.agua && m.agua.diasNaMeta >= 3 ? m.agua.diasNaMeta : 0),
   parede: 'pessego',
-  imagens: () => ['copo_peixe', 'peixe'],
+  imagens: () => ['copo_peixe'],
   objeto: () => 'copo_peixe',
   frases: () => ['Bebi tanta água que *virei peixe.*', 'Já bebi água, *tá?*'],
   alt: 0.74,
   altMax: 240,
   linha: (m) => `${dias(m.agua.diasNaMeta)} batendo a meta de água em ${m.mes}`,
-  depois(ctx, M, m, t, a) {
-    const n = Math.min(4, Math.max(1, Math.round(m.agua.diasNaMeta / 6)));
-    for (let i = 0; i < n; i++) {
-      const u = t - 1.1 - i * 0.5,
-        D = 0.9;
-      if (u <= 0) continue;
-      const lado = i % 2 ? 1 : -1,
-        x0 = M.W / 2,
-        x1 = M.W / 2 + lado * a * (0.62 + 0.1 * (i >> 1)),
-        h = a * 0.24;
-      if (u < D) {
-        const p = u / D;
-        const x = mist(x0, x1, p),
-          y = M.chao - a * 0.9 * (1 - p) - a * 1.0 * 4 * p * (1 - p) * 0.5;
-        pousa(ctx, 'peixe', x, y + h / 2, h, { giro: lado * mist(-0.9, 0.5, p), contato: 0, sombra: 0.5, espelho: lado > 0 });
-      } else pousa(ctx, 'peixe', x1, M.chao, h, { ...pelucia(u - D + QUEDA, 10), espelho: lado > 0 });
-    }
-  },
+  gesto: (t) => [1.4, 2.7].reduce((g, t0) => (t > t0 && t < t0 + 0.9 ? 0.045 * Math.sin((t - t0) * 17) * Math.exp(-3.2 * (t - t0)) : g), 0), // o peixe se mexe e o copo balança
 });
 heroi('sono', {
   area: 'sono',
@@ -1272,27 +1571,34 @@ heroi('sono', {
   dur: 5,
   linha: (m) => `${pl(m.sono.noitesNaMeta.length, 'noite', 'noites')} na meta de sono em ${m.mes}`,
   antes(ctx, M, m, t, a, z0) {
-    const n = Math.min(12, m.sono.noitesNaMeta.length);
+    // uma estrela por noite, todas à vista: em cima da lua elas ficam curtas, dos lados descem mais
+    const n = Math.min(MAXIMO, m.sono.noitesNaMeta.length),
+      topo = M.chao - z0.h - 6,
+      h = (n > 10 ? 25 : 30) * M.k,
+      sobra = Math.max(h * 0.5, z0.h - a - h - 6 * M.k),
+      fundo = Math.max(sobra, z0.h * 0.5 - h),
+      fioClaro = ctx.createLinearGradient(0, topo, 0, topo + 44 * M.k);
+    fioClaro.addColorStop(0, 'rgba(255,240,210,0)'); // o fio vem do escuro: nada nasce do nada
+    fioClaro.addColorStop(1, 'rgba(255,240,210,.36)');
+    const ordem = [...Array(n).keys()].sort((x, y) => sorte('noite' + x) - sorte('noite' + y)); // cada uma na sua coluna, acendendo salteado
     for (let i = 0; i < n; i++) {
-      const c = (i * 7 + 3) % n,
-        x = M.W * (0.09 + (0.82 * (c + 0.5)) / n),
-        comp = z0.h * (0.1 + 0.34 * sorte('e' + i)) + (M.chao - z0.h),
-        u = t - 1.1 - i * 0.13;
+      const c = ordem[i],
+        x = M.W * (0.08 + (0.84 * (c + 0.5)) / n),
+        daLua = Math.abs(x - M.W / 2) < (a * prop('lua')) / 2 + h * 0.6,
+        comp = (daLua ? sobra : fundo) * [0.12, 0.62, 1][c % 3] + h * 0.16 * sorte('e' + c),
+        u = t - 1.1 - i * 0.11;
       if (u <= 0) continue;
       const p = 1 - Math.exp(-4.2 * u) * Math.cos(u * 7),
-        y = comp * p;
-      const topo = M.chao - z0.h - 6;
-      if (y < topo) continue;
+        y = topo + 6 + comp * p;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,240,210,.35)';
+      ctx.strokeStyle = fioClaro;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(x, topo);
-      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + h * 0.12);
       ctx.stroke();
       ctx.restore();
-      const h = 30 * M.k;
-      pousa(ctx, 'estrela', x, y + h, h, { contato: 0, sombra: 0, giro: Math.sin(i * 2.1) * 0.15 });
+      pousa(ctx, 'estrela', x, y + h, h, { contato: 0, sombra: 0, giro: Math.sin(i * 2.1) * 0.15, alfa: sai(u / 0.25) });
     }
   },
 });
@@ -1305,7 +1611,7 @@ heroi('ritual', {
   frases: () => ['Bom dia *só depois do café.*', 'Só mais *cinco minutinhos.*'],
   alt: 0.5,
   altMax: 170,
-  linha: (m) => `${pl(m.ritual.manhas.length, 'manhã', 'manhãs')} do meu jeito em ${m.mes}`,
+  linha: (m) => `${dias(m.ritual.manhas.length)} de ritual da manhã em ${m.mes}`, // o que o app sabe: em quais dias ela marcou algo do ritual
   antes(ctx, M, m, t, a) {
     const p = salto((t - 1.0) / 1.0),
       S = a * 1.55;
@@ -1343,18 +1649,29 @@ heroi('foco', {
     }
   },
 });
+const doisBichos = (m) => bichosDe(m).length > 1,
+  LARG_DOIS = prop('cachorro') + prop('gato') * 0.95;
 heroi('pet', {
   area: 'pet',
   n: (m) => (m.pet && m.pet.dias.length >= 3 ? m.pet.dias.length : 0),
   parede: 'pessego',
-  imagens: (m) => [m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela', 'osso', 'tigela'],
-  objeto: (m) => (m.pet.especie === 'gato' ? 'gato' : m.pet.especie === 'cachorro' ? 'cachorro' : 'tigela'),
+  imagens: (m) => [...bichosDe(m), 'tigela'],
+  objeto: (m) => bichosDe(m)[0] || 'tigela', // calopsita, peixe, coelho: só o pote
   frases: (m, est) => (m.pet.nome && !(est && est.esconderNome) ? [`Quem manda aqui? *${comPonto(nomeCurto(m.pet.nome, 22))}*`] : ['Quem manda aqui *não paga conta.*']),
-  dx: -0.12,
-  linha: (m, k, est) => `${dias(m.pet.dias.length)} ${m.pet.nome && !(est && est.esconderNome) ? 'cuidando de ' + nomeCurto(m.pet.nome, 22) : 'de pet bem cuidado'} em ${m.mes}`, // sem nome = pode ser mais de um
+  larg: (m) => (doisBichos(m) ? LARG_DOIS : prop(bichosDe(m)[0] || 'tigela') * (bichosDe(m).length ? 1.05 : 1.5)),
+  dx: (m) => (doisBichos(m) ? prop('cachorro') / 2 - LARG_DOIS / 2 : bichosDe(m).length ? -0.12 : 0),
+  batidas: (m) => (doisBichos(m) ? [0.45, 1.0, 1.6] : bichosDe(m).length ? [0.45, 1.2] : [0.45]),
+  linha: (m) => `${dias(m.pet.dias.length)} de cuidado em ${m.mes}`, // o nome já está na frase de cima
+  fato: (m) => `${dias(m.pet.dias.length)} cuidando do pet em ${m.mes}`, // na lista do resumo, sem a frase, falta dizer de quem
   depois(ctx, M, m, t, a) {
-    const f = pelucia(t - 1.2, M.chao);
-    if (f) pousa(ctx, 'tigela', M.W / 2 + a * 0.46, M.chao + 4 * M.k, a * 0.3, f);
+    const dois = doisBichos(m);
+    if (!bichosDe(m).length) return;
+    if (dois) {
+      const f = pelucia(t - 1.0, M.chao + 80);
+      if (f) pousa(ctx, 'gato', M.W / 2 + (LARG_DOIS / 2 - (prop('gato') * 0.95) / 2) * a, M.chao, a * 0.95, f);
+    }
+    const f = pelucia(t - (dois ? 1.6 : 1.2), M.chao);
+    if (f) pousa(ctx, 'tigela', M.W / 2 + a * (dois ? 0.04 : 0.46), M.chao + 5 * M.k, a * (dois ? 0.24 : 0.3), f);
   },
 });
 heroi('momentos', {
@@ -1537,6 +1854,19 @@ heroi('voltei', {
   },
 });
 
+// ---- peça do perfil do CORE: um objeto sozinho na tábua, com o título que a peça mandar (`titulo`). Não entra no roteiro de ninguém
+heroi('peca', {
+  area: null,
+  n: () => 0,
+  parede: 'ceu',
+  imagens: (m) => [m.peca],
+  objeto: (m) => m.peca,
+  frases: () => [''],
+  alt: 0.62,
+  altMax: 190,
+  linha: () => null,
+});
+
 // ---------------------------------------------------------------- miniaturas (a prateleira cheia)
 // devolve as peças do objeto em unidade 1 (altura do grupo = tam)
 const so = (nome, tam) => ({ partes: [{ nome, x: 0, y: 0, alt: 1 }], w: prop(nome), tam });
@@ -1557,31 +1887,39 @@ const TAM_CAT = {
   viagem: 0.94,
   educacao: 0.56,
 };
+const miniaturaDosBichos = (bs) => {
+  // um, ou os dois lado a lado
+  if (bs.length < 2) return so(bs[0], 0.82);
+  const [a, b] = bs.map(prop),
+    w = (a + b) * 0.94;
+  return { partes: [{ nome: bs[0], x: a / 2 - w / 2, y: 0, alt: 1 }, { nome: bs[1], x: w / 2 - b / 2, y: 0, alt: 0.96 }], w, tam: 0.74 };
+};
 function miniatura(id, m) {
   if (id.startsWith('cat:')) {
     const cat = id.slice(4),
       c = CATEGORIAS[cat];
-    if (cat === 'pets') return so(bichoDe(m) || 'tigela', bichoDe(m) ? 0.8 : 0.4);
+    if (cat === 'pets') return (m.bichos || m.pet) && bichosDoGasto(m).length ? miniaturaDosBichos(bichosDoGasto(m)) : so('tigela', 0.4);
     return so(c.grande || c.topo || itensDe(cat, m)[0], TAM_CAT[cat] || 0.6);
   }
   switch (id) {
     case 'campea': {
       const c = CATEGORIAS[m.campea.categoria],
         n = m.campea.vezes;
-      if (c.grande || m.campea.categoria === 'pets') return miniatura('cat:' + m.campea.categoria, m);
-      const s = n >= 10 ? 5 : n >= 6 ? 4 : 3;
+      if (c.grande) return miniatura('cat:' + m.campea.categoria, m);
+      const s = n >= 10 ? 5 : n >= 6 ? 4 : 3,
+        itens = itensDe(m.campea.categoria, m);
       if (c.jeito === 'torre') {
-        const it = gira(c.itens, s);
+        const it = gira(itens, s);
         if (c.topo) it[s - 1] = c.topo;
         const ps = torre(it, 1, c.topo ? 0.6 : 0.7),
           cx = caixaDe(ps);
         return { partes: ps.map((p) => ({ nome: p.nome, x: p.x / cx.h, y: p.y / cx.h, alt: p.alt / cx.h, giro: p.giro })), w: cx.w / cx.h, tam: 0.62 + s * 0.09 };
       }
       const q = n >= 8 ? 3 : n >= 3 ? 2 : 1,
-        ps = monte(gira(c.itens, q), 1, 0.78, 0.42, { w: 2, h: 1.6 }),
+        ps = monte(gira(itens, q), 1, 0.45, { w: 2, h: 1.6 }),
         cx = caixaDe(ps);
       return {
-        partes: ps.sort((a, b) => b.l - a.l).map((p) => ({ nome: p.nome, x: p.x / cx.h, y: p.y / cx.h, alt: p.alt / cx.h, giro: p.giro })),
+        partes: ps.slice().sort((a, b) => b.l - a.l).map((p) => ({ nome: p.nome, x: p.x / cx.h, y: p.y / cx.h, alt: p.alt / cx.h, giro: p.giro })),
         w: cx.w / cx.h,
         tam: q === 3 ? 0.98 : 0.74,
       };
@@ -1627,7 +1965,7 @@ function miniatura(id, m) {
     case 'estudos':
       return so('capelo', 0.5);
     case 'pet':
-      return m.pet.especie ? so(m.pet.especie, 0.82) : so('tigela', 0.4);
+      return bichosDe(m).length ? miniaturaDosBichos(bichosDe(m)) : so('tigela', 0.4);
     case 'momentos':
       return so('canecas', 0.46);
     case 'leitura': {
@@ -1649,7 +1987,7 @@ function miniatura(id, m) {
 }
 let CUTUCAO = null; // onde o dedo bateu e há quanto tempo: é de lã, amassa e volta
 function grupo(ctx, g, x, y, alt, f = {}) {
-  let { dx = 0, dy = 0, sx = 1, sy = 1 } = f;
+  let { dx = 0, dy = 0, sx = 1, sy = 1, alfa = 1 } = f;
   const c = CUTUCAO;
   if (c && Math.abs(c.x - x) < (g.w * alt) / 2 + 6 && c.y > y - alt - 8 && c.y < y + 8) {
     const a = 0.2 * Math.exp(-4.6 * c.u) * Math.cos(c.u * 17);
@@ -1660,7 +1998,7 @@ function grupo(ctx, g, x, y, alt, f = {}) {
   ctx.translate(x + dx, y + dy);
   ctx.scale(sx, sy);
   g.partes.forEach((p, i) =>
-    pousa(ctx, p.nome, p.x * alt, p.y * alt, p.alt * alt, { giro: p.giro || 0, contato: p.y === 0 ? lim(1 + dy / 160) : 0, sombra: i && p.nome === 'oculos' ? 0.5 : 1 })
+    pousa(ctx, p.nome, p.x * alt, p.y * alt, p.alt * alt, { giro: p.giro || 0, contato: p.y === 0 ? lim(1 + dy / 160) : 0, sombra: i && p.nome === 'oculos' ? 0.5 : 1, alfa })
   );
   ctx.restore();
 }
@@ -1873,7 +2211,7 @@ const fatosDoMes = (m, est) =>
     return (
       selecao(m)
         .filter((id) => !['azul', 'voltei'].includes(id))
-        .map((id) => T[id].linha(semMes, null, est).replace(new RegExp(` (em|de) ${SEM_MES}`), ''))
+        .map((id) => (T[id].fato || T[id].linha)(semMes, null, est).replace(new RegExp(` (em|de) ${SEM_MES}`), ''))
         .slice(0, 4)
         .join(' · ') || null
     );
@@ -1956,12 +2294,13 @@ function estanteDoAno(M, d, z0) {
       A = usa[i],
       total = x.objs.reduce((s, o) => s + o.g.w * o.g.tam * A * 0.95, 0);
     let xx = x0 + (cw - total) / 2;
+    const esq = xx;
     centrado(x.objs).forEach((o) => {
       const w = o.g.w * o.g.tam * A * 0.95;
       itens.push({ g: o.g, x: xx + w / 2, y: ys[l], alt: o.g.tam * A, l, i });
       xx += w;
     });
-    marcas.push({ x: naLinha === 1 ? M.mx : x0 + 4 * M.k, y: ys[l], nome: cw < 130 * M.k ? x.mes.slice(0, 3) : x.mes, i });
+    marcas.push({ x: Math.max(x0 + 4 * M.k, esq + 2 * M.k), y: ys[l], nome: cw < 130 * M.k ? x.mes.slice(0, 3) : x.mes, i }); // embaixo do primeiro objeto dela, não no canto da tábua
   });
   return { ys, itens, marcas };
 }
@@ -1974,7 +2313,7 @@ function caixa(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
-function marcaDoMes(ctx, M, m) {
+function marcaDoMes(ctx, M, m, ate = 1 / 0) {
   // etiquetinha de pano com o nome do mês, costurada na beira da tábua
   const k = M.k;
   ctx.save();
@@ -1982,21 +2321,22 @@ function marcaDoMes(ctx, M, m) {
   ctx.textBaseline = 'alphabetic';
   const w = ctx.measureText(m.nome).width + 15 * k,
     h = 20 * k,
+    x = Math.min(m.x, ate - w), // o último mês não entra embaixo da etiqueta core
     y = m.y + 3 * k;
   ctx.fillStyle = 'rgba(60,25,35,.20)';
-  caixa(ctx, m.x + 1 * k, y + 2 * k, w, h, 4 * k);
+  caixa(ctx, x + 1 * k, y + 2 * k, w, h, 4 * k);
   ctx.fill();
   ctx.fillStyle = '#FFF8EC';
-  caixa(ctx, m.x, y, w, h, 4 * k);
+  caixa(ctx, x, y, w, h, 4 * k);
   ctx.fill();
   ctx.strokeStyle = 'rgba(212,42,128,.7)';
   ctx.lineWidth = 1.1 * k;
   ctx.setLineDash([3.2 * k, 2.4 * k]);
-  caixa(ctx, m.x + 2 * k, y + 2 * k, w - 4 * k, h - 4 * k, 2.6 * k);
+  caixa(ctx, x + 2 * k, y + 2 * k, w - 4 * k, h - 4 * k, 2.6 * k);
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = TINTA;
-  ctx.fillText(m.nome, m.x + 7.5 * k, y + h * 0.73);
+  ctx.fillText(m.nome, x + 7.5 * k, y + h * 0.73);
   ctx.restore();
 }
 T.ano = {
@@ -2011,8 +2351,9 @@ T.ano = {
       z0 = zonaDe(M, Y_LINHA(M, y) + 22 * M.k),
       E = guarda(d, 'ano|' + chaveDe(M, z0, ''), () => estanteDoAno(M, d, z0));
     E.ys.forEach((yy) => tabua(ctx, -30, yy, M.W + 60, M.k * 0.86));
-    E.marcas.forEach((x) => marcaDoMes(ctx, M, x));
-    assinar(ctx, M, M.W - M.mx, E.ys[E.ys.length - 1], 0.86);
+    const ultima = E.ys[E.ys.length - 1];
+    E.marcas.forEach((x) => marcaDoMes(ctx, M, x, x.y === ultima && M.formato !== 'papel' ? M.W - M.mx - 27 * M.k * 0.86 * prop('etiqueta') - 6 * M.k : undefined));
+    assinar(ctx, M, M.W - M.mx, ultima, 0.86);
     const hs = horas(E.itens.length, 0.4, 2.4);
     E.itens
       .map((o, q) => [o, q])
@@ -2070,7 +2411,7 @@ const DESEJOS = [
   { id: 'casa', rotulo: 'Casa', nome: 'casa arrumada', imagem: 'casinha', tam: 0.84, rota: '/casa', comeco: 'Arrumar a casa' },
   { id: 'cafe', rotulo: 'Café', nome: 'café sem pressa', imagem: 'caneca', tam: 0.54, rota: '/rotina', comeco: 'Montar a manhã' },
   { id: 'rede', rotulo: 'Rede', nome: 'domingo na rede', imagem: 'rede', tam: 0.62, rota: null },
-  { id: 'agua', rotulo: 'Água', nome: '2 litros por dia', imagem: 'copo_peixe', tam: 0.68, rota: '/saude', comeco: 'Beber um copo' },
+  { id: 'agua', rotulo: 'Água', nome: '2 litros de água por dia', imagem: 'copo_peixe', tam: 0.68, rota: '/saude', comeco: 'Beber um copo' },
   { id: 'unha', rotulo: 'Unha', nome: 'unha feita', imagem: 'esmalte', tam: 0.58, rota: '/beleza', comeco: 'Marcar a unha' },
   { id: 'celular', rotulo: 'Celular', nome: 'domingo sem celular', imagem: 'celular', tam: 0.46, rota: '/detox', comeco: 'Largar o celular' },
   { id: 'terapia', rotulo: 'Terapia', nome: 'terapia em dia', imagem: 'sofa', tam: 0.56, rota: null },
@@ -2132,6 +2473,36 @@ function algarismos(ctx, M, z0, t, some = null) {
     x += w;
   });
 }
+/**
+ * A frase do 2027 já nasce do tamanho que vai ter com tudo escolhido: cada coisa entra na linha dela e nada encolhe nem troca de lugar quando cai a próxima.
+ * xs = o que já caiu; todos = o que vai cair (no vídeo e no sorteio a lista inteira já é conhecida).
+ */
+function comporDesejos(ctx, M, m, xs, todos) {
+  const etapas = todos.map((_, i) => pedacos(T.meu2027.frases(m, { escolhas: todos.slice(0, i + 1).map((x) => x.id) })[0])), // "A." · "A e B." · "A, B e C."
+    ps = etapas[etapas.length - 1],
+    chave = `desejos|${ps.map((p) => p.t).join(' ')}|${xs.length}|${M.larg.toFixed(1)}|${M.H.toFixed(0)}|${M.k.toFixed(3)}`;
+  if (COMPOSTOS.has(chave)) return COMPOSTOS.get(chave);
+  const teto = 46 * M.k,
+    altMax = M.H * T.meu2027.altoFrase,
+    largAbre = ps.filter((p) => !p.e).reduce((w, p, i) => w + larguraDe(ctx, p, teto) + (i ? teto * 0.24 : 0), 0);
+  // cada etapa nas linhas da frase inteira
+  const naEtapa = (q, e, tam) => {
+    const ws = e.map((p) => larguraDe(ctx, p, tam)),
+      ls = q.ls.map((l) => l.filter((i) => i < e.length)).filter((l) => l.length);
+    return { ...q, ws, ls, cabe: ls.every((l) => l.reduce((s, i, j) => s + ws[i] + (j ? q.esp : 0), 0) <= M.larg) };
+  };
+  let tam = largAbre > M.larg && M.larg / largAbre > 0.82 ? Math.floor((teto * M.larg) / largAbre) : teto, // "Meu 2027 vai ter" numa linha só, se faltar pouco
+    q;
+  for (; ; tam -= 1) {
+    q = quebrar(ctx, ps, tam, M.larg);
+    if (tam <= 20 || (q.cabe && q.ls.length <= T.meu2027.linhasFrase && q.ls.length * tam * 1.06 <= altMax && etapas.every((e) => naEtapa(q, e, tam).cabe))) break;
+  }
+  const ja = etapas[xs.length - 1],
+    c = { ps: ja, q: naEtapa(q, ja, tam), tam, alt: q.ls.length * tam * 1.06 };
+  if (COMPOSTOS.size > 60) COMPOSTOS.clear();
+  COMPOSTOS.set(chave, c);
+  return c;
+}
 T.meu2027 = {
   parede: () => 'lilas',
   altoFrase: 0.285,
@@ -2150,7 +2521,16 @@ T.meu2027 = {
     const quandoDe = (id) => (est0.escolhidoEm && est0.escolhidoEm[id] != null ? est0.escolhidoEm[id] / 1000 : -1e3),
       est = { ...est0, escolhas: (est0.escolhas || []).filter((id) => quandoDe(id) <= t) }; // no vídeo, a frase se escreve junto com as quedas
     const xs = escolhidos(est),
-      y = cabeca(ctx, M, d, 'meu2027', est, t);
+      todos = escolhidos(est0),
+      emOrdem = xs.length && M.formato !== 'papel' && !est0.titulo && xs.every((x, i) => x === todos[i]);
+    let y;
+    if (emOrdem) {
+      const c = comporDesejos(ctx, M, d.mes, xs, todos),
+        fixas = c.ps.length - xs.length, // "Meu 2027 vai ter": entra com a primeira coisa
+        horas = c.ps.map((_, i) => quandoDe(xs[Math.max(0, i - fixas)].id) + (i < fixas ? i * 0.03 : 0.08));
+      M.porCima.push(() => pintarFrase(ctx, c, M.mx, M.topo, TINTA, t, horas));
+      y = M.topo + c.alt;
+    } else y = cabeca(ctx, M, d, 'meu2027', est, t);
     if (!xs.length) {
       const z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
       madeira(ctx, M);
@@ -2175,8 +2555,10 @@ T.meu2027 = {
     const E = lugares(xs),
       antes = xs.length > 1 && u < 0.5 ? lugares(xs.filter((_, i) => i !== ult)) : null,
       p = antes ? suave(u / 0.26) : 1; // os outros abrem espaço, o novo cai
+    const encolhe = xs.length === 1 && u < 0.4 && !M.peca && temDigitos(d.mes.ano + 1) ? suave(u / 0.4) : 1; // a tábua dos números vira a tábua da primeira coisa
     E.tabuas.forEach((b, i) => {
-      const v = antes && antes.tabuas[antes.tabuas.length - (E.tabuas.length - i)];
+      const v = encolhe < 1 ? { x: -30, y: b.y, larg: M.W + 60 } : antes && antes.tabuas[antes.tabuas.length - (E.tabuas.length - i)],
+        p = encolhe < 1 ? encolhe : antes ? suave(u / 0.26) : 1;
       const o = v ? { x: mist(v.x, b.x, p), y: mist(v.y, b.y, p), larg: mist(v.larg, b.larg, p) } : { ...b, x: b.x + (1 - p) * M.W };
       tabua(ctx, o.x, o.y, o.larg, M.k);
       if (i === E.tabuas.length - 1) assinar(ctx, M, Math.min(M.W - M.mx, o.x + o.larg - 14 * M.k), o.y);
@@ -2185,8 +2567,10 @@ T.meu2027 = {
       .sort((a, b) => b[1].alt - a[1].alt)
       .forEach(([id, o]) => {
         if (id === xs[ult].id) {
-          const f = pelucia(u - 0.1, o.y + 60);
-          if (f) grupo(ctx, o.g, o.x, o.y, o.alt, f);
+          const v = u - 0.1,
+            f = pelucia(v, Math.max(6 * M.k, o.y - o.alt - y - 14 * M.k)), // surge já embaixo do título: nunca passa atrás das letras
+            cresce = mist(0.72, 1, sai(v / 0.16));
+          if (f) grupo(ctx, o.g, o.x, o.y, o.alt, { ...f, sx: f.sx * cresce, sy: f.sy * cresce, alfa: sai(v / 0.12) });
           return;
         }
         const v = antes && antes.lugar.get(id);
@@ -2305,7 +2689,7 @@ const TROCA = { rosa: 'manteiga', manteiga: 'ceu', ceu: 'pessego', pessego: 'sal
 const sequencia = (d) =>
   guarda(d, 'sequencia', () => {
     const m = d.mes;
-    return ['abertura', ...selecao(m), ...(d.ano && d.ano.meses.length > 1 ? ['ano'] : []), 'resumo', ...(m.mesIdx === 11 ? ['meu2027'] : [])];
+    return ['abertura', ...selecao(m), 'resumo', ...(d.ano && d.ano.meses.length > 1 ? ['ano'] : []), ...(m.mesIdx === 11 ? ['meu2027'] : [])]; // o mês, o ano, o que vem
   });
 const paredes = (d) =>
   guarda(d, 'paredes', () => {

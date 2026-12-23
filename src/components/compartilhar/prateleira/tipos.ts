@@ -70,8 +70,11 @@ export interface MesDaPrateleira {
   // ---- áreas novas: os dias DIFERENTES com registro (quantos = dias.length). Casa não tem registro por dia e detox é sensível (cigarro, bebida): ficam fora ----
   skincare?: { dias: number[] } | null;
   estudos?: { dias: number[] } | null;
-  /** `nome` só quando os cuidados do mês são de um pet só; `especie` só quando são todos da mesma; `passeios` = os dias com passeio marcado */
-  pet?: { nome: string | null; especie: "cachorro" | "gato" | null; dias: number[]; passeios: number[] } | null;
+  /** `nome` só quando os cuidados do mês são de um pet só; `especie` só quando são todos da mesma; `especies` = as que têm figura
+   *  ([] = nenhuma: o motor põe só o potinho); `passeios` = os dias com passeio marcado */
+  pet?: { nome: string | null; especie: "cachorro" | "gato" | null; especies?: ("cachorro" | "gato")[]; dias: number[]; passeios: number[] } | null;
+  /** todos os bichos da lista do Pet que têm figura, com ou sem cuidado marcado no mês: é o que o gasto com pet mostra. null = lista vazia */
+  bichos?: ("cachorro" | "gato")[] | null;
   /** relacionamentos: momentos e conversas anotados. Nunca o nome da pessoa nem o texto */
   momentos?: { vezes: number; dias: number[] } | null;
 }

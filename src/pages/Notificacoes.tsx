@@ -25,6 +25,7 @@ import { ESSENCIAIS, GRUPOS, IDS_LEMBRETES, itensDoGrupo, type GrupoLembretes, t
 import { SUAVIDADE_HOME_NOVA } from "@/lib/home-nova";
 import { FolhaLembrete, type ControleDeHora } from "@/components/notificacoes/FolhaLembrete";
 import { TRACO, corDoModulo, tintaDoModulo } from "@/components/home-nova/e/paleta";
+import { prateleiraLigada } from "@/components/compartilhar/prateleira/chave";
 import { useFundoDaTelaE } from "@/components/home-nova/e/fundo-da-tela";
 import "@/components/home-nova/home-nova.css";
 import "@/components/home-nova/e/home-e.css";
@@ -395,7 +396,7 @@ const Notificacoes = () => {
     },
     retrospectiva: {
       titulo: "Retrospectiva do mês", curta: "Todo dia 1º", Icone: Sparkles, modulo: "core",
-      descricao: "Todo dia 1º, seu mês anterior em números — pronto pra compartilhar.",
+      descricao: prateleiraLigada() ? "Todo dia 1º, seu mês anterior em crochê, pronto pra guardar ou postar. A de dezembro chega antes, no dia 31." : "Todo dia 1º, seu mês anterior em números — pronto pra compartilhar.",
       ligado: p.retrospectiva, onChange: (v) => void alternar("retrospectiva", v),
       rodape: rodapeDe("retrospectiva", p.retrospectiva, "Agenda no próximo dia 1º"),
     },

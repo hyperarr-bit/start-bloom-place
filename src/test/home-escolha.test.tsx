@@ -250,6 +250,20 @@ describe("o convite na Home clássica (site)", () => {
     await waitFor(() => expect(screen.getByTestId("home-convite")).toBeTruthy(), ESPERA);
   });
 
+  it("22/12: com o cartão da retrospectiva em crochê na Home, o convite espera (sem contar como visto) e volta quando ele sai", async () => {
+    const cartao = document.createElement("div");
+    cartao.dataset.testid = "retrospectiva-na-home"; cartao.dataset.estilo = "croche";
+    document.body.appendChild(cartao);
+    const n = criarNuvem(BASE);
+    await abrir(n);
+    await respirar(2900);
+    expect(screen.queryByTestId("home-convite")).toBeNull();
+    expect(n.ler(CHAVE_HOME_CONVITE)).toBeUndefined();
+    cleanup(); cartao.remove();
+    await abrir(n);
+    await waitFor(() => expect(screen.getByTestId("home-convite")).toBeTruthy(), ESPERA);
+  });
+
   it("sem convite no 1º dia da conta, nem depois de um aviso de cobrança (cartão recusado tem prioridade)", async () => {
     auth.user = { ...auth.user, created_at: new Date(Date.now() - 2 * 3600e3).toISOString() };
     const n = criarNuvem(BASE);

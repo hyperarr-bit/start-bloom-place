@@ -5,8 +5,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUserData } from "@/hooks/use-user-data";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { trackEvent } from "@/lib/analytics";
-import { construirRetroMes, mesAnterior, type Leitor } from "@/lib/retrospectiva";
+import { construirRetroMes, type Leitor } from "@/lib/retrospectiva";
 import { retroNovaAtiva } from "@/lib/retro-outubro";
+import { mesDaPorta, retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
 import { CartaoRetroNova } from "./CartaoRetroNova";
 import { FOIL, foilCss } from "./prancheta";
 import { Espiral, Lacre, P3, creme, kicker, linho, relevo, serif, vinheta } from "./pecas-planner";
@@ -15,7 +16,9 @@ import { Espiral, Lacre, P3, creme, kicker, linho, relevo, serif, vinheta } from
  * A retrospectiva na HOME (26/09). Até aqui ela só era anunciada dentro de
  * Finanças (WrappedBanner) — quem não abria aquele módulo só a achava pela
  * notificação. Aqui ela aparece nos 10 primeiros dias do mês e some pra
- * sempre daquele mês com o X.
+ * sempre daquele mês com o X. (22/12) Dezembro, com a prateleira ligada,
+ * abre no dia 31 (prateleira/chave.ts › mesDaPorta) e fica até 10/01; o X do
+ * dia 31 vale pros dias de janeiro, porque o mês é o mesmo.
  *
  * (26/09, sistema de temas) Na pele do tema padrão — uma página do planner:
  * linho grafite, espiral dourada, o mês em foil e o lacre. É um objeto: igual
@@ -38,13 +41,14 @@ export const RetrospectivaNaHome = ({ agora: agoraFixo }: { agora?: Date }) => {
    * muda com ele) — ~20 ms por toque na Home da conta cheia (CPU 4×), pra mostrar um mês que não muda. Agora é
    * calculada na montagem e de novo quando a conta chega (`loaded`); uma escrita no mês passado feita nesta mesma
    * visita à Home (marcar ontem no dia 1º) só atualiza a contagem de páginas na próxima vez que a Home montar. */
+  const { ano, mesIdx } = mesDaPorta(agora);
+  const naJanela = agora.getDate() <= DIAS_NA_HOME || mesIdx === agora.getMonth();
   const retro = useMemo(() => {
-    if (!user?.id || agora.getDate() > DIAS_NA_HOME) return null;
-    const { ano, mesIdx } = mesAnterior(agora);
+    if (!user?.id || !naJanela) return null;
     const ler: Leitor = (chave) => get<unknown>(chave, undefined);
     return construirRetroMes(ano, mesIdx, user.id, undefined, { ler, agora });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, agora, loaded]);
+  }, [user?.id, agora, loaded, naJanela, ano, mesIdx]);
 
   const id = retro ? `${retro.ano}-${String(retro.mesIdx + 1).padStart(2, "0")}` : "";
   const visivel = !!retro && dispensada !== id;
@@ -64,9 +68,11 @@ export const RetrospectivaNaHome = ({ agora: agoraFixo }: { agora?: Date }) => {
   const abrir = () => navigate(`/retrospectiva?mes=${encodeURIComponent(retro.mes)}&origem=home`);
 
   // 02/11: com a retrospectiva nova ligada pro mês, o cartão ganha a cara dela (CartaoRetroNova) — o de planner ficou pros meses da antiga
-  if (retroNovaAtiva(retro.ano, retro.mesIdx)) {
+  // (22/12) com a prateleira ligada, a mesma peça em crochê
+  const croche = retroPrateleiraAtiva(retro.ano, retro.mesIdx, agora);
+  if (croche || retroNovaAtiva(retro.ano, retro.mesIdx)) {
     return (
-      <CartaoRetroNova mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx} onAbrir={abrir}
+      <CartaoRetroNova croche={croche} mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx} onAbrir={abrir}
         onFechar={() => { trackEvent("wrapped_dismiss", { month: retro.mes, origem: "home" }); setDispensada(id); }} />
     );
   }

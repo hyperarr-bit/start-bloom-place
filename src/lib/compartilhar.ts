@@ -1,4 +1,4 @@
-import { isNativeShell } from "@/lib/native-shell";
+import { isAndroid, isNativeShell } from "@/lib/native-shell";
 import { trackEvent } from "@/lib/analytics";
 
 export type ResultadoCompartilhar = "shared" | "downloaded" | "failed" | "cancelled";
@@ -11,6 +11,33 @@ const blobParaBase64 = (blob: Blob) =>
     r.onerror = () => erro(r.error);
     r.readAsDataURL(blob);
   });
+
+type Arquivos = (typeof import("@capacitor/filesystem"))["Filesystem"];
+type Destino = Omit<Parameters<Arquivos["writeFile"]>[0], "data">;
+/** Acima de INTEIRO_ATE, o arquivo vai em pedaços pra ponte nativa: o filme do mês numa mensagem só passa de 10 MB de texto. */
+const INTEIRO_ATE = 6 * 1024 * 1024;
+const PEDACO = 3 * 1024 * 1024;
+
+async function gravar(fs: Arquivos, destino: Destino, blob: Blob): Promise<string> {
+  const passo = blob.size > INTEIRO_ATE ? PEDACO : blob.size;
+  const { uri } = await fs.writeFile({ ...destino, data: await blobParaBase64(blob.slice(0, passo)) });
+  for (let i = passo; i < blob.size; i += passo) await fs.appendFile({ path: destino.path, directory: destino.directory, data: await blobParaBase64(blob.slice(i, i + passo)) });
+  return uri;
+}
+
+function baixar(blob: Blob, nome: string, soltarEm: number): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), soltarEm);
+}
+
+/** iPhone ou iPad, no Safari ou no app (o iPad se apresenta como Mac). */
+const aparelhoDaApple = () => typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1));
 
 /**
  * Compartilhar um arquivo (imagem desde 26/09; vídeo desde 27/09). No app
@@ -31,7 +58,7 @@ async function compartilharArquivo(blob: Blob, nome: string, titulo: string, ori
   if (isNativeShell()) {
     try {
       const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
-      const { uri } = await Filesystem.writeFile({ path: nome, data: await blobParaBase64(blob), directory: Directory.Cache });
+      const uri = await gravar(Filesystem, { path: nome, directory: Directory.Cache }, blob);
       await Share.share({ title: titulo, files: [uri] });
       return fim("shared", "nativo");
     } catch (e) {
@@ -49,14 +76,7 @@ async function compartilharArquivo(blob: Blob, nome: string, titulo: string, ori
     }
   }
   if (isNativeShell()) return fim("failed", "sem-share");
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  baixar(blob, nome, 4000);
   return fim("downloaded", "download");
 }
 
@@ -90,10 +110,7 @@ export async function compartilharImagens(blobs: Blob[], nomes: string[], titulo
     try {
       const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
       const uris: string[] = [];
-      for (let i = 0; i < blobs.length; i++) {
-        const { uri } = await Filesystem.writeFile({ path: nomes[i], data: await blobParaBase64(blobs[i]), directory: Directory.Cache });
-        uris.push(uri);
-      }
+      for (let i = 0; i < blobs.length; i++) uris.push(await gravar(Filesystem, { path: nomes[i], directory: Directory.Cache }, blobs[i]));
       await Share.share({ title: titulo, files: uris });
       return fim("shared", "nativo");
     } catch (e) {
@@ -104,8 +121,7 @@ export async function compartilharImagens(blobs: Blob[], nomes: string[], titulo
   /* crítica r2 (planner, técnico ALTA 1): o Chromium recusa mais de 10 arquivos no Web Share (NotAllowedError) e o
    * canShare NÃO confere a contagem. Fora do iPhone/iPad (WebKit), com mais de 10: nem tenta — devolve "failed" pra quem
    * chamou cair na impressão. */
-  const ios = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1));
-  const acimaDoLimite = files.length > LIMITE_DE_ARQUIVOS_CHROMIUM && !ios;
+  const acimaDoLimite = files.length > LIMITE_DE_ARQUIVOS_CHROMIUM && !aparelhoDaApple();
   if (!acimaDoLimite && typeof navigator !== "undefined" && navigator.canShare?.({ files })) {
     try {
       await navigator.share({ files, title: titulo });
@@ -119,15 +135,40 @@ export async function compartilharImagens(blobs: Blob[], nomes: string[], titulo
     // celular Chromium: 12 <a download> seguidos são bloqueados/viram 12 avisos — melhor a impressão (quem chamou decide)
     return fim("failed", "limite-10");
   }
-  for (let i = 0; i < blobs.length; i++) {
-    const url = URL.createObjectURL(blobs[i]);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = nomes[i];
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
-  }
+  blobs.forEach((b, i) => baixar(b, nomes[i], 30_000));
   return fim("downloaded", "download");
+}
+
+/* ------------------------------------------------------------------ guardar no aparelho (22/12) */
+
+/** Guardar abre a folha do sistema neste aparelho? No iPhone, sim: quem guarda nas Fotos é o "Salvar Imagem" dela. */
+export const guardarAbreFolha = (): boolean =>
+  isNativeShell() ? !isAndroid() : aparelhoDaApple() && typeof navigator.canShare === "function";
+
+/**
+ * GUARDAR, sem escolher com quem dividir (22/12): imagens ou vídeos prontos, uma ou várias.
+ *  · App no Android: direto na galeria (Pictures/CORE e Movies/CORE), num toque e sem permissão. Antes do Android 11 o
+ *    sistema recusa, e aí abre a folha do sistema.
+ *  · iPhone, no app e no Safari: a folha do sistema (o link de baixar mandaria pro app Arquivos, não pras Fotos).
+ *  · Navegador no Android e no PC: baixa.
+ */
+export async function guardarNoAparelho(blobs: Blob[], nomes: string[], titulo: string, origem: string): Promise<ResultadoCompartilhar> {
+  const video = blobs[0]?.type === "video/mp4";
+  const fim = (via: string): ResultadoCompartilhar => {
+    trackEvent("compartilhar_resultado", { origem, resultado: "downloaded", via, ...(video ? { tipo: "video" } : {}), ...(blobs.length > 1 ? { arquivos: blobs.length } : {}) });
+    return "downloaded";
+  };
+  if (isNativeShell() && isAndroid()) {
+    try {
+      const { Filesystem, Directory } = await import("@capacitor/filesystem");
+      const agora = Date.now().toString(36); // o nome não se repete: guardar de novo não apaga o que já está lá
+      for (let i = 0; i < blobs.length; i++)
+        await gravar(Filesystem, { path: `${video ? "Movies" : "Pictures"}/CORE/${nomes[i].replace(/(\.\w+)$/, `-${agora}$1`)}`, directory: Directory.ExternalStorage, recursive: true }, blobs[i]);
+      return fim("galeria");
+    } catch { /* sem acesso à galeria: a folha do sistema */ }
+  } else if (!isNativeShell() && !guardarAbreFolha()) {
+    blobs.forEach((b, i) => baixar(b, nomes[i], 30_000));
+    return fim("download");
+  }
+  return blobs.length > 1 ? compartilharImagens(blobs, nomes, titulo, origem) : (video ? compartilharVideo : compartilharImagem)(blobs[0], nomes[0], titulo, origem);
 }

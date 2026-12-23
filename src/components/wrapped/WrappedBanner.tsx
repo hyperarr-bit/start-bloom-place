@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { retroNovaAtiva } from "@/lib/retro-outubro";
+import { mesDaPorta, retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
 import { CartaoRetroNova } from "./CartaoRetroNova";
 import { motion } from "framer-motion";
 import { ChevronRight, X } from "lucide-react";
@@ -39,7 +40,8 @@ export const WrappedBanner = () => {
     // convidado sem conta continua sem banner (como antes); a demo, com as seeds, mostra
     const emDemo = typeof window !== "undefined" && !!(window as unknown as { __PREVIEW_SEEDS__?: unknown }).__PREVIEW_SEEDS__;
     if (!user?.id && !emDemo) return null;
-    const { ano, mesIdx } = mesAnterior();
+    // (22/12) dezembro, com a prateleira ligada, abre no dia 31. A demo sem conta mostra a antiga, que só vale pra mês fechado
+    const { ano, mesIdx } = user?.id ? mesDaPorta() : mesAnterior();
     const ler: Leitor = (chave) => get<unknown>(chave, undefined);
     return construirRetroMes(ano, mesIdx, user?.id ?? null, undefined, { ler });
   }, [user?.id, get]);
@@ -48,9 +50,12 @@ export const WrappedBanner = () => {
 
   // 02/11: com a nova ligada pro mês, a faixa ganha a cara dela e leva pra página da retrospectiva.
   // Na DEMO sem conta (/preview, funis) a página é protegida e mandaria pro login: lá fica a de sempre, que abre ali mesmo.
-  if (user?.id && retroNovaAtiva(retro.ano, retro.mesIdx)) {
+  // (22/12) com a prateleira ligada, a mesma faixa em crochê. Ela também mora na página: sem isto, com `retro_outubro`
+  // desligada, a faixa abriria a antiga
+  const croche = retroPrateleiraAtiva(retro.ano, retro.mesIdx);
+  if (user?.id && (croche || retroNovaAtiva(retro.ano, retro.mesIdx))) {
     return (
-      <CartaoRetroNova variante="banner" mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx}
+      <CartaoRetroNova croche={croche} variante="banner" mes={retro.mes} ano={retro.ano} mesIdx={retro.mesIdx}
         // o wrapped_open sai da página (origem=banner) — contar aqui também dobrava (revisor 02/11)
         onAbrir={() => navigate(`/retrospectiva?mes=${encodeURIComponent(retro.mes)}&origem=banner`)}
         onFechar={() => { trackEvent("wrapped_dismiss", { month: retro.mes }); setDismissedMonth(retro.mes); }} />

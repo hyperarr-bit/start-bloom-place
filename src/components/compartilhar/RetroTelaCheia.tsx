@@ -3,6 +3,7 @@ import { useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Clapperboard, Download, Loader2, Share, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { trackEvent, trackEventBeacon } from "@/lib/analytics";
+import { pedirAvaliacaoDepoisDaRetro } from "@/lib/avaliacao";
 import { suporteVideo } from "@/components/conquistas/video/suporte";
 import { useFaixaDoRelogioTransparente } from "@/components/app/faixaDoRelogio";
 import { aplicarBarraDeStatus } from "@/lib/status-bar";
@@ -281,7 +282,8 @@ export const RetroTelaCheia = ({ retro, onClose, onProximoPasso, agora }: Props)
     window.clearTimeout(timerFecha.current);
     timerFecha.current = window.setTimeout(depois, reduzir ? TROCA.reduzido : FECHA_MS);
   }, [fechando, reduzir]);
-  const fechar = useCallback((como: string) => fecharDepois(como, onClose), [fecharDepois, onClose]);
+  // (22/12) viu até o último card e fechou: a nota é pedida já fora da retrospectiva (quem toca no próximo passo vai fazer algo: não pede)
+  const fechar = useCallback((como: string) => fecharDepois(como, () => { onClose(); pedirAvaliacaoDepoisDaRetro(vistos.current.has(total - 1)); }), [fecharDepois, onClose, total]);
 
   const revelar = useCallback((escolha: number | null, como: "escolheu" | "sozinho" | "pulou") => {
     if (atual.tipo !== "adivinha") return;

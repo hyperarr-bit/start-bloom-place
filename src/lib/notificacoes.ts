@@ -29,6 +29,7 @@ import type { DadosDoCabelo } from "./beleza-cabelo";
 import type { Cuidado } from "./beleza-cuidados";
 import type { LembreteValidade, ProdutoMeu } from "./beleza-produtos";
 import { CHAVE_LEMBRETE_ROTINA_MANHA, lerLembreteRotinaManha, type DadosRotinaManha } from "./rotina-manha";
+import { abreEm, retroPrateleiraAtiva } from "@/components/compartilhar/prateleira/chave";
 
 /**
  * Notificações LOCAIS do app da loja (26/07).
@@ -98,7 +99,7 @@ const BASES: Record<Exclude<TipoDeLembrete, "outro">, number> = {
 export const BASES_LEMBRETES: Readonly<Record<string, number>> = BASES;
 const BASE_CONTAS = BASES.contas;
 const BASE_RETRO = BASES.retrospectiva;
-const HORA_RETRO = 10; // 10h do dia 1º: o mês fechou, ninguém tem pressa
+const HORA_RETRO = 10; // 10h do dia em que ela abre: ninguém tem pressa
 
 type Bill = { name?: string; paid?: boolean };
 type DueDay = { day?: number; bills?: Bill[] };
@@ -520,7 +521,8 @@ export async function agendarContas(
 }
 
 /**
- * A retrospectiva do mês, todo dia 1º às 10h.
+ * A retrospectiva do mês, todo dia 1º às 10h. (22/12) A de dezembro, com a prateleira ligada, no dia 31 às 10h, no lugar
+ * do dia 1º (é o mesmo aviso, com o mesmo número: nunca saem os dois).
  *
  * Agenda os próximos 3 meses de uma vez: notificação local não se reagenda
  * sozinha, e o app pode passar semanas fechado. Três é o equilíbrio — cobre
@@ -529,6 +531,9 @@ export async function agendarContas(
  * O texto NÃO promete número nenhum ("você guardou X"): quando ela dispara, o
  * app está fechado e ninguém sabe o que a pessoa registrou. Prometer um dado
  * que a tela pode não ter é como se queima a confiança numa notificação.
+ *
+ * (22/12) O texto fica congelado no agendamento. Então só fala em crochê quem, ao tocar, vai abrir a prateleira (a chave
+ * `retro_prateleira`); com ela desligada é o de sempre. A chave virou depois? `refazerAvisoDaRetrospectiva`.
  */
 export async function agendarRetrospectiva(ligado = true): Promise<number> {
   const p = await plugin();
@@ -543,15 +548,17 @@ export async function agendarRetrospectiva(ligado = true): Promise<number> {
   const avisos: { id: number; title: string; body: string; schedule: { at: Date; allowWhileIdle: boolean }; extra: { rota: string } }[] = [];
 
   for (let i = 1; i <= 3; i++) {
-    const quando = new Date(agora.getFullYear(), agora.getMonth() + i, 1, HORA_RETRO, 0, 0, 0);
+    // o mês que FECHA: o corrente e os dois seguintes
+    const fechado = new Date(agora.getFullYear(), agora.getMonth() + i - 1, 1);
+    const quando = abreEm(fechado.getFullYear(), fechado.getMonth());
+    quando.setHours(HORA_RETRO, 0, 0, 0);
     if (quando.getTime() <= agora.getTime()) continue;
-    // o mês que FECHOU é o anterior ao dia 1º que está disparando
-    const fechado = new Date(quando.getFullYear(), quando.getMonth() - 1, 1);
     const nome = MESES_CURTOS[fechado.getMonth()];
+    const prateleira = retroPrateleiraAtiva(fechado.getFullYear(), fechado.getMonth(), quando);
     avisos.push({
       id: BASE_RETRO + Number(`${fechado.getFullYear() % 100}${doisDigitos(fechado.getMonth() + 1)}`),
-      title: `Sua retrospectiva de ${nome} tá pronta 🎁`,
-      body: "Seu mês em números — dá 30 segundos pra ver.",
+      title: prateleira ? `Seu ${nome.toLowerCase()} virou crochê 🧶` : `Sua retrospectiva de ${nome} tá pronta 🎁`,
+      body: prateleira ? "Vem ver o que coube na sua prateleira." : "Seu mês em números — dá 30 segundos pra ver.",
       schedule: { at: quando, allowWhileIdle: true },
       extra: { rota: `/retrospectiva?mes=${nome}` },
     });
@@ -566,6 +573,19 @@ export async function agendarRetrospectiva(ligado = true): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+/**
+ * (22/12) A chave da prateleira chegou da loja com os avisos já agendados: refaz os da retrospectiva com o texto certo
+ * (chave.ts chama). Sem aviso dela pendente (a pessoa desligou, não deu permissão, ou ainda não agendou), não faz nada.
+ */
+export async function refazerAvisoDaRetrospectiva(): Promise<void> {
+  const p = await plugin();
+  if (!p) return;
+  try {
+    const { notifications } = await p.LN.getPending();
+    if (notifications.some((n) => n.id >= BASE_RETRO && n.id < BASE_RETRO + 10000)) await agendarRetrospectiva();
+  } catch { /* fica pro próximo reagendamento, na próxima abertura do app */ }
 }
 
 const MESES_CURTOS = [

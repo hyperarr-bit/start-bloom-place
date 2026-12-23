@@ -21,7 +21,11 @@ const CHAVE_ERRO_SESSAO = "core_avaliacao_erro_sessao";
 export const JANELA_MOMENTO_RUIM_MS = 24 * 3600_000;
 
 /** Eventos que marcam "agora não é hora de pedir nota" por 24 h. */
-export const EVENTOS_DE_MOMENTO_RUIM = new Set(["aviso_cobranca_view", "cancel_loja_view", "save_offer_view", "presente69_view"]);
+export const EVENTOS_DE_MOMENTO_RUIM = new Set([
+  "aviso_cobranca_view", "cancel_loja_view", "save_offer_view", "presente69_view",
+  // (22/12) as outras caras do "seu pagamento não passou" (o card, o 2º degrau) e o "você já tinha acesso" (pagou 2 vezes)
+  "card_recusa_view", "degrau2_view", "conta_ja_tinha_acesso",
+]);
 /** Eventos que marcam "houve erro nesta sessão". */
 export const EVENTOS_DE_ERRO = new Set(["js_error", "funnel_error"]);
 

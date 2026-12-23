@@ -28,6 +28,7 @@ export const CODECS = {
   hd: ["avc1.4D0028", "avc1.42E028", "avc1.640028"],
   sd: ["avc1.42E01F", "avc1.4D401F", "avc1.42001F"],
 };
+const HD_NO_IPHONE = ["avc1.42E028", "avc1.4D0028", "avc1.640028"];
 const MIMES_MP4 = ['video/mp4;codecs="avc1.42E01E"', 'video/mp4;codecs="avc1"', "video/mp4"];
 
 export const bitrateDe = (altura: number) => (altura >= 1920 ? 8_000_000 : 4_500_000);
@@ -66,6 +67,36 @@ async function detectar(): Promise<SuporteVideo | null> {
   if (temGravadorMp4()) return { formato: "mediarecorder", largura: 720, altura: 1280 };
   return null;
 }
+
+/**
+ * (22/12, prateleira) O codec pra um tamanho; null = este aparelho não codifica nele. Pra quem tem teto de tempo
+ * (`QualidadeDoVideo.tetoMs`): a velocidade é medida no próprio vídeo, não adivinhada pelos núcleos.
+ *
+ * No iPhone, o Baseline vem primeiro também em 1080p. É o único perfil que ele já usou no app (os 720p acima), e no
+ * Simulador (iOS 26.5) o Main e o High aceitam a configuração, recebem 4 quadros e não devolvem nenhum. Na nossa peça a
+ * qualidade é a mesma (SSIM 0,98 a 0,99 nos três) e o arquivo cresce de 3 a 15%.
+ */
+export async function codecPara(largura: 1080 | 720): Promise<string | null> {
+  const altura = (largura * 16) / 9;
+  const lista = largura === 720 ? CODECS.sd : nucleosEscondidos() ? HD_NO_IPHONE : CODECS.hd;
+  for (const codec of lista) {
+    try {
+      const s = await VideoEncoder.isConfigSupported({ codec, width: largura, height: altura, bitrate: bitrateDe(altura), framerate: 30, avc: { format: "avc" } });
+      if (s.supported) return codec;
+    } catch {
+      /* próximo codec */
+    }
+  }
+  return null;
+}
+
+/**
+ * (22/12) iPhone e iPad com WebCodecs (iOS 16.4+) têm todos 6 núcleos ou mais, mas o WebKit responde 4 em qualquer
+ * aparelho com menos de 8 (NavigatorBase.cpp): pela regra dos 6 núcleos de `detectar`, todo iPhone fica em 720p.
+ * No Simulador não aparece: ele responde pelos núcleos do Mac. O iPad se apresenta como Mac com tela de toque.
+ */
+export const nucleosEscondidos = (): boolean =>
+  typeof navigator !== "undefined" && (/iPhone|iPad|iPod/.test(navigator.userAgent || "") || (/Macintosh/.test(navigator.userAgent || "") && navigator.maxTouchPoints > 1));
 
 let cache: Promise<SuporteVideo | null> | null = null;
 

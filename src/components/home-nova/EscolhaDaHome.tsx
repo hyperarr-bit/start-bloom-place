@@ -181,6 +181,7 @@ export function ConviteHomeNova({ bloqueado = false, ligada = false }: { bloquea
     const tentar = () => {
       if (conviteNestaAbertura || avisoRetroApareceuNestaAbertura()) return; // 02/11: o aviso da retrospectiva já foi a folha desta abertura
       if (outraCamadaNaTela()) return; // 02/11: outra folha já é a desta abertura — o convite volta na próxima
+      if (document.querySelector('[data-testid="retrospectiva-na-home"][data-estilo="croche"]')) return; // 22/12: o cartão da retrospectiva é o assunto destes dias — o convite espera ele sair
       if (tecladoNaTela()) { if (++tentativas < TENTATIVAS_CONVITE) t = setTimeout(tentar, ESPERA_CONVITE_MS); return; }
       conviteNestaAbertura = true;
       marcarConviteNoAparelho(uid);

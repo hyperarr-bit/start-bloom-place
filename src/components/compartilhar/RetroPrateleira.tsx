@@ -50,8 +50,10 @@ const VERSAO = "prateleira";
 /** as cores do desenho: a tinta das letras, o creme das paredes claras e o fio que costura tudo */
 const TINTA = "#2A282E", CREME = "#FBF4E8", FIO = "#D42A80";
 const FECHA_MS = 220;
-/** "Agora não" e "Fechar" só valem depois disto na tela: antes, é o 2º toque de quem apertou o botão de antes duas vezes */
+/** o botão que nasce no lugar do que ela acabou de apertar só vale depois disto: antes, é o 2º toque de quem apertou duas vezes */
 const TOQUE_REPETIDO_MS = 800;
+/** o X da folha de postar fica em cima do X da retrospectiva: o 2º toque nele não pode fechar tudo */
+const DEPOIS_DA_FOLHA_MS = 500;
 /** com o store ainda carregando e nenhum dado do mês: depois disto, a de hoje */
 const DESISTE_MS = 8000;
 /** escolha guardada de outra abertura: o motor desenha o objeto já no lugar */
@@ -379,6 +381,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   const apareceuEm = useRef(0);
   useLayoutEffect(() => { apareceuEm.current = performance.now(); }, [id, bora]);
   const acabouDeChegar = (folga = ANTES_DA_QUEDA_MS) => performance.now() - apareceuEm.current < folga;
+  const seJaLeu = (faz: () => void) => { if (!acabouDeChegar(TOQUE_REPETIDO_MS)) faz(); };
+  const folhaFechouEm = useRef(-Infinity);
   const aoApertar = (e: ReactPointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const g = { x: e.clientX, y: e.clientY, t: performance.now(), timer: 0, segurou: false };
@@ -433,7 +437,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
     if (escolhendo && DEU_CERTO.has(r.resultado)) setBora(true);
   };
   const abrirFolha = (origem: string) => {
-    if (fechando || salvando || acabouDeChegar()) return;
+    // no ano, o "Postar" nasce no lugar do "Ver meu 2026"
+    if (fechando || salvando || acabouDeChegar(tela.id === "ano" ? TOQUE_REPETIDO_MS : undefined)) return;
     trackEvent("wrapped_compartilhar_aberto", { ...doMes, card: tela.id, i: k, origem });
     setFolha(origem);
   };
@@ -532,7 +537,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
             </i>
           ))}
         </div>
-        <BotaoFechar topo={geo.barrasTopo + 3} cor={tinta} onClick={() => fechar("x")} />
+        <BotaoFechar topo={geo.barrasTopo + 3} cor={tinta} onClick={() => { if (performance.now() - folhaFechouEm.current >= DEPOIS_DA_FOLHA_MS) fechar("x"); }} />
 
         {pe.tipo !== "nada" && (
           <div
@@ -579,10 +584,10 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                 salvando={salvando}
                 onPapel={() => void salvar("papel", "meu2027")}
                 onPostar={() => abrirFolha("meu2027")}
-                onAgoraNao={() => { if (!acabouDeChegar(TOQUE_REPETIDO_MS)) setBora(true); }}
-                onComecar={irFazer}
-                onRegistrar={() => irFazer(destinoDoProximoPasso(dados.mes))}
-                onFechar={() => { if (!acabouDeChegar(TOQUE_REPETIDO_MS)) fechar("agora_nao"); }}
+                onAgoraNao={() => seJaLeu(() => setBora(true))}
+                onComecar={(rota, escolha) => seJaLeu(() => irFazer(rota, escolha))}
+                onRegistrar={() => seJaLeu(() => irFazer(destinoDoProximoPasso(dados.mes)))}
+                onFechar={() => seJaLeu(() => fechar("agora_nao"))}
               />
             )}
           </div>
@@ -602,7 +607,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
             alturaTela={medida.altura}
             baseSegura={medida.seguroBase}
             reduzir={reduzir}
-            onFechar={() => setFolha(null)}
+            onFechar={() => { folhaFechouEm.current = performance.now(); setFolha(null); }}
             onResultado={(r) => contarResultado(r, folha)}
           />
         </Suspense>

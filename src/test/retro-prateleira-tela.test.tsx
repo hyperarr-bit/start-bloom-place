@@ -439,6 +439,8 @@ describe("4. o pé de cada tela", () => {
     await irAte("resumo");
     clicar("retro-ver-ano"); await passar(200); clicar("retro-postar"); await passar(50);
     expect([telaAtual(), !!screen.queryByTestId("folha")]).toEqual(["ano", false]);
+    await passar(250); clicar("retro-postar"); await passar(50); // o toque repetido mais devagar (0,5 s)
+    expect(screen.queryByTestId("folha")).toBeNull();
     await passar(300); clicar("retro-postar"); await passar(50);
     expect(screen.queryByTestId("folha")).not.toBeNull();
     cleanup();
@@ -536,6 +538,17 @@ describe("5. salvar e postar", () => {
     await passar(4300);
     expect(telaAtual()).toBe("treino");
   });
+  it("toque duplo no X da folha fecha só a folha; o X da retrospectiva volta a valer logo depois", async () => {
+    const { onClose } = await abrir();
+    await irAte("habito");
+    await passar(400); clicar("retro-postar"); await passar(50);
+    act(() => (folha.props as unknown as PropsDaFolha).onFechar()); await passar(100);
+    clicar("retro-fechar"); await passar(350);
+    expect(screen.queryByTestId("folha")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await passar(100); clicar("retro-fechar"); await passar(400);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("6. a meu2027", () => {
@@ -627,7 +640,9 @@ describe("6. a meu2027", () => {
     expect(screen.queryByTestId("retro-comecar")).toBeNull();
     clicar("retro-papel"); await passar(20);
     expect(screen.getByTestId("retro-comecar").textContent).toContain("Treinar"); // "viajar" não tem módulo no motor falso
-    clicar("retro-comecar"); await passar(400);
+    clicar("retro-comecar"); await passar(600); // o 2º toque em "Papel de parede" cai aqui: não pode sair pro módulo
+    expect(r.onProximoPasso).not.toHaveBeenCalled();
+    await passar(200); clicar("retro-comecar"); await passar(400);
     expect(r.onProximoPasso).toHaveBeenCalledWith("/treino");
     expect(de("wrapped_proximo_passo")).toEqual([expect.objectContaining({ destino: "/treino", card: "meu2027", escolha: "treinar", versao: "prateleira" })]);
     expect(de("wrapped_fechou")).toEqual([]); // sai com a página
@@ -655,6 +670,8 @@ describe("6. a meu2027", () => {
     fireEvent.click(opcao("a")); fireEvent.click(opcao("b")); await agoraNao();
     expect(screen.queryByTestId("retro-comecar")).toBeNull();
     clicar("retro-proximo-passo"); await passar(400);
+    expect(r.onProximoPasso).not.toHaveBeenCalled(); // toque repetido
+    await passar(400); clicar("retro-proximo-passo"); await passar(400);
     expect(r.onProximoPasso).toHaveBeenCalledWith("/rotina");
     expect(destinoDoProximoPasso(mes({ rotina: null, financas: null, treino: null }))).toBe("/home");
   });
@@ -736,7 +753,7 @@ describe("8. o texto da pessoa", () => {
     await irAte("resumo");
     clicar("retro-valores"); clicar("retro-salvar"); await passar(20);
     await irAte("meu2027");
-    clicar("retro-2027-sortear"); clicar("retro-papel"); await passar(20);
+    clicar("retro-2027-sortear"); clicar("retro-papel"); await passar(900);
     clicar("retro-comecar"); await passar(400);
     cleanup();
     expect(new Set(eventos.map((e) => e.nome))).toEqual(new Set(["wrapped_tela", "wrapped_cards", "wrapped_compartilhar_aberto", "wrapped_share", "wrapped_valores", "wrapped_proximo_passo", "wrapped_fechou"]));

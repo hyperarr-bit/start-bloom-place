@@ -47,6 +47,9 @@ export const ANTES_DA_QUEDA_MS = 380;
 /** ...e espera no máximo isto: rede ruim não prende ninguém */
 export const ESPERA_DAS_IMAGENS_MS = 4000;
 
+/** quem tocou em "Ver meu 2026" pediu pra ver: a tela do ano espera mais um pouco antes de passar sozinha */
+export const A_MAIS_NO_ANO_MS = 3000;
+
 /** entre um toquinho e outro (vários objetos caem juntos) */
 const VIBRACAO_MINIMA_MS = 70;
 
@@ -63,6 +66,8 @@ export class Projetor {
   private ms = 0;
   private anterior: Quadro["anterior"];
   private repouso = false;
+  /** tempo a mais desta vez, além da duração da tela */
+  private aMais = 0;
   /** há quanto tempo esta tela espera as imagens */
   private esperou = 0;
   private batidas: number[] = [];
@@ -107,11 +112,12 @@ export class Projetor {
     this.k = n;
     this.id = telas[n].id;
     this.doZero();
+    if (como === "botao" && this.id === "ano") this.aMais = A_MAIS_NO_ANO_MS;
     if (this.id !== deId) this.avisos.trocou({ id: this.id, k: n, como: n < deK ? "voltou" : como, deId, deK });
     this.redesenhar();
   }
 
-  private doZero(): void { this.ms = this.esperou = 0; }
+  private doZero(): void { this.ms = this.esperou = this.aMais = 0; }
 
   parar(): void {
     this.parado = true;
@@ -163,7 +169,8 @@ export class Projetor {
 
   /** esta tela não passa sozinha: o resumo e a última */
   private espera(): boolean { return this.id === "resumo" || this.k >= this.cena.telas.length - 1; }
-  private acabou(): boolean { return this.ms >= this.cena.telas[this.k].duracaoMs; }
+  private duracao(): number { return this.cena.telas[this.k].duracaoMs + this.aMais; }
+  private acabou(): boolean { return this.ms >= this.duracao(); }
   private horaDePassar(): boolean {
     if (this.espera() || !this.acabou()) return false;
     return !(this.k === 0 && this.cena.chegando && this.ms < ESPERA_DOS_DADOS_MS);
@@ -211,7 +218,7 @@ export class Projetor {
     }
     for (let i = 0; i < this.barras.children.length; i++) {
       const dentro = this.barras.children[i].firstElementChild as HTMLElement | null;
-      const p = i < this.k ? 1 : i > this.k ? 0 : Math.min(1, this.ms / t.duracaoMs);
+      const p = i < this.k ? 1 : i > this.k ? 0 : Math.min(1, this.ms / this.duracao());
       if (dentro) dentro.style.transform = `scaleX(${p.toFixed(4)})`;
     }
   }

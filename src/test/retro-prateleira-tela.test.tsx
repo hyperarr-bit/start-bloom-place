@@ -419,8 +419,42 @@ describe("4. o pé de cada tela", () => {
     expect(telaAtual()).toBe("ano");
     expect(de("wrapped_tela").at(-1)).toMatchObject({ id: "ano", como: "botao" });
     expect(screen.getByTestId("retro-postar").textContent).toContain("Postar");
+    // pediu pra ver: 3 s a mais que os 4,5 s da tela, e a barrinha acompanha
     await passar(6000);
+    expect(telaAtual()).toBe("ano");
+    await passar(2000);
     expect(telaAtual()).toBe("meu2027");
+    // chegando pelo toque, o tempo de sempre
+    tecla("ArrowLeft"); await passar(20); tecla("ArrowLeft"); await passar(20);
+    expect(telaAtual()).toBe("resumo");
+    tecla("ArrowRight"); await passar(4300);
+    expect(telaAtual()).toBe("ano");
+    await passar(600);
+    expect(telaAtual()).toBe("meu2027");
+  });
+  it("toque duplo: o 2º toque não aperta o botão que apareceu no mesmo lugar", async () => {
+    await abrir({ ...CHEIA, ano: { ano: 2026, diasComRegistro: 40, meses: [10, 11].map((mesIdx) => ({ mesIdx, mes: mesIdx === 10 ? "novembro" : "dezembro", diasComRegistro: 20, dados: mes({ mesIdx }) })) } });
+    await irAte("resumo");
+    clicar("retro-ver-ano"); await passar(200); clicar("retro-postar"); await passar(50);
+    expect([telaAtual(), !!screen.queryByTestId("folha")]).toEqual(["ano", false]);
+    await passar(300); clicar("retro-postar"); await passar(50);
+    expect(screen.queryByTestId("folha")).not.toBeNull();
+    cleanup();
+    await abrir();
+    await irAte("resumo");
+    clicar("retro-montar"); await passar(200); clicar("retro-2027-agora-nao"); await passar(50);
+    expect([telaAtual(), document.querySelectorAll("[data-desejo]").length > 0]).toEqual(["meu2027", true]);
+    await passar(300); clicar("retro-2027-agora-nao"); await passar(50);
+    expect(document.querySelectorAll("[data-desejo]")).toHaveLength(0);
+  });
+  it("as imagens ainda não chegaram e o relógio está parado: o botão responde do mesmo jeito", async () => {
+    vi.spyOn(motor, "preparar").mockImplementation(([id]) => (id === "meu2027" ? new Promise<void>(() => undefined) : Promise.resolve()));
+    await abrir();
+    await irAte("resumo");
+    clicar("retro-montar"); await passar(1500);
+    expect(quadro().ms).toBeLessThanOrEqual(380);
+    clicar("retro-2027-agora-nao"); await passar(50);
+    expect(document.querySelectorAll("[data-desejo]")).toHaveLength(0);
   });
   it("o motor de verdade: depois do resumo, tudo que ainda vem tem botão pra chegar", () => {
     const com = (ano: boolean, o: Partial<MesDaPrateleira> = {}): DadosDaPrateleira => ({ ...pessoa(o), ano: ano ? { ano: 2026, diasComRegistro: 40, meses: [{ mesIdx: 10, mes: "novembro", diasComRegistro: 20, dados: mes({ mesIdx: 10 }) }, { mesIdx: 11, mes: "dezembro", diasComRegistro: 20, dados: mes() }] } : null });
@@ -474,7 +508,7 @@ describe("5. salvar e postar", () => {
   it("Postar abre a folha da tela de agora, com a sequência parada; Esc e setas são dela; fechar continua de onde estava", async () => {
     const { onClose } = await abrir();
     await irAte("habito");
-    await passar(300);
+    await passar(400);
     clicar("retro-postar"); await passar(50);
     const p = folha.props as unknown as PropsDaFolha;
     expect([p.tela, p.origem, p.largura, p.alturaTela, p.reduzir]).toEqual(["habito", "tela", 390, 844, false]);
@@ -489,7 +523,7 @@ describe("5. salvar e postar", () => {
     expect(de("wrapped_share")).toEqual([expect.objectContaining({ card: "habito", acao: "postar", midia: "video", resultado: "shared", origem: "tela" })]);
     act(() => p.onFechar()); await passar(50);
     expect([!!screen.queryByTestId("folha"), attr("data-pausado")]).toEqual([false, "nao"]);
-    await passar(4400);
+    await passar(4300);
     expect(telaAtual()).toBe("treino");
   });
 });
@@ -686,7 +720,7 @@ describe("8. o texto da pessoa", () => {
     await irAte("habito");
     expect(rotulo().textContent).toBe(`22 dias de ${HABITO} · 3 de 6`);
     expect(document.querySelector("b b, p b, script")).toBeNull();
-    clicar("retro-postar"); await passar(20);
+    await passar(400); clicar("retro-postar"); await passar(20);
     act(() => (folha.props as unknown as PropsDaFolha).onResultado({ acao: "postar", midia: "imagem", resultado: "shared" }));
     act(() => (folha.props as unknown as PropsDaFolha).onFechar());
     await irAte("resumo");

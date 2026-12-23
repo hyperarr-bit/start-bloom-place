@@ -17,7 +17,7 @@ import {
 import { FUNDO_DA_PRATELEIRA } from "./prateleira/chave";
 import { DEU_CERTO, type DesejoDaRetro, type Formato, type ResultadoDaFolha, type TelaDaRetro } from "./prateleira/contrato";
 import { montarDadosDaPrateleira } from "./prateleira/montar-dados";
-import { Projetor, type Avisos, type Como } from "./prateleira/projetor";
+import { ANTES_DA_QUEDA_MS, Projetor, type Avisos, type Como } from "./prateleira/projetor";
 import type { DadosDaPrateleira, EstadoDaPrateleira, MesDaPrateleira } from "./prateleira/tipos";
 import { capitalizar, nomeDoMes } from "./textos";
 
@@ -370,6 +370,8 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   /** a tela onde o último toque à esquerda deixou; null depois de qualquer outra navegação */
   const esquerdaDeixouEm = useRef<string | null>(null);
   const irPara = (alvo: number, como: Como) => { esquerdaDeixouEm.current = null; projetor.current?.irPara(alvo, como); };
+  /** toque duplo: o 2º toque cai no botão que acabou de aparecer no mesmo lugar (o "Agora não" da "meu2027", o "Postar" do ano) */
+  const acabouDeChegar = () => (projetor.current?.instante ?? ANTES_DA_QUEDA_MS) < ANTES_DA_QUEDA_MS;
   const aoApertar = (e: ReactPointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const g = { x: e.clientX, y: e.clientY, t: performance.now(), timer: 0, segurou: false };
@@ -424,7 +426,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
     if (escolhendo && DEU_CERTO.has(r.resultado)) setBora(true);
   };
   const abrirFolha = (origem: string) => {
-    if (fechando || salvando) return;
+    if (fechando || salvando || acabouDeChegar()) return;
     trackEvent("wrapped_compartilhar_aberto", { ...doMes, card: tela.id, i: k, origem });
     setFolha(origem);
   };
@@ -570,7 +572,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                 salvando={salvando}
                 onPapel={() => void salvar("papel", "meu2027")}
                 onPostar={() => abrirFolha("meu2027")}
-                onAgoraNao={() => setBora(true)}
+                onAgoraNao={() => { if (!acabouDeChegar()) setBora(true); }}
                 onComecar={irFazer}
                 onRegistrar={() => irFazer(destinoDoProximoPasso(dados.mes))}
                 onFechar={() => fechar("agora_nao")}

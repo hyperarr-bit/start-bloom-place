@@ -151,8 +151,9 @@ describe("ON: o sino antes do paywall", () => {
     expect(tela.textContent).not.toMatch(/R\$|24 ?h|Apple|cobra antes/);
     expect(TEXTOS_DO_SINO.titulo.endsWith(".")).toBe(false);
     expect(screen.queryByTestId("paywall-ios")).toBeNull();
-    expect(eventos).toContainEqual(["funnel_view", expect.objectContaining({ step: "sino", funil: "ios", loja: "ios", sino: "com", area: "dinheiro" })]);
-    expect(localStorage.getItem(CHAVE_SINO_VISTO)).toBe("1");
+    // o evento e a marca saem num efeito, logo depois de a tela aparecer: com o computador ocupado, o teste chegava antes
+    await waitFor(() => expect(eventos).toContainEqual(["funnel_view", expect.objectContaining({ step: "sino", funil: "ios", loja: "ios", sino: "com", area: "dinheiro" })]));
+    await waitFor(() => expect(localStorage.getItem(CHAVE_SINO_VISTO)).toBe("1"));
     fireEvent.click(screen.getByTestId("ios-sino-continuar"));
     await waitFor(() => expect(screen.getByTestId("paywall-ios")).toBeInTheDocument());
     expect(notif.pedidos).toBe(1);

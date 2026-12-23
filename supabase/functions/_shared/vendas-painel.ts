@@ -313,9 +313,18 @@ export function vidaPorBraco(eventos: EventoVida[], vendasBrutas: Array<{ braco?
 /* 04/11: a /oferta (Stripe) — visitas, abriram o checkout, pagaram (stripe_venda com PI ativo em subscriptions), R$ por visita,
  * Pix × cartão. */
 export type VendaStripe = { pi?: string | null; valor_cents?: number | string | null; metodo?: string | null; pagina?: string | null };
+/** 22/12: a venda de R$ 27,90 do Natal, do /organizar novo, do Ano Novo, da /tudo, da /planner e da /dia sai na MESMA linha do servidor
+ *  ("p2027"). A página que vendeu vem do começo da ref do pedido (stripe_order_created), com o nome que os eventos dela usam. */
+const PAGINA_DA_REF: Record<string, string> = { natal: "natal", vintesete: "organizar", anonovo: "anonovo", tudo: "tudo", planner: "tudo", dia: "dia" };
+export function paginaDaRef(ref: unknown): string | null {
+  const m = /^([a-z]{1,12})-/.exec(typeof ref === "string" ? ref : "");
+  return m && Object.prototype.hasOwnProperty.call(PAGINA_DA_REF, m[1]) ? PAGINA_DA_REF[m[1]] : null;
+}
 /** 22/11: `pagina` = qual página do checkout Stripe ("oferta" de sempre; "organizar" = o /organizar com ORGANIZAR_STRIPE). A venda com
- *  pagina (stripe_venda.pagina) só conta na página dela; venda sem o campo conta na "oferta" (como antes). */
-export function funilOferta(eventos: EventoLanding[], vendasBrutas: VendaStripe[], piValidos: Set<string>, pagina = "oferta") {
+ *  pagina (stripe_venda.pagina) só conta na página dela; venda sem o campo conta na "oferta" (como antes). 22/12: `refDoPi` = a ref de cada
+ *  pedido; só a venda da linha "p2027" olha pra ela (paginaDaRef). Sem ele, ou sem ref conhecida, conta na "p2027", como antes. */
+export function funilOferta(eventos: EventoLanding[], vendasBrutas: VendaStripe[], piValidos: Set<string>, pagina = "oferta", refDoPi?: Map<string, string>) {
+  const paginaDaVenda = (v: VendaStripe, pi: string) => (v.pagina === "p2027" ? paginaDaRef(refDoPi?.get(pi)) : null) ?? (v.pagina || "oferta");
   const robos = new Set<string>();
   for (const e of eventos) if (e.sid && /right_column/i.test(e.termo ?? "")) robos.add(e.sid);
   const visitas = new Set<string>(), abriram = new Set<string>();
@@ -325,7 +334,7 @@ export function funilOferta(eventos: EventoLanding[], vendasBrutas: VendaStripe[
     if (e.event_name === "landing_stripe_aberto") abriram.add(e.sid);
   }
   const vistos = new Set<string>();
-  const vendas = vendasBrutas.filter((v) => { const p = String(v.pi ?? ""); if (!p || !piValidos.has(p) || vistos.has(p) || (v.pagina || "oferta") !== pagina) return false; vistos.add(p); return true; });
+  const vendas = vendasBrutas.filter((v) => { const p = String(v.pi ?? ""); if (!p || !piValidos.has(p) || vistos.has(p) || paginaDaVenda(v, p) !== pagina) return false; vistos.add(p); return true; });
   const receita = Math.round(vendas.reduce((s, v) => s + Number(v.valor_cents ?? 0), 0)) / 100;
   return {
     visitas: visitas.size, abriramCheckout: abriram.size, pagaram: vendas.length, receita,

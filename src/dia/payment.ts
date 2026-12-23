@@ -1,8 +1,8 @@
 /**
  * /dia (23/11) — pixel, eventos e atribuição IGUAIS aos da /pra-sempre (src/pra-sempre/payment.ts) e da /tudo, com funil "dia" e
  * path "/dia". O pagamento é o checkout Stripe compartilhado (src/landing/stripe-checkout.ts) no caminho PADRÃO (camada por cima,
- * layout "novo"), com o pós-compra direto pro app (posApp). Servidor: OFERTA_DIA "19" usa a linha própria "dia" (R$ 19,90, stripe-lp27-criar);
- * a venda da /dia sai separada no stripe_venda (pagina "dia") e nos eventos (funil "dia").
+ * layout "novo"), com o pós-compra direto pro app (posApp). Servidor: OFERTA_DIA "27" usa a linha "p2027" (R$ 27,90, stripe-lp27-criar,
+ * a mesma do Natal); a venda da /dia se separa pela ref ("dia-<uuid>"), pela url de chegada gravada no PI (…/dia) e pelos eventos (funil "dia").
  * Nenhum evento leva e-mail.
  */
 import {captureLandingMeta,trackEventBeacon} from '@/lib/analytics';
@@ -48,5 +48,5 @@ export function initPixel(){
 /** o checkout de sempre, por cima da página. Purchase = o do checkout compartilhado (eventID = id do PI, o mesmo da CAPI). */
 export async function openPayment(voltaDoBanco?:{pi:string;status:string}){
  const {abrirCheckout}=await import('@/landing/stripe-checkout');
- await abrirCheckout({pk:'pk_live_51TJnAQQdjmrIbUhHDSWqG1trOT6mFfV87AC4Vv47kFJTAFOhYsNmvryGRnf3x824Ke3mXSsWiFCovKPIR6Kqx0IX00VcuAawhC',...opcoesDaOferta(OFERTA,QA),voltaDoBanco,evento:event,pixel:(name,data,id)=>{if(!QA && (name==='Purchase'||name==='InitiateCheckout'||name==='ViewContent'||name==='CompleteRegistration'))fireMetaEvent(name,data,id)},atrib,sessao:session,aparelho:device,urlChegada:source.url,fbclid:params.get('fbclid')});
+ await abrirCheckout({pk:'pk_live_51TJnAQQdjmrIbUhHDSWqG1trOT6mFfV87AC4Vv47kFJTAFOhYsNmvryGRnf3x824Ke3mXSsWiFCovKPIR6Kqx0IX00VcuAawhC',...opcoesDaOferta(OFERTA,QA),prefixoRef:'dia',voltaDoBanco,evento:event,pixel:(name,data,id)=>{if(!QA && (name==='Purchase'||name==='InitiateCheckout'||name==='ViewContent'||name==='CompleteRegistration'))fireMetaEvent(name,data,id)},atrib,sessao:session,aparelho:device,urlChegada:source.url,fbclid:params.get('fbclid')});
 }

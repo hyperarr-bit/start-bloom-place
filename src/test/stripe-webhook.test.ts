@@ -930,7 +930,7 @@ describe("22/11 /organizar no Stripe: servidor", () => {
     expect(funilOferta(ev, vendas, ativos)).toMatchObject({ visitas: 1, pagaram: 1, receita: 67.9 });
     expect(funilOferta(ev, vendas, ativos, "organizar")).toEqual({ visitas: 1, abriramCheckout: 1, pagaram: 1, receita: 27.9, porVisita: 27.9, pix: 0, cartao: 1 });
     const fn = readFileSync(resolve(__dirname, "../../supabase/functions/vendas-painel/index.ts"), "utf8");
-    expect(fn).toContain('funilOferta(eventos, (vendasSt ?? []) as VendaStripe[], piStripeAtivos, "organizar")');
+    expect(fn).toContain('funilOferta(eventos, (vendasSt ?? []) as VendaStripe[], piStripeAtivos, "organizar", refDoPi)');
     expect(fn).toContain("pagina:event_data->>pagina");
   });
 });

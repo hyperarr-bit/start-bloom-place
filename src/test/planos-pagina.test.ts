@@ -133,7 +133,8 @@ describe("as rotas e o HTML", () => {
       // Friday (data-so-bf) e a de sempre (data-nao-bf). O script põe a faixa da /escolha depois da 1ª (como o querySelector), e as 2 ficam
       // escondidas na /escolha: a dela aparece no mesmo lugar de antes. Toda outra peça continua com 1 alvo só.
       // 14/12: + a faixa do Natal (data-so-natal, entre as duas; escondida fora do /organizar?natal=1 — o <head> do Natal só roda no /organizar)
-      if (sel === '.lp-promo[data-so-lp="atual"]') { expect(alvos).toHaveLength(3); expect(alvos[0].hasAttribute("data-so-bf")).toBe(true); expect(alvos[1].hasAttribute("data-so-natal")).toBe(true); expect(alvos[2].hasAttribute("data-nao-bf")).toBe(true); }
+      // 22/12: + a do Ano Novo (data-so-ano-novo, depois da do Natal; escondida fora do /organizar?ano-novo=1, a partir de 26/12)
+      if (sel === '.lp-promo[data-so-lp="atual"]') { expect([...alvos].map((a) => ["data-so-bf", "data-so-natal", "data-so-ano-novo", "data-nao-bf"].filter((x) => a.hasAttribute(x)))).toEqual([["data-so-bf"], ["data-so-natal"], ["data-so-ano-novo"], ["data-nao-bf"]]); }
       else expect(alvos).toHaveLength(1);
       alvos[0].after(p.cloneNode(true)); // na ordem: uma peça pode ir depois da anterior
     }

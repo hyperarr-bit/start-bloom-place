@@ -1,6 +1,6 @@
 /**
  * /planner (26/11) — cópia do pagamento da /tudo (src/tudo/payment.ts) pra página que o dono pediu pro TikTok: o MESMO checkout
- * (Stripe compartilhado, layout "cakto", dentro da página) e a MESMA linha do servidor ("tudo", stripe-lp27-criar, 1990 fixo).
+ * (Stripe compartilhado, layout "cakto", dentro da página) e a MESMA linha do servidor (desde 26/12 a "p2027", stripe-lp27-criar, 2790 fixo).
  * O que muda: os eventos saem com path "/planner" e jornada "planner_v1" (a venda se separa da /tudo pelo path e pela url do PI),
  * e o TikTok recebe os mesmos três eventos que a /oferta manda (ViewContent, InitiateCheckout e a compra como "CompletePayment",
  * com o mesmo event_id da Meta) nos dois pixels que o site já usa. A /tudo não muda.
@@ -12,9 +12,9 @@ import {fireMetaEvent} from '@/lib/meta-pixel';
 import {readStripeReturn} from '@/completo/stripe-return';
 import {compactCheckoutSource} from '@/conhecer/attribution';
 
-export const PRECO_CENTAVOS=1990;
+export const PRECO_CENTAVOS=2790; // 26/12 (dono 22/12): 19,90 → 27,90
 export const QA=new URLSearchParams(location.search).get('qa')==='1'||!['coreaplicativo.com.br','www.coreaplicativo.com.br'].includes(location.hostname);
-export const STORAGE_PREFIX=QA?'tudo19-qa':'tudo19'; // a mesma linha "tudo" de 19,90: o pedido guardado na aba serve nas duas páginas
+export const STORAGE_PREFIX=QA?'tudo27-qa':'tudo27'; // a mesma linha "p2027" de 27,90: o pedido guardado na aba serve nas duas páginas
 export const bankReturn=readStripeReturn(location.href);
 // Remove Stripe return secrets before initializing any page analytics.
 if(new URLSearchParams(location.search).has('payment_intent_client_secret')){const clean=new URL(location.href);clean.searchParams.delete('payment_intent_client_secret');history.replaceState(history.state,'',clean.href)}
@@ -32,7 +32,7 @@ const TT_EVENTO:Record<string,string>={ViewContent:'ViewContent',InitiateCheckou
 function tiktok(name:string,data:Record<string,unknown>={},id?:string){
  try{
   const w=window as any;if(QA||!w.ttq||!TT_EVENTO[name])return;
-  const p={value:data.value??PRECO_CENTAVOS/100,currency:data.currency??'BRL',content_type:'product',content_id:'core_vitalicio',content_name:data.content_name??'CORE vitalício 19,90'};
+  const p={value:data.value??PRECO_CENTAVOS/100,currency:data.currency??'BRL',content_type:'product',content_id:'core_vitalicio',content_name:data.content_name??'CORE vitalício 27,90'};
   if(id)w.ttq.track(TT_EVENTO[name],p,{event_id:id});else w.ttq.track(TT_EVENTO[name],p);
  }catch{/* nunca derruba a página */}
 }
@@ -52,11 +52,11 @@ export function initPixel(){
   for(const pixel of TIKTOK_PIXELS)q.load(pixel);
   q.page();
  }
- const vc={content_name:'CORE vitalício 19,90',value:19.9,currency:'BRL'};
+ const vc={content_name:'CORE vitalício 27,90',value:27.9,currency:'BRL'};
  fireMetaEvent('ViewContent',vc,`planner-vc-${session}`);tiktok('ViewContent',vc,`planner-vc-${session}`);
 }
 /** o checkout DENTRO de `alvo` (inline), com a estrutura da Cakto. Purchase = o do checkout compartilhado (eventID = id do PI, o mesmo da CAPI). */
 export async function mountPayment(alvo:HTMLElement,voltaDoBanco?:{pi:string;status:string}){
  const {abrirCheckout}=await import('@/landing/stripe-checkout');
- await abrirCheckout({pk:'pk_live_51TJnAQQdjmrIbUhHDSWqG1trOT6mFfV87AC4Vv47kFJTAFOhYsNmvryGRnf3x824Ke3mXSsWiFCovKPIR6Kqx0IX00VcuAawhC',precoCentavos:PRECO_CENTAVOS,parcelasMax:1,producao:!QA,pedeCpf:false,somentePix:false,layout:'cakto',montarEm:alvo,storagePrefix:STORAGE_PREFIX,pagina:'tudo',trocaCartao:false,medirCarteira:false,posApp:true,pixCopiaPrimeiro:"sempre",voltaDoBanco,evento:event,pixel:(name,data,id)=>{if(!QA && (name==='Purchase'||name==='InitiateCheckout'||name==='ViewContent'||name==='CompleteRegistration')){fireMetaEvent(name,data,id);tiktok(name,data as Record<string,unknown>,id)}},atrib,sessao:session,aparelho:device,urlChegada:source.url,fbclid:params.get('fbclid')});
+ await abrirCheckout({pk:'pk_live_51TJnAQQdjmrIbUhHDSWqG1trOT6mFfV87AC4Vv47kFJTAFOhYsNmvryGRnf3x824Ke3mXSsWiFCovKPIR6Kqx0IX00VcuAawhC',precoCentavos:PRECO_CENTAVOS,parcelasMax:1,producao:!QA,pedeCpf:false,somentePix:false,layout:'cakto',montarEm:alvo,storagePrefix:STORAGE_PREFIX,prefixoRef:'planner',pagina:'p2027',trocaCartao:false,medirCarteira:false,posApp:true,pixCopiaPrimeiro:"sempre",voltaDoBanco,evento:event,pixel:(name,data,id)=>{if(!QA && (name==='Purchase'||name==='InitiateCheckout'||name==='ViewContent'||name==='CompleteRegistration')){fireMetaEvent(name,data,id);tiktok(name,data as Record<string,unknown>,id)}},atrib,sessao:session,aparelho:device,urlChegada:source.url,fbclid:params.get('fbclid')});
 }

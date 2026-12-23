@@ -2562,11 +2562,12 @@ T.meu2027 = {
         return estante(M, gs, z0, teto, gs.length > 2 ? [gs.slice(2, 4), [...gs.slice(0, 2), ...gs.slice(4)]] : [gs]); // cada um fica na tábua em que caiu
       });
     const u = t - quando[ult];
-    if (xs.length === 1 && u < 0.9 && !M.peca && temDigitos(d.mes.ano + 1)) algarismos(ctx, M, z0, 9, u);
+    const tinhaNumeros = xs.length === 1 && (!M.peca || quando[0] > 1) && temDigitos(d.mes.ano + 1); // na imagem de postar as coisas já nascem no lugar; no vídeo, a primeira cai em cima do 2027
+    if (tinhaNumeros && u < 0.9) algarismos(ctx, M, z0, 9, u);
     const E = lugares(xs),
       antes = xs.length > 1 && u < 0.5 ? lugares(xs.filter((_, i) => i !== ult)) : null,
       p = antes ? suave(u / 0.26) : 1; // os outros abrem espaço, o novo cai
-    const encolhe = xs.length === 1 && u < 0.4 && !M.peca && temDigitos(d.mes.ano + 1) ? suave(u / 0.4) : 1; // a tábua dos números vira a tábua da primeira coisa
+    const encolhe = tinhaNumeros && u < 0.4 ? suave(u / 0.4) : 1; // a tábua dos números vira a tábua da primeira coisa
     E.tabuas.forEach((b, i) => {
       const v = encolhe < 1 ? { x: -30, y: b.y, larg: M.W + 60 } : antes && antes.tabuas[antes.tabuas.length - (E.tabuas.length - i)],
         p = encolhe < 1 ? encolhe : antes ? suave(u / 0.26) : 1;

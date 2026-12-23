@@ -61,6 +61,16 @@ interface Props {
  * Correções de categoria viram regra aprendida (finance-categorization-rules):
  * na próxima importação, o mesmo estabelecimento já vem certo.
  */
+/**
+ * (23/12, chamado do Android) Nem o Android nem o iPhone conhecem a extensão .ofx, e o seletor apagava o arquivo: só dava pra
+ * escolher CSV, com o nosso passo a passo pedindo OFX. O "octet-stream" libera tudo no iPhone sem abrir o menu de fotos; no
+ * Android cada banco salva o OFX com um tipo diferente, então vai sem filtro. Não é extrato (PDF, foto)? Cai no aviso de sempre.
+ */
+const tiposDoSeletor = () => (/Android/i.test(navigator.userAgent) ? undefined : "application/octet-stream,.ofx,.csv,.txt");
+/** agora dá pra tocar em qualquer arquivo: um vídeo não pode ser lido inteiro na memória */
+const MAIOR_EXTRATO = 15_000_000;
+const NAO_E_EXTRATO = "Não achei lançamentos nesse arquivo. Exporta como OFX ou CSV no app do banco.";
+
 /** Registro da última importação — é o que o "Desfazer" procura. */
 type UltimaImportacao = { stamp: number; gastos: number; receitas: number; quando: string };
 export const CHAVE_ULTIMA_IMPORTACAO = "finance-ultima-importacao";
@@ -101,16 +111,20 @@ export const ImportExtrato = ({ expenses, incomes, setExpenses, setIncomes }: Pr
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    if (file.size > MAIOR_EXTRATO) { toast.error(NAO_E_EXTRATO); return; }
     setBusy(true);
     const reader = new FileReader();
+    let releu = false;
     reader.onload = (e) => {
-      setBusy(false);
       const texto = (e.target?.result as string) || "";
+      // banco que salva em Windows-1252: lido como UTF-8, o acento vira "\uFFFD" e a coluna "Histórico" não é achada
+      if (!releu && texto.includes("\uFFFD")) { releu = true; reader.readAsText(file, "windows-1252"); return; }
+      setBusy(false);
       const parsed = parseExtrato(texto);
       // CSV da fatura do Nubank (cabeçalho em inglês date,title,amount): já marca "Fatura do cartão"
       if (/^\uFEFF?\s*"?date"?\s*,\s*"?title"?\s*,\s*"?amount"?/i.test(texto)) setOrigem("cartao");
       if (parsed.length === 0) {
-        toast.error("Não achei lançamentos nesse arquivo. Exporta como OFX ou CSV no app do banco.");
+        toast.error(NAO_E_EXTRATO);
         return;
       }
       const learned = get<Record<string, string>>("finance-categorization-rules", {});
@@ -240,7 +254,7 @@ export const ImportExtrato = ({ expenses, incomes, setExpenses, setIncomes }: Pr
 
   return (
     <>
-      <input type="file" accept=".ofx,.csv,.txt" ref={fileRef} onChange={handleFile} className="hidden" />
+      <input type="file" accept={tiposDoSeletor()} ref={fileRef} onChange={handleFile} className="hidden" />
       <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={busy}>
         {busy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}
         Importar extrato

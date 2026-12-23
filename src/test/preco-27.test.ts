@@ -25,6 +25,7 @@ const estilos = (h: string) => [...h.matchAll(/<style>([\s\S]*?)<\/style>/g)].ma
 const sp = (s: string | null | undefined) => String(s ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const DE_10 = Number(HTML.match(/var TERMOMETRO_DE_10 = (\d+);/)![1]); // quantos de cada 10 aparelhos seguem a 19,90
 /* ───────── 1. o HTML ───────── */
 describe("o HTML da troca", () => {
   it("cada trecho existe 1 vez; sem eles (e sem o Natal) o landing.html é byte a byte o do origin/main 755ecc0a", () => {
@@ -32,8 +33,9 @@ describe("o HTML da troca", () => {
     expect(semPreco27(HTML)).not.toMatch(/PRECO_27|data-p27|ano-novo|lp-preco27/);
     expect(semNatal(HTML)).toBe(HOJE);
   });
-  it("nasce ligado pro dia certo: 26/12, termômetro de 2 em 10 até 04/01, Ano Novo até 31/01; os textos do Ano Novo não têm prazo", () => {
-    for (const t of ['var PRECO_27 = "on";', 'var PRECO_27_DE = "2026-12-26";', 'var TERMOMETRO_ATE = "2027-01-04";', "var TERMOMETRO_DE_10 = 2;", 'var ANO_NOVO_ATE = "2027-01-31";']) expect(HTML.split(t)).toHaveLength(2);
+  it("nasce ligado pro dia certo: 26/12, termômetro de 2 em 10 (ou meio a meio) até 04/01, Ano Novo de 24/12 a 31/01; os textos do Ano Novo não têm prazo", () => {
+    expect([2, 5]).toContain(DE_10);
+    for (const t of ['var PRECO_27 = "on";', 'var PRECO_27_DE = "2026-12-26";', 'var TERMOMETRO_ATE = "2027-01-04";', `var TERMOMETRO_DE_10 = ${DE_10};`, 'var ANO_NOVO_DE = "2026-12-24";', 'var ANO_NOVO_ATE = "2027-01-31";']) expect(HTML.split(t)).toHaveLength(2);
     // o dia seguinte ao fim do Natal: nenhum dia no meio volta pra 19,90
     const ate = HTML.match(/var NATAL_ATE = "([\d-]+)";/)![1];
     expect(new Date(Date.parse(`${ate}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)).toBe("2026-12-26");
@@ -66,14 +68,30 @@ function rodar(url: string, o: { agora?: string; id?: string | null; cookie?: st
 /** o balde do aparelho (0 a 9), pela conta escrita aqui à parte */
 const balde = (id: string) => { let h = 5381; for (const c of `p27:${id}`) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return Math.floor((h * 10) / 4294967296); };
 const ids = Array.from({ length: 6000 }, (_, i) => `ap-${(i * 7919 + 13).toString(36)}-${(i * 104729 + 7).toString(16)}-x`);
-const ID_19 = ids.find((i) => balde(i) < 2)!, ID_27 = ids.find((i) => balde(i) >= 2)!;
+const ID_19 = ids.find((i) => balde(i) < DE_10)!, ID_27 = ids.find((i) => balde(i) >= DE_10)!;
 
 describe("o <head>: quem paga 27,90 e desde quando", () => {
-  it("antes de 26/12 (Brasília), nada: nem atributo, nem campo, nem na aba — com ou sem ?ano-novo=1", () => {
-    for (const agora of ["2026-12-22T12:00:00-03:00", "2026-12-25T23:59:50-03:00", "2026-12-26T02:59:00Z"]) for (const url of ["/organizar", "/organizar?ano-novo=1", "/organizar/?utm_content=1"]) for (const id of [ID_19, ID_27, null]) {
-      const r = rodar(url, { agora, id });
-      expect([r.attrs, r.ss, r.L], `${agora} ${url}`).toEqual([{}, {}, undefined]);
+  it("antes de 26/12 (Brasília), nada: nem atributo, nem campo, nem na aba (e antes de 24/12 nem com ?ano-novo=1)", () => {
+    for (const agora of ["2026-12-22T12:00:00-03:00", "2026-12-23T23:59:50-03:00", "2026-12-24T12:00:00-03:00", "2026-12-25T23:59:50-03:00", "2026-12-26T02:59:00Z"])
+      for (const url of ["/organizar", "/organizar/?utm_content=1", "/organizar?ano-novo=0", ...(agora < "2026-12-24" ? ["/organizar?ano-novo=1"] : [])]) for (const id of [ID_19, ID_27, null]) {
+        const r = rodar(url, { agora, id });
+        expect([r.attrs, r.ss, r.L], `${agora} ${url}`).toEqual([{}, {}, undefined]);
+      }
+  });
+  it("24 e 25/12: só o link de Ano Novo já paga 27,90 (com a faixa, fora da conta, fica na aba); o Natal da mesma aba manda; ?preco27=19 não vale; o resto é a página de hoje", () => {
+    for (const agora of ["2026-12-24T00:00:10-03:00", "2026-12-25T05:30:00-03:00", "2026-12-25T23:59:50-03:00"]) for (const id of [ID_19, ID_27, null]) {
+      const r = rodar("/organizar?ano-novo=1&utm_content=9", { agora, id });
+      expect(r, agora).toMatchObject({ attrs: { "data-p27": "on", "data-ano-novo": "on" }, L: { preco_org: "2790", preco_org_termometro: false }, ss: { "lp-ano-novo": "1" } });
+      expect(r.L).not.toHaveProperty("preco_org_id");
+      expect(r.L).not.toHaveProperty("preco_org_forcado");
+      expect(rodar("/organizar", { agora, id, sessao: { ...r.ss } }).attrs).toEqual({ "data-p27": "on", "data-ano-novo": "on" }); // voltou do banco
+      expect(rodar("/organizar?preco27=19&ano-novo=1", { agora, id }).L).toMatchObject({ preco_org: "2790" });
+      expect(rodar("/organizar", { agora, id }).attrs).toEqual({}); // outra aba, sem o link: 19,90, como hoje
+      const n = rodar("/organizar?ano-novo=1", { agora, id, natal: true });
+      expect([n.attrs, n.L]).toEqual([{ "data-natal": "on" }, undefined]);
     }
+    // a aba que abriu no dia 25 continua a 27,90 com a faixa depois da virada
+    expect(rodar("/organizar", { agora: "2026-12-26T00:00:10-03:00", id: ID_19, sessao: { "lp-ano-novo": "1" } }).attrs).toEqual({ "data-p27": "on", "data-ano-novo": "on" });
   });
   it("de 26/12 00h a 04/01 inclusive: 27,90, menos nos 2 de cada 10 do termômetro; de 05/01 em diante, todo mundo a 27,90", () => {
     for (const agora of ["2026-12-26T00:00:10-03:00", "2026-12-31T23:59:00-03:00", "2027-01-04T23:59:50-03:00"]) {
@@ -87,12 +105,11 @@ describe("o <head>: quem paga 27,90 e desde quando", () => {
     let a19 = 0;
     for (const id of ids) {
       const r = rodar("/organizar", { id });
-      expect(r.L!.preco_org, id).toBe(balde(id) < 2 ? "1990" : "2790");
-      expect(r.attrs["data-p27"] === "on", id).toBe(balde(id) >= 2);
+      expect(r.L!.preco_org, id).toBe(balde(id) < DE_10 ? "1990" : "2790");
+      expect(r.attrs["data-p27"] === "on", id).toBe(balde(id) >= DE_10);
       if (r.L!.preco_org === "1990") a19++;
     }
-    expect(a19 / ids.length).toBeGreaterThan(0.18);
-    expect(a19 / ids.length).toBeLessThan(0.22);
+    expect(Math.abs(a19 / ids.length - DE_10 / 10)).toBeLessThan(0.025);
     for (const id of [ID_19, ID_27]) for (const agora of ["2026-12-26T09:00:00-03:00", "2027-01-03T21:00:00-03:00"])
       expect(rodar("/organizar", { agora, cookie: `outro=1; landing_device_id=${id}; fim=2` }).L).toEqual(rodar("/organizar", { agora, id }).L);
   });
@@ -104,8 +121,7 @@ describe("o <head>: quem paga 27,90 e desde quando", () => {
   it("com os aparelhos de verdade (uuid): também ~20%", () => {
     let a19 = 0; const n = 6000;
     for (let i = 0; i < n; i++) if (rodar("/organizar", { id: crypto.randomUUID() }).L!.preco_org === "1990") a19++;
-    expect(a19 / n).toBeGreaterThan(0.175);
-    expect(a19 / n).toBeLessThan(0.225);
+    expect(Math.abs(a19 / n - DE_10 / 10)).toBeLessThan(0.025);
   });
   it("sem o id do aparelho (ou com um estragado): 27,90, fora da conta", () => {
     for (const o of [{}, { id: "abc" }, { id: "tem espaço aqui" }, { cookie: "landing_device_id=%E0%A4%A" }]) expect(rodar("/organizar", o)).toMatchObject({ attrs: { "data-p27": "on" }, L: { preco_org: "2790", preco_org_termometro: false } });

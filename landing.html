@@ -1442,6 +1442,8 @@
       // A 27,90 o landing.ts cria o pedido na linha "p2027" do servidor (a mesma do Natal, que já cobra 2790): nenhum deploy de função. A 19,90 é o
       // caminho de sempre (linha "organizar"). O sorteio é fixo por aparelho (o landing_device_id que o <head> já criou); sem o id: 27,90, fora da conta.
       // ANO NOVO: ?ano-novo=1 (o link do anúncio, que mostra R$ 27,90) = sempre 27,90, com a faixa de Ano Novo, sem prazo, até ANO_NOVO_ATE.
+      // Ele abre ANTES da troca, em ANO_NOVO_DE (23/12: os anúncios de Ano Novo começam em 25/12, com o Natal ainda no ar, pra não ter buraco no dia
+      // 26). Até PRECO_27_DE só quem veio por esse link paga 27,90; quem chega sem ele vê a página de hoje, IDÊNTICA.
       // O ?natal=1 clicado depois de 25/12 (o anúncio também dizia R$ 27,90): 27,90 sem faixa, fora do sorteio e da conta.
       // Prévia do dono: ?preco27=27 mostra o preço novo antes do dia (com &ano-novo=1, a faixa); ?preco27=19 só enquanto o termômetro existir; ?preco27=auto
       // desfaz. Fica na aba e marca a visita como forçada (fora da conta). Rollback: PRECO_27 = "off" (todo mundo a 19,90, como hoje).
@@ -1450,6 +1452,7 @@
         var PRECO_27_DE = "2026-12-26";
         var TERMOMETRO_ATE = "2027-01-04";
         var TERMOMETRO_DE_10 = 2;
+        var ANO_NOVO_DE = "2026-12-24";
         var ANO_NOVO_ATE = "2027-01-31";
         if (PRECO_27 !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var d = document.documentElement;
@@ -1464,9 +1467,10 @@
         } catch (e1) {}
         var noAr = hoje >= PRECO_27_DE, termometro = noAr && hoje <= TERMOMETRO_ATE;
         if (f !== "27" && !(f === "19" && termometro)) f = null;
-        if (!noAr && !f) return;
+        if (!noAr && !f && hoje < ANO_NOVO_DE) return;
         try { ano = !!q && q.get("ano-novo") === "1"; if (ano) sessionStorage.setItem("lp-ano-novo", "1"); else ano = sessionStorage.getItem("lp-ano-novo") === "1"; } catch (e2) {}
         if (hoje > ANO_NOVO_ATE) ano = false;
+        if (!noAr && !f && !ano) return; // antes da troca, sem o link de Ano Novo: a página de hoje
         var natal = false;
         try { natal = (!!q && q.get("natal") === "1") || sessionStorage.getItem("lp-natal") === "1"; } catch (e5) {}
         var braco = "27", naConta = false;

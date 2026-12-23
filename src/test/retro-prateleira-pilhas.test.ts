@@ -99,7 +99,7 @@ describe("a pilha", () => {
       for (const [tela, o] of TELAS) await confere(dados(o(n)), tela, n, tela);
     }
     expect(erros).toEqual([]);
-  });
+  }, 60_000); // calcula a queda de tudo (6 s sozinho): com o Mac ocupado passava dos 15 s da suíte
   it("livros: um por livro terminado (até 7), e os de cima sempre em cima de alguém", async () => {
     const erros: string[] = [];
     for (const n of serie(7)) for (const f of ["tela", "story", "feed"] as const) {

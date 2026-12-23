@@ -1442,11 +1442,12 @@
       // A 27,90 o landing.ts cria o pedido na linha "p2027" do servidor (a mesma do Natal, que já cobra 2790): nenhum deploy de função. A 19,90 é o
       // caminho de sempre (linha "organizar"). O sorteio é fixo por aparelho (o landing_device_id que o <head> já criou); sem o id: 27,90, fora da conta.
       // ANO NOVO: ?ano-novo=1 (o link do anúncio, que mostra R$ 27,90) = sempre 27,90, com a faixa de Ano Novo, sem prazo, até ANO_NOVO_ATE.
-      // Ele abre ANTES da troca, em ANO_NOVO_DE (23/12: os anúncios de Ano Novo começam em 25/12, com o Natal ainda no ar, pra não ter buraco no dia
+      // Ele abre ANTES da troca, em ANO_NOVO_DE (24/12: os anúncios de Ano Novo começam em 25/12, com o Natal ainda no ar, pra não ter buraco no dia
       // 26). Até PRECO_27_DE só quem veio por esse link paga 27,90; quem chega sem ele vê a página de hoje, IDÊNTICA.
       // O ?natal=1 clicado depois de 25/12 (o anúncio também dizia R$ 27,90): 27,90 sem faixa, fora do sorteio e da conta.
       // Prévia do dono: ?preco27=27 mostra o preço novo antes do dia (com &ano-novo=1, a faixa); ?preco27=19 só enquanto o termômetro existir; ?preco27=auto
-      // desfaz. Fica na aba e marca a visita como forçada (fora da conta). Rollback: PRECO_27 = "off" (todo mundo a 19,90, como hoje).
+      // desfaz. Fica na aba e marca a visita como forçada (fora da conta). Rollback: PRECO_27 = "off" (todo mundo a 19,90, INCLUSIVE o link de Ano
+      // Novo: pausar os anúncios dele junto). Pra segurar só a troca do dia 26, empurrar PRECO_27_DE pra frente: o Ano Novo segue a 27,90.
       (function () {
         var PRECO_27 = "on";
         var PRECO_27_DE = "2026-12-26";

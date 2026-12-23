@@ -50,6 +50,8 @@ const VERSAO = "prateleira";
 /** as cores do desenho: a tinta das letras, o creme das paredes claras e o fio que costura tudo */
 const TINTA = "#2A282E", CREME = "#FBF4E8", FIO = "#D42A80";
 const FECHA_MS = 220;
+/** "Agora não" e "Fechar" só valem depois disto na tela: antes, é o 2º toque de quem apertou o botão de antes duas vezes */
+const TOQUE_REPETIDO_MS = 800;
 /** com o store ainda carregando e nenhum dado do mês: depois disto, a de hoje */
 const DESISTE_MS = 8000;
 /** escolha guardada de outra abertura: o motor desenha o objeto já no lugar */
@@ -370,8 +372,13 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
   /** a tela onde o último toque à esquerda deixou; null depois de qualquer outra navegação */
   const esquerdaDeixouEm = useRef<string | null>(null);
   const irPara = (alvo: number, como: Como) => { esquerdaDeixouEm.current = null; projetor.current?.irPara(alvo, como); };
-  /** toque duplo: o 2º toque cai no botão que acabou de aparecer no mesmo lugar (o "Agora não" da "meu2027", o "Postar" do ano) */
-  const acabouDeChegar = () => (projetor.current?.instante ?? ANTES_DA_QUEDA_MS) < ANTES_DA_QUEDA_MS;
+  /**
+   * Toque duplo: o 2º toque cai no botão que acabou de aparecer no mesmo lugar (o "Agora não" da "meu2027", o "Postar" do
+   * ano, o "Fechar" do "Bora começar?"). No relógio de verdade: o do projetor para enquanto as imagens não chegam.
+   */
+  const apareceuEm = useRef(0);
+  useLayoutEffect(() => { apareceuEm.current = performance.now(); }, [id, bora]);
+  const acabouDeChegar = (folga = ANTES_DA_QUEDA_MS) => performance.now() - apareceuEm.current < folga;
   const aoApertar = (e: ReactPointerEvent) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const g = { x: e.clientX, y: e.clientY, t: performance.now(), timer: 0, segurou: false };
@@ -572,10 +579,10 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                 salvando={salvando}
                 onPapel={() => void salvar("papel", "meu2027")}
                 onPostar={() => abrirFolha("meu2027")}
-                onAgoraNao={() => { if (!acabouDeChegar()) setBora(true); }}
+                onAgoraNao={() => { if (!acabouDeChegar(TOQUE_REPETIDO_MS)) setBora(true); }}
                 onComecar={irFazer}
                 onRegistrar={() => irFazer(destinoDoProximoPasso(dados.mes))}
-                onFechar={() => fechar("agora_nao")}
+                onFechar={() => { if (!acabouDeChegar(TOQUE_REPETIDO_MS)) fechar("agora_nao"); }}
               />
             )}
           </div>

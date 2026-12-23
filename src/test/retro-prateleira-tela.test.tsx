@@ -104,6 +104,8 @@ const tocar = (x = 300) => { dedo("pointerdown", x); dedo("pointerup", x); };
 const tecla = (key: string) => fireEvent.keyDown(window, { key });
 const irAte = async (id: string) => { for (let i = 0; i < 12 && telaAtual() !== id; i++) { tecla("ArrowRight"); await passar(20); } expect(telaAtual()).toBe(id); };
 const clicar = (testid: string) => fireEvent.click(screen.getByTestId(testid));
+/** o "Agora não" de quem leu a tela: antes de 0,8 s ele é toque repetido e não vale */
+const agoraNao = async () => { await passar(800); clicar("retro-2027-agora-nao"); await passar(20); };
 /** o que o motor recebeu no último quadro da tela (o canvas de 1 ponto é a conta adiantada da próxima, que ninguém vê) */
 let desenhar: ReturnType<typeof vi.spyOn>;
 const desenhos = (vista = true) => desenhar.mock.calls.filter(([c]) => (c as CanvasRenderingContext2D).canvas.width > 1 === vista);
@@ -440,12 +442,20 @@ describe("4. o pé de cada tela", () => {
     await passar(300); clicar("retro-postar"); await passar(50);
     expect(screen.queryByTestId("folha")).not.toBeNull();
     cleanup();
-    await abrir();
+    const { onClose } = await abrir();
     await irAte("resumo");
     clicar("retro-montar"); await passar(200); clicar("retro-2027-agora-nao"); await passar(50);
     expect([telaAtual(), document.querySelectorAll("[data-desejo]").length > 0]).toEqual(["meu2027", true]);
-    await passar(300); clicar("retro-2027-agora-nao"); await passar(50);
+    // (23/12) o toque repetido de quem está com pressa: no Simulador, 0,45 s depois, pulava a escolha do 2027
+    await passar(450); clicar("retro-2027-agora-nao"); await passar(50);
+    expect(document.querySelectorAll("[data-desejo]").length).toBeGreaterThan(0);
+    await passar(100); clicar("retro-2027-agora-nao"); await passar(50);
     expect(document.querySelectorAll("[data-desejo]")).toHaveLength(0);
+    // e o "Fechar" que nasce no lugar do "Agora não" também espera
+    clicar("retro-2027-fechar"); await passar(400);
+    expect(onClose).not.toHaveBeenCalled();
+    await passar(400); clicar("retro-2027-fechar"); await passar(400);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
   it("as imagens ainda não chegaram e o relógio está parado: o botão responde do mesmo jeito", async () => {
     vi.spyOn(motor, "preparar").mockImplementation(([id]) => (id === "meu2027" ? new Promise<void>(() => undefined) : Promise.resolve()));
@@ -627,7 +637,7 @@ describe("6. a meu2027", () => {
   });
   it("voltou do Bora começar? pro resumo e entrou de novo: a grade, com o que ela já tinha escolhido", async () => {
     await chegar();
-    fireEvent.click(opcao("ler")); clicar("retro-2027-agora-nao"); await passar(20);
+    fireEvent.click(opcao("ler")); await agoraNao();
     expect(opcoes()).toHaveLength(0);
     tecla("ArrowLeft"); await passar(20);
     clicar("retro-montar"); await passar(20);
@@ -636,13 +646,13 @@ describe("6. a meu2027", () => {
   it("o texto do botão vem do motor, quando ele manda", async () => {
     vi.spyOn(motor, "desejos").mockReturnValue([{ id: "unha", rotulo: "Unha", rota: "/beleza", comeco: "Marcar a unha" }]);
     await chegar();
-    fireEvent.click(opcao("unha")); clicar("retro-2027-agora-nao"); await passar(20);
+    fireEvent.click(opcao("unha")); await agoraNao();
     expect(screen.getByTestId("retro-comecar").textContent).toBe("Marcar a unha ");
   });
   it("sem escolha com módulo (ou módulo que este app não tem): Registrar algo hoje, no módulo que ela mais usa", async () => {
     vi.spyOn(motor, "desejos").mockReturnValue([{ id: "a", rotulo: "a", rota: null }, { id: "b", rotulo: "b", rota: "/modulo-de-2028" }]);
     const r = await chegar();
-    fireEvent.click(opcao("a")); fireEvent.click(opcao("b")); clicar("retro-2027-agora-nao"); await passar(20);
+    fireEvent.click(opcao("a")); fireEvent.click(opcao("b")); await agoraNao();
     expect(screen.queryByTestId("retro-comecar")).toBeNull();
     clicar("retro-proximo-passo"); await passar(400);
     expect(r.onProximoPasso).toHaveBeenCalledWith("/rotina");

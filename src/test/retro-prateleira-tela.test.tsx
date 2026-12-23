@@ -103,10 +103,11 @@ const tocar = (x = 300) => { dedo("pointerdown", x); dedo("pointerup", x); };
 const tecla = (key: string) => fireEvent.keyDown(window, { key });
 const irAte = async (id: string) => { for (let i = 0; i < 12 && telaAtual() !== id; i++) { tecla("ArrowRight"); await passar(20); } expect(telaAtual()).toBe(id); };
 const clicar = (testid: string) => fireEvent.click(screen.getByTestId(testid));
-/** o que o motor recebeu no último quadro */
+/** o que o motor recebeu no último quadro da tela (o canvas de 1 ponto é a conta adiantada da próxima, que ninguém vê) */
 let desenhar: ReturnType<typeof vi.spyOn>;
-const quadro = (): Quadro => desenhar.mock.calls.at(-1)![2] as Quadro;
-const quadrosEm = async (ms: number) => { const antes = desenhar.mock.calls.length; await passar(ms); return desenhar.mock.calls.length - antes; };
+const desenhos = (vista = true) => desenhar.mock.calls.filter(([c]) => (c as CanvasRenderingContext2D).canvas.width > 1 === vista);
+const quadro = (): Quadro => desenhos().at(-1)![2] as Quadro;
+const quadrosEm = async (ms: number) => { const antes = desenhos().length; await passar(ms); return desenhos().length - antes; };
 const noFundo = (sim: boolean) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (sim ? "hidden" : "visible") });
   act(() => { document.dispatchEvent(new Event("visibilitychange")); });
@@ -247,6 +248,21 @@ describe("2. o relógio", () => {
     const antes = barra();
     expect(await quadrosEm(1000)).toBe(0);
     expect(barra()).not.toBe(antes);
+  });
+  it("parada, faz uma vez só a conta da próxima, fora da tela; se a próxima não desenha, esta continua de pé", async () => {
+    const adiantadas = () => desenhos(false).map((c) => (c[2] as Quadro).tela);
+    await abrir();
+    await irAte("financas");
+    expect(adiantadas()).toEqual([]); // com a tela mexendo, nada a mais
+    await passar(1000);
+    expect(adiantadas()).toEqual(["habito"]);
+    expect(desenhos(false)[0][2]).toMatchObject({ largura: quadro().largura, altura: quadro().altura, topoSeguro: quadro().topoSeguro });
+    tecla("ArrowRight");
+    await passar(30);
+    expect([telaAtual(), quadro().baseSegura]).toEqual(["habito", (desenhos(false)[0][2] as Quadro).baseSegura]); // a mesma medida: a conta serve
+    desenhar.mockImplementation((...a: unknown[]) => { if ((a[0] as CanvasRenderingContext2D).canvas.width === 1) throw new Error("quebrou"); return { emRepouso: (a[2] as Quadro).ms > 600 }; });
+    await passar(1000);
+    expect([telaAtual(), adiantadas(), screen.queryByTestId("hoje")]).toEqual(["habito", ["habito", "treino"], null]);
   });
   it("segurar pausa (e conta), soltar continua do mesmo instante", async () => {
     await abrir();

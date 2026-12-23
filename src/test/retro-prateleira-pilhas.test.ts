@@ -41,7 +41,7 @@ const mes = (o: object) => ({ ano: 2026, mesIdx: 11, mes: "dezembro", diasNoMes:
 const dados = (o: object, ano: object | null = null) => ({ nome: "Ana", mes: mes(o), ano }) as unknown as DadosDaPrateleira;
 const comGasto = (categoria: string, vezes: number, o: object = {}) => dados({ financas: { lancamentos: vezes, gastos: vezes, entradas: 0, dias: serie(9), fechouNoAzul: false, pctQueSobrou: null, mesesSeguidosNoAzul: null }, campea: { categoria, vezes }, categorias: [{ categoria, vezes }], ...o });
 
-const FORMATOS = { tela: { largura: 390, altura: 844, topoSeguro: 96, baseSegura: 96 }, story: { largura: 360, altura: 640, topoSeguro: 84, baseSegura: 90 } } as const;
+const FORMATOS = { tela: { largura: 390, altura: 844, topoSeguro: 96, baseSegura: 96 }, story: { largura: 360, altura: 640, topoSeguro: 84, baseSegura: 90 }, feed: { largura: 360, altura: 450, topoSeguro: 28, baseSegura: 40 } } as const;
 async function pinta(d: DadosDaPrateleira, tela: string, formato: keyof typeof FORMATOS = "tela", ms = 60_000, estado = {}) {
   await preparar([tela], d);
   const p = papel();
@@ -58,11 +58,12 @@ const coluna = (p: Peca, i: number): [number, number] | null => {
 function baseNoAr(ps: Peca[], k: number, tabua: number): number {
   const p = ps[k], cols = serie(16).map((i) => coluna(p, i - 1)), fundo = Math.max(...cols.map((c) => c?.[1] ?? -Infinity));
   if (fundo >= tabua - 8) return 0; // de pé na tábua (o miúdo da frente pousa um tico mais baixo que os outros)
+  const cede = p.h * (/^livro\d/.test(p.nome) ? 0.2 : 0.1); // o livro deitado afunda 18% no de baixo, de propósito
   const pes = cols.map((c, i) => ({ c, x: p.x + (p.w * (i + 0.5)) / 16 })).filter(({ c }) => c && c[1] >= fundo - p.h * 0.1);
   const seguro = ({ c, x }: { c: [number, number] | null; x: number }) => ps.some((q, j) => {
     if (j === k || x < q.x || x >= q.x + q.w) return false;
     const dele = coluna(q, Math.floor(((x - q.x) / q.w) * 16));
-    return !!dele && c![1] >= dele[0] - 3 && (j > k ? c![1] <= dele[1] + 3 : c![1] <= dele[0] + p.h * 0.1);
+    return !!dele && c![1] >= dele[0] - 3 && (j > k ? c![1] <= dele[1] + 3 : c![1] <= dele[0] + cede);
   });
   return pes.filter((pe) => !seguro(pe)).length / pes.length;
 }
@@ -86,7 +87,7 @@ describe("a pilha", () => {
     const erros: string[] = [];
     const confere = async (d: DadosDaPrateleira, tela: string, n: number, nome: string, grandes: string[] = []) => {
       expect(textos(d, tela, {}).linha, nome).toMatch(new RegExp(`(^|\\D)${n} `));
-      for (const f of ["tela", "story"] as const) {
+      for (const f of ["tela", "story", "feed"] as const) {
         const { pecas } = await pinta(d, tela, f), chao = Math.max(...pecas.map((p) => p.y + p.h));
         const doFundo = pecas.slice(0, grandes.length).map((p) => p.nome), miudos = pecas.slice(grandes.length);
         if (doFundo.join() !== grandes.join() || miudos.length !== n) erros.push(`${nome} ${n} ${f}: ${miudos.length} objetos (fundo ${doFundo})`);
@@ -96,6 +97,16 @@ describe("a pilha", () => {
     for (const n of [4, 5, 6, 8, 11, 13, 15]) {
       for (const c of CATEGORIAS) await confere(comGasto(c, n), "campea", n, c, GRANDES[c]);
       for (const [tela, o] of TELAS) await confere(dados(o(n)), tela, n, tela);
+    }
+    expect(erros).toEqual([]);
+  });
+  it("livros: um por livro terminado (até 7), e os de cima sempre em cima de alguém", async () => {
+    const erros: string[] = [];
+    for (const n of serie(7)) for (const f of ["tela", "story", "feed"] as const) {
+      const livros = serie(n).map((i) => ({ titulo: `Livro ${i}`, dia: i }));
+      const pecas = (await pinta(dados({ leitura: { livros } }), "leitura", f)).pecas.filter((p) => p.nome.startsWith("livro")), chao = Math.max(...pecas.map((p) => p.y + p.h));
+      if (pecas.length !== n) erros.push(`${n} ${f}: ${pecas.length} livros`);
+      pecas.forEach((p, k) => { const ar = baseNoAr(pecas, k, chao); if (ar > 0.34) erros.push(`${n} ${f}: ${p.nome} com ${Math.round(ar * 100)}% no ar`); });
     }
     expect(erros).toEqual([]);
   });

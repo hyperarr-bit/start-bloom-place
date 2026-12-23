@@ -67,6 +67,8 @@ export class Projetor {
   private esperou = 0;
   private batidas: number[] = [];
   private vibrouEm = 0;
+  /** a tela que já foi calculada adiantada */
+  private adiantada = "";
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly barras: HTMLElement, private cena: Cena, private readonly avisos: Avisos) {
     this.id = cena.telas[0].id;
@@ -79,6 +81,7 @@ export class Projetor {
   /** Mudou o roteiro, o tamanho da tela, uma escolha da pessoa ou o motor: redesenha já, na mesma tela e no mesmo instante. */
   mudar(cena: Cena): void {
     this.cena = cena;
+    this.adiantada = "";
     const k = cena.telas.findIndex((t) => t.id === this.id);
     if (k >= 0) this.k = k;
     else {
@@ -151,7 +154,10 @@ export class Projetor {
     }
     if (agora - this.vibrouEm >= VIBRACAO_MINIMA_MS && this.batidas.some((b) => b > antes && b <= this.ms)) { this.vibrouEm = agora; vibrar(); }
     if (this.horaDePassar()) this.irPara(this.k + 1, "auto");
-    else this.pintar();
+    else {
+      this.pintar();
+      if (this.repouso) this.adiantar();
+    }
     if (!this.raf && !this.parado && !this.podeDormir()) this.pedir();
   };
 
@@ -161,6 +167,24 @@ export class Projetor {
   private horaDePassar(): boolean {
     if (this.espera() || !this.acabou()) return false;
     return !(this.k === 0 && this.cena.chegando && this.ms < ESPERA_DOS_DADOS_MS);
+  }
+  /**
+   * A conta de onde cada objeto da pilha pousa é pesada (até 0,2 s num Android fraco), e o motor guarda o resultado. Com a
+   * tela de agora já parada, desenha a próxima num canvas de 1 ponto: quando a pessoa tocar, a conta está feita.
+   */
+  private adiantar(): void {
+    const { motor, dados, estado, telas, geo } = this.cena, k = this.k + 1, t = telas[k];
+    if (!t || this.adiantada === t.id) return;
+    this.adiantada = t.id;
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 1;
+      const ctx = c.getContext("2d");
+      if (ctx) motor.desenhar(ctx, dados, {
+        tela: t.id, ms: 0, largura: geo.coluna, altura: geo.altura, topoSeguro: geo.topoSeguro,
+        baseSegura: baseSeguraDaTela(geo, peDaTela(telas, k)), formato: "tela", estado,
+      });
+    } catch { /* se a próxima não desenha, quem avisa é a vez dela */ }
   }
   private podeDormir(): boolean { return this.espera() && this.repouso && this.acabou(); }
 

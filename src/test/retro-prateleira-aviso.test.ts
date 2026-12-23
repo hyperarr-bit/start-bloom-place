@@ -18,7 +18,7 @@ vi.mock("@capacitor/local-notifications", () => ({
 }));
 vi.mock("@/lib/native-shell", async (orig) => ({ ...(await orig<typeof import("@/lib/native-shell")>()), isNativeShell: () => true, isAndroid: () => true, isIOS: () => false }));
 
-import { _zerarPrateleiraRemota, registrarPrateleiraRemota } from "@/components/compartilhar/prateleira/chave";
+import { _zerarPrateleiraRemota, CHAVE_ULTIMA_PRATELEIRA, registrarPrateleiraRemota } from "@/components/compartilhar/prateleira/chave";
 import { agendarContas, agendarRetrospectiva } from "@/lib/notificacoes";
 
 const loja = (v: "on" | "off") => registrarPrateleiraRemota({ current: { metadata: { retro_prateleira: v } }, all: {} });
@@ -28,7 +28,8 @@ const DE_SEMPRE = (mes: string) => [`Sua retrospectiva de ${mes} tá pronta 🎁
 const CROCHE = (mes: string) => [`Seu ${mes} virou crochê 🧶`, "Vem ver o que coube na sua prateleira."];
 
 beforeEach(() => {
-  localStorage.clear(); _zerarPrateleiraRemota();
+  // cada teste parte da volta atrás (a loja já tinha mandado "off" pra este aparelho) e liga quando precisa
+  localStorage.clear(); _zerarPrateleiraRemota(); localStorage.setItem(CHAVE_ULTIMA_PRATELEIRA, "off");
   ln.permissao = "granted"; ln.pendentes = [];
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 28, 20));
@@ -36,6 +37,12 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("o texto do aviso da retrospectiva", () => {
+  it("app novo, a loja nunca falou da chave: já é o do crochê, e o de dezembro em 31/12 às 10h", async () => {
+    localStorage.clear();
+    expect(await agendarRetrospectiva()).toBe(3);
+    expect(textos()).toEqual([CROCHE("dezembro"), CROCHE("janeiro"), CROCHE("fevereiro")]);
+    expect(daRetro()[0].schedule.at).toEqual(new Date(2026, 11, 31, 10));
+  });
   it("chave desligada: o de sempre, nos 3 meses", async () => {
     expect(await agendarRetrospectiva()).toBe(3);
     expect(textos()).toEqual([DE_SEMPRE("Dezembro"), DE_SEMPRE("Janeiro"), DE_SEMPRE("Fevereiro")]);

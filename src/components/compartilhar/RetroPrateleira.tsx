@@ -22,7 +22,7 @@ import type { DadosDaPrateleira, EstadoDaPrateleira, MesDaPrateleira } from "./p
 import { capitalizar, nomeDoMes } from "./textos";
 
 /**
- * A RETROSPECTIVA PRATELEIRA NA TELA (22/12, atrás da chave de prateleira/chave.ts — DESLIGADA).
+ * A RETROSPECTIVA PRATELEIRA NA TELA (22/12, atrás da chave de prateleira/chave.ts, ligada em 23/12).
  *
  * Um objeto animado por tela, desenhado num canvas só pelo motor (prateleira/contrato.ts; o embutido ou um mais novo que
  * veio do site, prateleira/carregar-motor.ts). Aqui mora o resto:
@@ -30,7 +30,8 @@ import { capitalizar, nomeDoMes } from "./textos";
  *    setas e Esc no computador;
  *  · as barrinhas, o X e os botões, em HTML por cima, fora da área do motor em qualquer tela (prateleira/casca.ts);
  *  · o RESUMO é a chegada: não passa sozinho, e tem à vista Salvar e Postar do mesmo tamanho, o interruptor "Mostrar
- *    valores em R$" (desligado, vale só nesta abertura) e, em dezembro, o "Montar meu 2027", menor;
+ *    valores em R$" (desligado, vale só nesta abertura) e, em dezembro, um menor pro que ainda vem: "Ver meu 2026" (quem
+ *    usou 2 meses ou mais; a do ano passa sozinha pra "meu2027") ou "Montar meu 2027";
  *  · a tela "meu2027" (só dezembro): a pessoa toca nas figuras, ou em "Sortear", e cada coisa cai na prateleira; depois,
  *    "Bora começar?";
  *  · a folha de postar (prateleira/folha.ts), que abre em qualquer tela;
@@ -546,9 +547,9 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
                   <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => void salvar("story", "resumo")} testid="retro-salvar">{salvando ? "Salvando…" : <><Download aria-hidden width={17} height={17} strokeWidth={2.2} /> Salvar</>}</Pilula>
                   <Pilula geo={geo} claro={claro} cheia disabled={salvando} onClick={() => abrirFolha("resumo")} testid="retro-postar"><Share aria-hidden width={17} height={17} strokeWidth={2.2} /> Postar</Pilula>
                 </DoisBotoes>
-                {pe.montar && (
-                  <button type="button" onClick={() => irPara(k + 1, "botao")} className="inline-flex items-center gap-1.5 rounded-full px-5 font-semibold active:scale-[.97] transition-transform" style={{ maxWidth: LARGURA_DO_PE, height: geo.botaoMenor, marginTop: geo.vao, border: 0, background: claro ? "rgba(42,40,46,.09)" : "rgba(251,244,232,.14)", color: tinta, fontSize: emLetra(15), letterSpacing: "-.01em" }} data-testid="retro-montar">
-                    <span data-cabe="" className={CABE}>Montar meu {anoQueVem}</span> <ArrowRight aria-hidden width={16} height={16} strokeWidth={2.4} />
+                {pe.segue && (
+                  <button type="button" onClick={() => irPara(k + 1, "botao")} className="inline-flex items-center gap-1.5 rounded-full px-5 font-semibold active:scale-[.97] transition-transform" style={{ maxWidth: LARGURA_DO_PE, height: geo.botaoMenor, marginTop: geo.vao, border: 0, background: claro ? "rgba(42,40,46,.09)" : "rgba(251,244,232,.14)", color: tinta, fontSize: emLetra(15), letterSpacing: "-.01em" }} data-testid={pe.segue === "ano" ? "retro-ver-ano" : "retro-montar"}>
+                    <span data-cabe="" className={CABE}>{pe.segue === "ano" ? `Ver meu ${dados.mes.ano}` : `Montar meu ${anoQueVem}`}</span> <ArrowRight aria-hidden width={16} height={16} strokeWidth={2.4} />
                   </button>
                 )}
               </>

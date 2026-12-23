@@ -1,7 +1,8 @@
 /**
- * A CHAVE DA PRATELEIRA (22/12) — a retrospectiva nova (um objeto animado por tela, ../RetroPrateleira.tsx). DESLIGADA.
+ * A CHAVE DA PRATELEIRA (22/12) — a retrospectiva nova (um objeto animado por tela, ../RetroPrateleira.tsx). LIGADA em
+ * 23/12, no app e no site (dono, 01h30: "Sim vê se tá tudo certo antes").
  *
- * Com a chave desligada nada muda: abre a retrospectiva de hoje (lib/retro-outubro.ts › retroNovaAtiva) e o código da
+ * Com a chave desligada nada muda: abre a retrospectiva de antes (lib/retro-outubro.ts › retroNovaAtiva) e o código da
  * prateleira nem é baixado. Com ela ligada, todo mês de outubro/2026 em diante abre na prateleira, a partir do dia 1º
  * do mês seguinte (a mesma data de hoje). Só dezembro abre antes: no dia 31, quando todo mundo posta a retrospectiva do ano.
  *
@@ -24,9 +25,9 @@ import { PARAM_QA_RETRO, RETRO_OUTUBRO } from "@/lib/retro-outubro";
 
 export type ModoPrateleira = "on" | "off";
 
-/** Ligar no site = trocar aqui + deploy. No app = pelo RevenueCat, sem build (ou aqui + build). */
-export const RETRO_PRATELEIRA_APP: ModoPrateleira = "off";
-export const RETRO_PRATELEIRA_WEB: ModoPrateleira = "off";
+/** Desligar no site = "off" aqui + deploy. No app = `retro_prateleira: "off"` no RevenueCat, sem build. Nos dois, na hora: `desligado: true` no versao.json. */
+export const RETRO_PRATELEIRA_APP: ModoPrateleira = "on";
+export const RETRO_PRATELEIRA_WEB: ModoPrateleira = "on";
 
 /** O dia de dezembro em que a retrospectiva dele já abre, com a prateleira ligada. */
 export const DEZEMBRO_ABRE_NO_DIA = 31;

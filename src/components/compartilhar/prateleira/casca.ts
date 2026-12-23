@@ -64,13 +64,15 @@ export function geometriaDaCasca(o: { largura: number; altura: number; seguroTop
 export type Pe =
   | { tipo: "nada" }
   | { tipo: "postar" }
-  /** a chegada: Salvar e Postar; `valores` = o interruptor "Mostrar valores em R$"; `montar` = "Montar meu 2027" */
-  | { tipo: "resumo"; valores: boolean; montar: boolean }
+  /** a chegada: Salvar e Postar; `valores` = o interruptor "Mostrar valores em R$"; `segue` = o botão menor pro que ainda vem:
+   *  "Ver meu 2026" (quem usou 2 meses ou mais) ou "Montar meu 2027". O resumo não passa sozinho: sem o botão, ninguém sabe que tem mais */
+  | { tipo: "resumo"; valores: boolean; segue: "ano" | "meu2027" | null }
   | { tipo: "escolhas" };
 
 export function peDaTela(telas: Pick<TelaDaRetro, "id" | "postavel" | "temValores">[], k: number): Pe {
   const t = telas[k];
-  if (t.id === "resumo") return { tipo: "resumo", valores: t.temValores, montar: telas[k + 1]?.id === "meu2027" };
+  const depois = telas[k + 1]?.id;
+  if (t.id === "resumo") return { tipo: "resumo", valores: t.temValores, segue: depois === "ano" || depois === "meu2027" ? depois : null };
   if (t.id === "meu2027") return { tipo: "escolhas" };
   return { tipo: t.id !== "abertura" && t.postavel ? "postar" : "nada" };
 }
@@ -85,7 +87,7 @@ export function alturaDoPe(g: Geometria, pe: Pe): number {
   switch (pe.tipo) {
     case "nada": return 0;
     case "postar": return g.botaoAltura;
-    case "resumo": return (pe.valores ? ALVO_DO_DEDO + 4 : 0) + g.botaoAltura + (pe.montar ? g.vao + g.botaoMenor : 0);
+    case "resumo": return (pe.valores ? ALVO_DO_DEDO + 4 : 0) + g.botaoAltura + (pe.segue ? g.vao + g.botaoMenor : 0);
     case "escolhas": return alturaDaGrade(g) + g.vao + g.botaoAltura + g.botaoMenor;
   }
 }

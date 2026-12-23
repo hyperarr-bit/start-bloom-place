@@ -68,7 +68,8 @@ import { criarNuvem, prepararJsdom, type Dados, type Nuvem } from "./compat-comu
 vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
 vi.setSystemTime(new Date(2026, 10, 5, 12, 0));
 const hoje = localDayKey();
-const BASE: Dados = { ...SEMENTE_COMPLETA, "core-user-name": "Ana", "core-onboarding-done": "true", "core-all-modules-celebrated": "true", "gamification-lastCheckIn": hoje };
+const BASE: Dados = { ...SEMENTE_COMPLETA, "core-user-name": "Ana", "core-onboarding-done": "true", "core-all-modules-celebrated": "true", "gamification-lastCheckIn": hoje,
+  "retro-home-dispensada": "2026-10" }; // 23/12: o cartão em crochê, enquanto está na Home, segura o convite (home-escolha.test); aqui ele já foi fechado
 const Arvore = ({ n }: { n: Nuvem }) => (
   <ThemeProvider><MemoryRouter initialEntries={["/home"]}><n.Provedor><OrigemDaContaNaSessao />
     <Routes><Route path="/home" element={<HomePage />} /><Route path="/retrospectiva" element={null} /></Routes>

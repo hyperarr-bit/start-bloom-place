@@ -44,8 +44,9 @@ vi.mock("@/components/compartilhar/prateleira/folha", () => ({
 
 import RetroPrateleira from "@/components/compartilhar/RetroPrateleira";
 import { _esquecerMotor } from "@/components/compartilhar/prateleira/carregar-motor";
-import { alturaDaGrade, alturaDoBora, alturaDoPe, baseDoPe, baseSeguraDaTela, CHAVE_2027, destinoDoProximoPasso, geometriaDaCasca, type Pe } from "@/components/compartilhar/prateleira/casca";
-import type { PropsDaFolha, Quadro } from "@/components/compartilhar/prateleira/contrato";
+import { alturaDaGrade, alturaDoBora, alturaDoPe, baseDoPe, baseSeguraDaTela, CHAVE_2027, destinoDoProximoPasso, geometriaDaCasca, peDaTela, type Pe } from "@/components/compartilhar/prateleira/casca";
+import type { PropsDaFolha, Quadro, TelaDaRetro } from "@/components/compartilhar/prateleira/contrato";
+import * as motorDeVerdade from "@/components/compartilhar/prateleira/motor/index.js";
 import { ESPERA_DAS_IMAGENS_MS, ESPERA_DOS_DADOS_MS } from "@/components/compartilhar/prateleira/projetor";
 import type { DadosDaPrateleira, MesDaPrateleira } from "@/components/compartilhar/prateleira/tipos";
 import { ligarCanvasDeMentira } from "./helpers/canvas-de-mentira";
@@ -405,6 +406,30 @@ describe("4. o pé de cada tela", () => {
     await irAte("resumo");
     expect([!!screen.queryByTestId("retro-montar"), !!screen.queryByTestId("retro-valores")]).toEqual([true, false]);
   });
+  it("quem tem o ano: o resumo não passa sozinho e mostra Ver meu 2026; a do ano passa sozinha pra meu2027", async () => {
+    await abrir({ ...CHEIA, ano: { ano: 2026, diasComRegistro: 40, meses: [10, 11].map((mesIdx) => ({ mesIdx, mes: mesIdx === 10 ? "novembro" : "dezembro", diasComRegistro: 20, dados: mes({ mesIdx }) })) } });
+    await irAte("resumo");
+    await passar(12000);
+    expect(telaAtual()).toBe("resumo");
+    expect(screen.queryByTestId("retro-montar")).toBeNull();
+    const verAno = screen.getByTestId("retro-ver-ano");
+    expect(verAno.textContent).toContain("Ver meu 2026");
+    expect(parseInt(verAno.style.height)).toBeLessThan(parseInt(screen.getByTestId("retro-salvar").style.height));
+    clicar("retro-ver-ano"); await passar(20);
+    expect(telaAtual()).toBe("ano");
+    expect(de("wrapped_tela").at(-1)).toMatchObject({ id: "ano", como: "botao" });
+    expect(screen.getByTestId("retro-postar").textContent).toContain("Postar");
+    await passar(6000);
+    expect(telaAtual()).toBe("meu2027");
+  });
+  it("o motor de verdade: depois do resumo, tudo que ainda vem tem botão pra chegar", () => {
+    const com = (ano: boolean, o: Partial<MesDaPrateleira> = {}): DadosDaPrateleira => ({ ...pessoa(o), ano: ano ? { ano: 2026, diasComRegistro: 40, meses: [{ mesIdx: 10, mes: "novembro", diasComRegistro: 20, dados: mes({ mesIdx: 10 }) }, { mesIdx: 11, mes: "dezembro", diasComRegistro: 20, dados: mes() }] } : null });
+    const segue = (d: DadosDaPrateleira) => { const r = motorDeVerdade.roteiro(d, {}) as TelaDaRetro[], k = r.findIndex((t) => t.id === "resumo"), pe = peDaTela(r, k); return [r.slice(k + 1).map((t) => t.id), pe.tipo === "resumo" ? pe.segue : "?"]; };
+    expect(segue(com(true))).toEqual([["ano", "meu2027"], "ano"]);
+    expect(segue(com(false))).toEqual([["meu2027"], "meu2027"]);
+    expect(segue(com(true, { poucoUso: true }))).toEqual([["ano", "meu2027"], "ano"]);
+    expect(segue(com(false, { mesIdx: 10, mes: "novembro" }))).toEqual([[], null]);
+  });
   it("Mostrar valores em R$: nasce desligado, vale na hora, e uma abertura nova nasce desligada de novo", async () => {
     await abrir();
     await irAte("resumo");
@@ -682,7 +707,7 @@ describe("9. a casca: nada cobre nada", () => {
   const TELAS: [number, number, number, number][] = [
     [320, 568, 0, 0], [360, 640, 24, 0], [360, 740, 32, 48], [375, 667, 20, 0], [390, 844, 47, 34], [393, 852, 59, 34], [412, 915, 36, 24], [430, 932, 59, 34], [768, 1024, 24, 20], [820, 1180, 24, 20], [1024, 768, 24, 20], [1440, 900, 0, 0],
   ];
-  const PES: Pe[] = [{ tipo: "nada" }, { tipo: "postar" }, { tipo: "resumo", valores: true, montar: true }, { tipo: "resumo", valores: false, montar: false }, { tipo: "escolhas" }];
+  const PES: Pe[] = [{ tipo: "nada" }, { tipo: "postar" }, { tipo: "resumo", valores: true, segue: "meu2027" }, { tipo: "resumo", valores: true, segue: "ano" }, { tipo: "resumo", valores: false, segue: null }, { tipo: "escolhas" }];
   for (const [largura, altura, seguroTopo, seguroBase] of TELAS) it(`${largura} × ${altura}`, () => {
     const g = geometriaDaCasca({ largura, altura, seguroTopo, seguroBase });
     // no alto: as barras abaixo do relógio, e a frase abaixo delas

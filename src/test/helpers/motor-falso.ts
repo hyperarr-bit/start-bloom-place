@@ -38,7 +38,7 @@ export const motor: MotorDaPrateleira = {
   sortear: ({ fora }) => DESEJOS.map((d) => d.id).filter((id) => !fora.includes(id)).slice(0, 3),
   roteiro(d): TelaDaRetro[] {
     const dezembro = d.mes.mesIdx === 11;
-    const ids = ["abertura", ...idsDaPessoa(d), ...(d.ano && !d.mes.poucoUso ? ["ano"] : []), "resumo", ...(dezembro ? ["meu2027"] : [])];
+    const ids = ["abertura", ...idsDaPessoa(d), "resumo", ...(d.ano ? ["ano"] : []), ...(dezembro ? ["meu2027"] : [])]; // a ordem do de verdade: o mês, o ano, o que vem
     return ids.map((id) => ({
       id,
       duracaoMs: id === "abertura" ? 1800 : id === "resumo" ? 5500 : 4500,

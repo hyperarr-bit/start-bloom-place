@@ -1,6 +1,6 @@
 /**
  * A CHAVE DA PRATELEIRA (22/12) — quem decide se a retrospectiva nova abre (compartilhar/prateleira/chave.ts).
- *  1. desligada no código, no app e no site; a data e o primeiro mês valem mesmo ligada;
+ *  1. ligada no código desde 23/12, no app e no site; a data e o primeiro mês valem mesmo ligada;
  *  2. RevenueCat: liga e desliga sem build, a `current` vence, valor estranho não liga;
  *  3. o último valor fica no aparelho: quem abre pela notificação chega antes de a loja responder;
  *  4. o link de QA (`?retro=`), só no navegador;
@@ -30,15 +30,24 @@ const JAN = new Date(2027, 0, 1, 10);
 beforeEach(() => { nativo.v = false; localStorage.clear(); _zerarPrateleiraRemota(); _zerarRetroOutubroRemoto(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-describe("1. desligada até alguém ligar", () => {
-  it("as duas constantes estão off, no app e no site", () => {
-    expect(RETRO_PRATELEIRA_APP).toBe("off");
-    expect(RETRO_PRATELEIRA_WEB).toBe("off");
-    expect(prateleiraLigada()).toBe(false);
-    expect(retroPrateleiraAtiva(2026, 11, JAN)).toBe(false);
-    nativo.v = true;
-    expect(prateleiraLigada()).toBe(false);
-    expect(retroPrateleiraAtiva(2026, 11, JAN)).toBe(false);
+describe("1. ligada no código (23/12)", () => {
+  it("as duas constantes estão on, no app e no site, sem a loja responder", () => {
+    expect(RETRO_PRATELEIRA_APP).toBe("on");
+    expect(RETRO_PRATELEIRA_WEB).toBe("on");
+    for (const noApp of [false, true]) {
+      nativo.v = noApp;
+      expect(prateleiraLigada()).toBe(true);
+      expect(retroPrateleiraAtiva(2026, 11, JAN)).toBe(true);
+    }
+  });
+  it("a volta atrás: `off` na loja desliga, no app e no site, e vale também na próxima abertura", () => {
+    for (const noApp of [false, true]) {
+      localStorage.clear(); _zerarPrateleiraRemota(); nativo.v = noApp;
+      registrarPrateleiraRemota(com("off"));
+      expect(retroPrateleiraAtiva(2026, 11, JAN)).toBe(false);
+      reabrirOApp();
+      expect(retroPrateleiraAtiva(2026, 11, JAN)).toBe(false);
+    }
   });
   it("ligada: só com o mês acabado, e só de outubro/2026 em diante", () => {
     registrarPrateleiraRemota(com("on"));
@@ -88,27 +97,27 @@ describe("3. a última resposta fica no aparelho", () => {
     reabrirOApp();
     expect(prateleiraLigada()).toBe(false);
   });
-  it("a chave some do RevenueCat: esquece o guardado, ninguém fica ligado pra sempre", () => {
-    registrarPrateleiraRemota(com("on"));
+  it("a chave some do RevenueCat: esquece o guardado e volta a valer a do código, ninguém fica desligado pra sempre", () => {
+    registrarPrateleiraRemota(com("off"));
     registrarPrateleiraRemota({ current: { metadata: { outra_chave: "x" } }, all: {} });
-    expect(prateleiraLigada()).toBe(false);
+    expect(prateleiraLigada()).toBe(true);
     reabrirOApp();
     expect(localStorage.getItem(CHAVE_ULTIMA_PRATELEIRA)).toBeNull();
-    expect(prateleiraLigada()).toBe(false);
+    expect(prateleiraLigada()).toBe(true);
   });
   it("resposta sem nenhuma offering (loja fora do ar) não apaga nada", () => {
-    registrarPrateleiraRemota(com("on"));
+    registrarPrateleiraRemota(com("off"));
     reabrirOApp();
     for (const vazia of [null, undefined, {}, { current: null, all: {} }]) registrarPrateleiraRemota(vazia);
-    expect(prateleiraLigada()).toBe(true);
+    expect(prateleiraLigada()).toBe(false);
   });
   it("aparelho sem armazenamento: vale a resposta desta abertura, sem quebrar", () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("cheio"); });
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("bloqueado"); });
-    registrarPrateleiraRemota(com("on"));
-    expect(prateleiraLigada()).toBe(true);
-    reabrirOApp();
+    registrarPrateleiraRemota(com("off"));
     expect(prateleiraLigada()).toBe(false);
+    reabrirOApp();
+    expect(prateleiraLigada()).toBe(true);
   });
 });
 
@@ -144,22 +153,25 @@ describe("4. o link de QA, só no navegador", () => {
     nativo.v = true;
     guardarForcaPrateleira("?retro=prateleira");
     expect(localStorage.getItem(CHAVE_FORCA_PRATELEIRA)).toBeNull();
-    localStorage.setItem(CHAVE_FORCA_PRATELEIRA, "on");
+    localStorage.setItem(CHAVE_FORCA_PRATELEIRA, "off");
     expect(forcaPrateleira()).toBeNull();
+    expect(prateleiraLigada()).toBe(true);
+    localStorage.setItem(CHAVE_FORCA_PRATELEIRA, "on");
+    registrarPrateleiraRemota(com("off"));
     expect(prateleiraLigada()).toBe(false);
   });
 });
 
 describe("5. o revenuecat.ts de verdade registra a chave", () => {
-  it("app abriu, a loja respondeu com retro_prateleira on: ligada, e guardada pra próxima abertura", async () => {
+  it("app abriu, a loja respondeu com retro_prateleira off: desligada, e guardada pra próxima abertura", async () => {
     nativo.v = true;
     vi.stubEnv("VITE_REVENUECAT_ANDROID_KEY", "goog_teste");
     vi.stubEnv("VITE_REVENUECAT_IOS_KEY", "appl_teste");
-    loja.offerings = com("on");
+    loja.offerings = com("off");
     const { initRevenueCat } = await import("@/lib/revenuecat");
-    expect(prateleiraLigada()).toBe(false);
-    await initRevenueCat();
     expect(prateleiraLigada()).toBe(true);
-    expect(localStorage.getItem(CHAVE_ULTIMA_PRATELEIRA)).toBe("on");
+    await initRevenueCat();
+    expect(prateleiraLigada()).toBe(false);
+    expect(localStorage.getItem(CHAVE_ULTIMA_PRATELEIRA)).toBe("off");
   });
 });

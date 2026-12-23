@@ -80,7 +80,8 @@ describe("14/10: fechar o app com a festa aberta não a repete", () => {
     const primeira = montar(store);
     await screen.findByTestId("momento-popup", {}, { timeout: 3000 });
     expect(vistas(store)).not.toContain("first-expense"); // ainda não tocou em Continuar
-    expect(lerFestasMostradas("u1")).toContain("first-expense");
+    // a gravação no aparelho é um efeito logo depois do popup entrar: na suíte cheia ele cai um instante depois do findBy
+    await waitFor(() => expect(lerFestasMostradas("u1")).toContain("first-expense"), { timeout: 4000 });
     primeira.unmount(); // "fechou o app"
     eventos.length = 0;
     montar(store); // reabriu (mesma conta, mesmo aparelho)

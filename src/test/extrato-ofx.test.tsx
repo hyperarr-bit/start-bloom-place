@@ -97,6 +97,15 @@ describe("CSV do banco: a coluna certa vira o nome do gasto", () => {
     expect(ler(...antes, ...linhas)).toEqual(certo);
     expect(ler(...linhas)).toEqual(certo);
     expect(ler("Data Lançamento;Valor;Saldo", "20/12/2026;-25,90;10,00")).toEqual([{ ...certo[0], description: "Lançamento" }]);
+    // um resumo com data e valor em cima não é o cabeçalho
+    expect(ler("Extrato", "Saldo na data 19/12/2026;Valor 1.234,56;Doc 987", ...linhas)).toEqual(certo);
+  });
+  it("Descrição vazia: vale o Histórico daquela linha", () => {
+    expect(ler("Data;Histórico;Descrição;Valor", "20/12/2026;Supermercado Dia;;-25,90", "21/12/2026;Compra;Padaria;-8,00").map((t) => t.description)).toEqual(["Supermercado Dia", "Padaria"]);
+  });
+  it("o CSV que o próprio app exporta segue no aviso (os gastos dele são positivos e virariam receita)", () => {
+    expect(ler("DESPESAS", "Tipo;Descrição;Categoria;Valor;Data;Forma de pagamento", "Fixa;Aluguel;Casa;1200,00;05/12/2026;Pix")).toEqual([]);
+    expect(ler("RECEITAS", "Descrição;Valor;Data", "Salário;3000,00;05/12/2026", "DESPESAS", "Tipo;Descrição;Categoria;Valor;Data", "Fixa;Aluguel;Casa;1200,00;05/12/2026")).toEqual([]);
   });
   it("o que já lia certo continua: fatura do Nubank, e só o Identificador quando não há outro nome", () => {
     expect(ler("date,title,amount", "2026-12-20,Ifood,45.90")).toEqual([{ date: "2026-12-20", description: "Ifood", amount: 45.9 }]);

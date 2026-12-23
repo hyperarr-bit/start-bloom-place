@@ -52,7 +52,7 @@ const TINTA = "#2A282E", CREME = "#FBF4E8", FIO = "#D42A80";
 const FECHA_MS = 220;
 /** o botão que nasce no lugar do que ela acabou de apertar só vale depois disto: antes, é o 2º toque de quem apertou duas vezes */
 const TOQUE_REPETIDO_MS = 800;
-/** o X da folha de postar fica em cima do X da retrospectiva: o 2º toque nele não pode fechar tudo */
+/** o X da folha de postar fica em cima do X da retrospectiva: o 2º toque nele não pode fechar tudo, nem passar de tela */
 const DEPOIS_DA_FOLHA_MS = 500;
 /** com o store ainda carregando e nenhum dado do mês: depois disto, a de hoje */
 const DESISTE_MS = 8000;
@@ -403,6 +403,7 @@ function Palco({ dados, motor, chegando, conta, onClose, onProximoPasso, onQuebr
     if (dy > 90 && dy > Math.abs(dx) * 1.5) { fechar("deslizou"); return; }
     // segurou (já pausou) ou arrastou: não é toque
     if (g.segurou || performance.now() - g.t >= LIMITE_DO_TOQUE_MS || Math.hypot(dx, dy) > 24) return;
+    if (performance.now() - folhaFechouEm.current < DEPOIS_DA_FOLHA_MS) return;
     const caixa = e.currentTarget.getBoundingClientRect();
     const xRelativo = caixa.width > 0 ? (g.x - caixa.left) / caixa.width : 1;
     const voltando = xRelativo < (escolhendo ? ZONA_DE_VOLTAR_NA_ESCOLHA : ZONA_DE_VOLTAR);

@@ -543,9 +543,9 @@ describe("5. salvar e postar", () => {
     await irAte("habito");
     await passar(400); clicar("retro-postar"); await passar(50);
     act(() => (folha.props as unknown as PropsDaFolha).onFechar()); await passar(100);
-    clicar("retro-fechar"); await passar(350);
+    clicar("retro-fechar"); tocar(370); await passar(350); // no X, ou logo abaixo dele: nem fecha nem passa de tela
     expect(screen.queryByTestId("folha")).toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
+    expect([telaAtual(), (onClose as ReturnType<typeof vi.fn>).mock.calls.length]).toEqual(["habito", 0]);
     await passar(100); clicar("retro-fechar"); await passar(400);
     expect(onClose).toHaveBeenCalledTimes(1);
   });

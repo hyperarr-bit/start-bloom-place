@@ -81,14 +81,17 @@ const splitCSVLine = (line: string, sep: string): string[] => {
  */
 export const parseCSV = (text: string): ParsedTx[] => {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return [];
+  // o CSV que o próprio app exporta não é extrato: lá os gastos são positivos e virariam receita
+  if (lines.length < 2 || /^(RECEITAS|DESPESAS)$/.test(lines[0].trim())) return [];
   let sep = ",", header: string[] = [], dateCol = -1, amountCol = -1, cabecalho = 0;
   const findCol = (...names: string[]) =>
     header.findIndex((h) => names.some((n) => h.includes(n)));
 
-  // (23/12) tem banco que escreve conta, período e saldo antes: o cabeçalho é a 1ª linha que tem data E valor
+  // (23/12) tem banco que escreve conta, período e saldo antes: o cabeçalho é a 1ª linha que tem data E valor (e, depois da
+  // primeira, sem número nenhum: com número é resumo, não cabeçalho)
   for (; cabecalho < Math.min(lines.length - 1, 20); cabecalho++) {
     const l = lines[cabecalho];
+    if (cabecalho > 0 && /\d/.test(l)) continue;
     sep = (l.match(/;/g)?.length ?? 0) >= (l.match(/,/g)?.length ?? 0) ? ";" : ",";
     header = splitCSVLine(l, sep).map((h) => h.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""));
     dateCol = findCol("data", "date", "dia");
@@ -97,10 +100,10 @@ export const parseCSV = (text: string): ParsedTx[] => {
   }
   if (dateCol < 0 || amountCol < 0 || dateCol === amountCol) return [];
   // (23/12) pela ordem dos NOMES, não das colunas: na conta do Nubank o "Identificador" (um código) vem antes da "Descrição",
-  // e "Data Lançamento" não é descrição
-  const descCol = ["descri", "histor", "title", "titulo", "estabelecimento", "memo", "lancamento", "identifica"]
+  // e "Data Lançamento" não é descrição. Vazia na linha? Vale a próxima da lista
+  const descCols = ["descri", "histor", "title", "titulo", "estabelecimento", "memo", "lancamento", "identifica"]
     .map((n) => header.findIndex((h, i) => i !== dateCol && i !== amountCol && h.includes(n)))
-    .find((i) => i >= 0) ?? -1;
+    .filter((i) => i >= 0);
 
   const out: ParsedTx[] = [];
   for (const line of lines.slice(cabecalho + 1)) {
@@ -110,7 +113,7 @@ export const parseCSV = (text: string): ParsedTx[] => {
     if (!date || amount === null || amount === 0) continue;
     out.push({
       date,
-      description: (descCol >= 0 ? cols[descCol] : "") || "Lançamento",
+      description: descCols.map((i) => cols[i]).find(Boolean) || "Lançamento",
       amount,
     });
   }

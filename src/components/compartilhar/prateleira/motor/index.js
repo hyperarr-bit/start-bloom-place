@@ -2009,7 +2009,7 @@ function grupo(ctx, g, x, y, alt, f = {}) {
   ctx.translate(x + dx, y + dy);
   ctx.scale(sx, sy);
   g.partes.forEach((p, i) =>
-    pousa(ctx, p.nome, p.x * alt, p.y * alt, p.alt * alt, { giro: p.giro || 0, contato: p.y === 0 ? lim(1 + dy / 160) : 0, sombra: i && p.nome === 'oculos' ? 0.5 : 1, alfa })
+    pousa(ctx, p.nome, p.x * alt, p.y * alt, p.alt * alt, { giro: p.giro || 0, contato: p.y === 0 ? lim(1 + dy / 30) : 0, sombra: i && p.nome === 'oculos' ? 0.5 : 1, alfa })
   );
   ctx.restore();
 }
@@ -2799,29 +2799,31 @@ export function desenhar(ctx, d, q) {
   CUTUCAO = c && q.ms >= c.ms && q.ms - c.ms < 1200 ? { x: c.x, y: c.y, u: (q.ms - c.ms) / 1000 } : null;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'medium'; // 'high' amplia com filtro cúbico: 3 a 4 vezes mais caro e a trama fica igual
-  const cena = (id, u) => {
-    M.porCima = [];
-    T[id].desenha(ctx, M, d, est, u);
-    M.porCima.forEach((f) => f());
+  const cena = (id, u, m = M) => {
+    m.porCima = [];
+    T[id].desenha(ctx, m, d, est, u);
+    m.porCima.forEach((f) => f());
   }; // o texto por último: nada que cai passa na frente dele
   const a = q.anterior && t < PASSA && T[q.anterior.tela] ? q.anterior : null;
   if (a) {
     const v = suave(t / PASSA),
-      pa = ps[a.tela] || 'rosa',
+      pa = ps[a.tela] || T[a.tela].parede(d.mes),
       corte = M.W * (1 - v),
-      metade = (x, w, dx, id, u) => {
+      Ma = a.baseSegura == null ? M : medidas({ ...q, tela: a.tela, baseSegura: a.baseSegura }),
+      sobe = M.chao - Ma.chao, // a tela que sai começa onde estava parada e a que entra vem junto: a tábua não quebra nem pula
+      metade = (x, w, dx, dy, id, u, m) => {
         ctx.save();
         ctx.beginPath();
         ctx.rect(x, 0, w, M.H);
         ctx.clip();
-        ctx.translate(dx, 0);
-        cena(id, u);
+        ctx.translate(dx, dy);
+        cena(id, u, m);
         ctx.restore();
       };
     parede(ctx, M.W, M.H, pa);
     parede(ctx, M.W, M.H, p, v);
-    metade(0, corte, -M.W * v, a.tela, a.ms / 1000);
-    metade(corte, M.W - corte, corte, q.tela, t);
+    metade(0, corte, -M.W * v, sobe * v, a.tela, a.ms / 1000, Ma);
+    metade(corte, M.W - corte, corte, sobe * (v - 1), q.tela, t, M);
   } else {
     parede(ctx, M.W, M.H, p);
     cena(q.tela, t);

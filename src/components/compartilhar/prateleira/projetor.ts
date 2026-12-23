@@ -103,7 +103,7 @@ export class Projetor {
     const { telas } = this.cena;
     const n = Math.max(0, Math.min(telas.length - 1, alvo));
     const deK = this.k, deId = this.id;
-    this.anterior = n > deK ? { tela: deId, ms: this.ms } : undefined;
+    this.anterior = n > deK ? { tela: deId, ms: this.ms, baseSegura: baseSeguraDaTela(this.cena.geo, peDaTela(telas, deK)) } : undefined;
     this.k = n;
     this.id = telas[n].id;
     this.doZero();

@@ -736,8 +736,10 @@ describe("9. a casca: nada cobre nada", () => {
   it("só ao avançar o motor sabe de onde ela veio (a passagem), e só no começo da tela", async () => {
     await abrir();
     await passar(900);
+    const { baseSegura } = quadro();
     tecla("ArrowRight"); await passar(100);
-    expect(quadro().anterior).toMatchObject({ tela: "abertura" });
+    expect(quadro().anterior).toMatchObject({ tela: "abertura", baseSegura }); // com o espaço de baixo dela, não o da que entra
+    expect(quadro().baseSegura).not.toBe(baseSegura);
     expect(quadro().anterior!.ms).toBeGreaterThan(850);
     await passar(600);
     expect(quadro().anterior).toBeUndefined();

@@ -133,6 +133,19 @@ describe("os bichos são os dela", () => {
   });
 });
 
+it("a tela que sai começa a troca de onde estava parada, mesmo com o pé da próxima mais alto", async () => {
+  const d = comGasto("mercado", 6);
+  await preparar(["campea", "resumo"], d);
+  const lugares = (tela: string, ms: number, baseSegura: number, anterior?: object) => {
+    const p = papel();
+    desenhar(p.ctx, d, { ...FORMATOS.tela, formato: "tela", estado: {}, tela, ms, baseSegura, anterior } as never);
+    return p.pecas.map((o) => [o.nome, ...[o.x, o.y, o.w, o.h].map(Math.round)]);
+  };
+  const parada = lugares("campea", 60_000, 96);
+  expect(parada).toHaveLength(6);
+  expect(lugares("resumo", 0, 330, { tela: "campea", ms: 60_000, baseSegura: 96 })).toEqual(parada);
+});
+
 it("a ordem do fim é mês, ano, 2027", () => {
   const m = mes({ treino: { diasDeTreino: 9, dias: serie(9) }, agua: { metaDeCopos: 8, diasNaMeta: 12, fracaoPorDia: serie(31).map(() => 1) } });
   const ano = { ano: 2026, diasComRegistro: 40, meses: [10, 11].map((mesIdx) => ({ mesIdx, mes: mesIdx === 10 ? "novembro" : "dezembro", diasComRegistro: 20, dados: { ...m, mesIdx } })) };

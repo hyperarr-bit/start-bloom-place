@@ -33,7 +33,7 @@ export interface Quadro {
   formato: Formato;
   estado: EstadoDaPrateleira;
   /** De onde veio, só ao AVANÇAR e só no começo da tela: serve pra passagem (fundo e tábua). Opcional pro motor. */
-  anterior?: { tela: string; ms: number };
+  anterior?: { tela: string; ms: number; baseSegura?: number };
 }
 
 /** Uma coisa que a pessoa pode querer no ano que vem (tela "meu2027"). Lista fixa do motor: o id pode ir em evento. */

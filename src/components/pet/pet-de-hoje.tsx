@@ -93,7 +93,7 @@ const EditarRotina = ({ aberta, onFechar, pet, dados }: { aberta: boolean; onFec
               {[...new Set([t.emoji, ...EMOJIS])].map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
             <input aria-label="Nome da tarefa" value={t.label} onChange={(e) => trocar(t.id, { label: e.target.value })} className={`${campoClasse} flex-1 min-w-0`} />
-            <input aria-label={`Horário de ${t.label}`} type="time" value={t.hora ?? ""} onChange={(e) => trocar(t.id, { hora: e.target.value || undefined })} className={`${campoClasse} w-[92px] shrink-0 px-2 tabular-nums`} />
+            <input aria-label={`Horário de ${t.label}`} type="time" value={t.hora ?? ""} onChange={(e) => trocar(t.id, { hora: e.target.value || undefined })} className={`${campoClasse} !w-[92px] shrink-0 !px-2 tabular-nums [&::-webkit-calendar-picker-indicator]:ml-0`} />
             <button type="button" onClick={() => setLista((l) => l.filter((x) => x.id !== t.id))} aria-label={`Tirar ${t.label}`} className="w-11 h-11 shrink-0 grid place-items-center rounded-lg text-muted-foreground hover:text-destructive">
               <Trash2 className="w-4 h-4" aria-hidden="true" />
             </button>

@@ -10,6 +10,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within, cleanup } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MemoryRouter } from "react-router-dom";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { UserDataContext, type UserDataContextType } from "@/hooks/use-user-data";
@@ -91,6 +93,31 @@ describe("formato antigo", () => {
     fireEvent.click(screen.getByTestId("aba-diario"));
     expect(screen.getByText("Passeio longo.")).toBeInTheDocument();
     expect(s.escritasDeDado()).toEqual([]);
+  });
+});
+
+/* 24/12 (chamado de cliente, Android 144): "não estão permitindo a troca de horário e nomes na rotina". O campo de hora herdava `w-full`,
+ * que no CSS final vem DEPOIS do `w-[92px]`: a hora ocupava a linha inteira, o nome ficava com 26 px e a lixeira saía da tela. */
+describe("editar a rotina", () => {
+  it("troca o nome e a hora, salva, sai e reabre com a mudança", () => {
+    const s = criarStore(ANTIGO);
+    const tela = s.montar();
+    fireEvent.click(screen.getAllByRole("button", { name: /Editar rotina/ })[0]);
+    const folha = screen.getByTestId("folha-rotina");
+    fireEvent.change(within(folha).getAllByLabelText("Nome da tarefa")[0], { target: { value: "Passeio na praça" } });
+    fireEvent.change(within(folha).getByLabelText("Horário de Passeio na praça"), { target: { value: "06:30" } });
+    fireEvent.click(within(folha).getByRole("button", { name: "Salvar rotina" }));
+    tela.unmount();
+    s.montar();
+    expect(screen.getByText("Passeio na praça")).toBeInTheDocument();
+    expect(screen.getByText("06:30")).toBeInTheDocument();
+  });
+
+  it("campo com largura própria no Pet usa `!w-`: sem isso o `w-full` de campoClasse ganha", () => {
+    for (const f of ["pet-de-hoje.tsx", "carteirinha.tsx", "PetExpenses.tsx", "ficha-do-pet.tsx", "peso-do-pet.tsx", "comeco-pronto.tsx"]) {
+      const fonte = readFileSync(resolve(__dirname, "../components/pet", f), "utf8");
+      expect(fonte.match(/\$\{campoClasse\}[^`]*\sw-(\[|\d)/g) ?? [], f).toEqual([]);
+    }
   });
 });
 

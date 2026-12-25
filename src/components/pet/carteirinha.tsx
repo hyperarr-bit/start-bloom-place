@@ -398,7 +398,7 @@ const CamposRemedio = ({
               aria-label={`Horário ${i + 1}`}
               value={h}
               onChange={(e) => setHorarios(horarios.map((x, j) => (j === i ? e.target.value : x)))}
-              className={`${campoClasse} w-[108px] tabular-nums`}
+              className={`${campoClasse} !w-[108px] tabular-nums`}
             />
             {horarios.length > 1 && (
               <button type="button" aria-label={`Tirar o horário ${h}`} onClick={() => setHorarios(horarios.filter((_, j) => j !== i))} className="w-11 h-11 grid place-items-center rounded-lg text-muted-foreground hover:text-destructive">

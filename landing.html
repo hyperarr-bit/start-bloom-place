@@ -1407,9 +1407,10 @@
       // landing.ts cria o pedido na linha "p2027" do servidor (stripe-lp27-criar, que cobra 2790 e já vendeu pela /2027) — nenhum deploy.
       // Sem o parâmetro, ou depois de NATAL_ATE (inclusive, horário de Brasília): a página de hoje, IDÊNTICA (R$ 19,90).
       // Fica na aba (sessionStorage) pra voltar do banco com o mesmo preço. Rollback: NATAL = "off". Mudar o prazo: NATAL_ATE ("AAAA-MM-DD").
+      // 26/12: os anúncios de Natal que não citam data seguem até 31/12, e a página do link deles também: a faixa, o selo e a âncora sem prazo nenhum.
       (function () {
         var NATAL = "on";
-        var NATAL_ATE = "2026-12-25";
+        var NATAL_ATE = "2026-12-31";
         if (NATAL !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3 (sem horário de verão desde 2019)
         if (!/^\d{4}-\d{2}-\d{2}$/.test(NATAL_ATE) || hoje > NATAL_ATE) return;
@@ -1444,7 +1445,7 @@
       // ANO NOVO: ?ano-novo=1 (o link do anúncio, que mostra R$ 27,90) = sempre 27,90, com a faixa de Ano Novo, sem prazo, até ANO_NOVO_ATE.
       // Ele abre ANTES da troca, em ANO_NOVO_DE (24/12: os anúncios de Ano Novo começam em 25/12, com o Natal ainda no ar, pra não ter buraco no dia
       // 26). Até PRECO_27_DE só quem veio por esse link paga 27,90; quem chega sem ele vê a página de hoje, IDÊNTICA.
-      // O ?natal=1 clicado depois de 25/12 (o anúncio também dizia R$ 27,90): 27,90 sem faixa, fora do sorteio e da conta.
+      // O ?natal=1 clicado depois de NATAL_ATE (o anúncio também dizia R$ 27,90): 27,90 sem faixa, fora do sorteio e da conta.
       // Prévia do dono: ?preco27=27 mostra o preço novo antes do dia (com &ano-novo=1, a faixa); ?preco27=19 só enquanto o termômetro existir; ?preco27=auto
       // desfaz. Fica na aba e marca a visita como forçada (fora da conta). Rollback: PRECO_27 = "off" (todo mundo a 19,90, INCLUSIVE o link de Ano
       // Novo: pausar os anúncios dele junto). Pra segurar só a troca do dia 26, empurrar PRECO_27_DE pra frente: o Ano Novo segue a 27,90.
@@ -1457,7 +1458,7 @@
         var ANO_NOVO_ATE = "2027-01-31";
         if (PRECO_27 !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var d = document.documentElement;
-        if (d.getAttribute("data-natal") === "on") return; // até 25/12 o Natal manda (já é 27,90)
+        if (d.getAttribute("data-natal") === "on") return; // até NATAL_ATE o Natal manda (já é 27,90)
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
         var q = null, f = null, ano = false;
         try { q = new URLSearchParams(location.search); f = q.get("preco27"); } catch (e0) {}
@@ -1509,7 +1510,7 @@
     <main class="lp" id="lp">
       <!-- ═════════ 1. TOPO ═════════ -->
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-bf><span class="lp-bf-1">BLACK <i>FRIDAY</i> 🤍</span><span class="lp-bf-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 19,90</b> · só hoje<b id="lp-bf-data"></b></span><script>try { document.getElementById("lp-bf-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
-      <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-natal-ate>25/12</b></span></div>
+      <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-ano-novo><span class="lp-natal-1">OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-nao-bf><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
       <!-- 30/10 (v2): a faixa sem "só hoje, DD/MM" (a data mudava sozinha todo dia = promoção eterna; risco CDC art. 37 e política da Meta). Só o que é verdade. -->
@@ -1804,13 +1805,13 @@
       <!-- ═════════ 6–8. OFERTA + PIX + DEPOIS DE PAGAR ═════════ -->
       <section class="lp-oferta" id="oferta" data-bloco="oferta">
         <div class="lp-card" id="lp-card" data-fase="oferta">
-          <div class="lp-card-faixa"><span data-so-lp="atual" data-nao-bf>Oferta especial · hoje</span><span data-so-lp="atual" data-so-bf>Black Friday 🤍 · hoje</span><span data-so-lp="atual" data-so-natal>Natal 🎄 · até <span data-natal-ate>25/12</span></span><span data-so-lp="atual" data-so-ano-novo>Oferta de Ano Novo ✨</span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
+          <div class="lp-card-faixa"><span data-so-lp="atual" data-nao-bf>Oferta especial · hoje</span><span data-so-lp="atual" data-so-bf>Black Friday 🤍 · hoje</span><span data-so-lp="atual" data-so-natal>Oferta de Natal 🎄</span><span data-so-lp="atual" data-so-ano-novo>Oferta de Ano Novo ✨</span><span data-so-lp="v2">CORE · as 16 áreas da vida</span><span class="lp-faixa-dir" data-so-oferta="ano">menos de R$ 0,08 por dia</span><span class="lp-faixa-dir" data-so-oferta="sempre" data-so-lp="atual">pagamento único</span></div>
           <!-- r1: a faixa do v2 sem "sem renovação" (repetia o "Nada é cobrado depois" 3 linhas abaixo). r2 (oferta 2): "Acesso vitalício" repetia o "Vitalício por" 3 linhas abaixo —
                a faixa diz o que o cartão não diz: "CORE · as 16 áreas da vida" (o "16" do anúncio, que o título A não tem) -->
           <div class="lp-card-corpo">
             <div class="lp-so-oferta">
               <p class="lp-ancora" data-so-lp="atual"><s>De R$ 97,90 por ano</s> Só hoje</p>
-              <p class="lp-ancora" data-so-lp="atual" data-so-natal><s>De R$ 97,90 por ano</s> Só até <span data-natal-ate>25/12</span></p>
+              <p class="lp-ancora" data-so-lp="atual" data-so-natal><s>De R$ 97,90 por ano</s> Agora</p>
               <p class="lp-ancora" data-so-lp="atual" data-so-ano-novo><s>De R$ 97,90 por ano</s> Agora</p>
               <!-- v3 (30/10): SEM âncora de preço no v2 — 2º número competindo com o 27,90, "é outro app?", e vira falsa se o teste
                    97,90 × 119,90 da 1.0.18 ligar (SINTESE.md §3). DECISÃO DO DONO: se quiser, 1 linha removível aqui, um

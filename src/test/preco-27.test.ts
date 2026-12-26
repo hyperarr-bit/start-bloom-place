@@ -38,7 +38,7 @@ describe("o HTML da troca", () => {
     for (const t of ['var PRECO_27 = "on";', 'var PRECO_27_DE = "2026-12-26";', 'var TERMOMETRO_ATE = "2027-01-04";', `var TERMOMETRO_DE_10 = ${DE_10};`, 'var ANO_NOVO_DE = "2026-12-24";', 'var ANO_NOVO_ATE = "2027-01-31";']) expect(HTML.split(t)).toHaveLength(2);
     // o dia seguinte ao fim do Natal: nenhum dia no meio volta pra 19,90
     const ate = HTML.match(/var NATAL_ATE = "([\d-]+)";/)![1];
-    expect(new Date(Date.parse(`${ate}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)).toBe("2026-12-26");
+    expect(ate >= "2026-12-25").toBe(true); // 26/12: o Natal passou a ir até 31/12 (a 27,90 também)
     const d = document.createElement("div"); d.innerHTML = corpoDe(HTML);
     const textos = [...d.querySelectorAll("[data-so-ano-novo]")].map((e) => sp(e.textContent));
     expect(textos).toEqual(["OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · paga uma vez", "Oferta de Ano Novo ✨", "De R$ 97,90 por ano Agora"]);
@@ -136,7 +136,7 @@ describe("o <head>: quem paga 27,90 e desde quando", () => {
     }
     expect(rodar("/organizar?ano-novo=0", { id: ID_27 }).attrs).toEqual({ "data-p27": "on" });
   });
-  it("o anúncio de Natal clicado depois do dia 25 (ele também diz 27,90): 27,90 sem faixa, nunca o 19,90, fora da conta; até 25/12 o Natal manda", () => {
+  it("o anúncio de Natal clicado depois do dia 25 (ele também diz 27,90): 27,90 sem faixa, nunca o 19,90, fora da conta; até NATAL_ATE o Natal manda", () => {
     for (const o of [{ url: "/organizar?natal=1&utm_campaign=natal" }, { url: "/organizar", sessao: { "lp-natal": "1" } }]) expect(rodar(o.url, { id: ID_19, sessao: o.sessao })).toMatchObject({ attrs: { "data-p27": "on" }, L: { preco_org: "2790", preco_org_termometro: false } });
     const r = rodar("/organizar?natal=1", { natal: true, id: ID_27, agora: "2026-12-25T20:00:00-03:00" });
     expect([r.attrs, r.L]).toEqual([{ "data-natal": "on" }, undefined]);
@@ -213,7 +213,7 @@ const stripeFalso = {
   confirmPayment: async (o: { clientSecret: string }) => { const x = srv.pis.get(piDoSegredo(o.clientSecret))!; x.status = "succeeded"; return { paymentIntent: { id: x.id, status: "succeeded" } }; },
   confirmPixPayment: async (s: string) => { const x = srv.pis.get(piDoSegredo(s))!; x.pix = true; x.status = "requires_action"; return { paymentIntent: { id: x.id, status: "requires_action", next_action: { type: "pix_display_qr_code", pix_display_qr_code: qr(x.amount) } } }; },
 };
-/** as visitas: "hoje" (antes de 26/12), "27" e "19" (o termômetro), "anonovo", "natal" (até 25/12) */
+/** as visitas: "hoje" (antes de 26/12), "27" e "19" (o termômetro), "anonovo", "natal" (até NATAL_ATE) */
 type Visita = "hoje" | "27" | "19" | "anonovo" | "natal";
 /** apaga tudo que o navegador guardou (o que o Instagram faz com a página viva) */
 const apagarTudo = () => {
@@ -233,7 +233,7 @@ async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: bo
   (window as unknown as { __eventosLanding?: Ev[] }).__eventosLanding = [];
   criadas = [];
   fbq = vi.fn();
-  Object.assign(window as unknown as Record<string, unknown>, { fbq, __ofertaApi: api, __stripeFalso: stripeFalso, __natalAte: visita === "natal" ? "25/12" : undefined });
+  Object.assign(window as unknown as Record<string, unknown>, { fbq, __ofertaApi: api, __stripeFalso: stripeFalso, __natalAte: visita === "natal" ? "31/12" : undefined });
   const d = document.documentElement;
   for (const a of [...d.attributes]) if (a.name.startsWith("data-")) d.removeAttribute(a.name);
   for (const [k, v] of Object.entries({ t: "a", oferta: "sempre", checkout: "email", lp: "atual", cko: "atual", pix: "atual" })) d.setAttribute(`data-${k}`, v);

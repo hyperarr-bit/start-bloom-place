@@ -7,10 +7,10 @@
 import { semPreco27 } from "./preco-27-2612";
 /** o <script> do <head> do Natal (NATAL / NATAL_ATE → html[data-natal]) + o <style> dele, logo depois do <style> da Black */
 export const RE_NATAL_BLOCO = /\n {4}<script>\n {6}\/\/ 14\/12 \(dono, 19h50[\s\S]*?<\/script>\n {4}<style>\n {6}\/\* só no braço "atual"[\s\S]*?<\/style>/;
-/** a faixa do topo, o selo no cartão do preço e a âncora "Só até 25/12" */
-export const NATAL_FAIXA = '      <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-natal-ate>25/12</b></span></div>\n';
-export const NATAL_SELO = '<span data-so-lp="atual" data-so-natal>Natal 🎄 · até <span data-natal-ate>25/12</span></span>';
-export const NATAL_ANCORA = '              <p class="lp-ancora" data-so-lp="atual" data-so-natal><s>De R$ 97,90 por ano</s> Só até <span data-natal-ate>25/12</span></p>\n';
+/** a faixa do topo, o selo no cartão do preço e a âncora (26/12: sem prazo nenhum; até 25/12 as três diziam "até 25/12") */
+export const NATAL_FAIXA = '      <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>\n';
+export const NATAL_SELO = '<span data-so-lp="atual" data-so-natal>Oferta de Natal 🎄</span>';
+export const NATAL_ANCORA = '              <p class="lp-ancora" data-so-lp="atual" data-so-natal><s>De R$ 97,90 por ano</s> Agora</p>\n';
 /** o HTML sem nada do Natal (cada trecho tem que existir 1 vez — senão devolve o HTML intacto e o teste de igualdade falha) */
 export function semNatal(comTudo: string): string {
   const html = semPreco27(comTudo);

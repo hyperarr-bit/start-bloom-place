@@ -5,7 +5,7 @@
  *      NATAL "off" = ninguém; um ?bf=1 velho na aba sai;
  *   3. SEM o Natal, a página no jsdom = a de hoje (HTML do corpo depois do script, texto visível, eventos, pedido "organizar" de 19,90 com a
  *      ref de sempre, as chaves "organizar-stripe-*", Purchase 19,90, o Pix guardado igual ao de antes);
- *   4. COM o Natal: faixa + selo + âncora com a data; R$ 27,90 em TODO lugar (cartão, botão, barra fixa, fim, camada, "Gerar Pix", Purchase)
+ *   4. COM o Natal: faixa + selo + âncora (26/12: sem prazo; o Natal da página vai até 31/12, com os anúncios que não citam data); R$ 27,90 em TODO lugar (cartão, botão, barra fixa, fim, camada, "Gerar Pix", Purchase)
  *      e nenhum 19,90 visível; o pedido vai pra linha "p2027" (2790 no servidor, sem deploy) com ref "natal-<uuid>" e chaves "natal-stripe-*";
  *      os eventos landing_* com pagina "natal"; em produção, servidor que não devolve 2790/p2027 = o Pix não sai;
  *   5. o Pix guardado de OUTRO preço (19,90 numa visita de Natal e o contrário) nunca reabre nem vira faixa: o "Pagar" nasce num pedido NOVO
@@ -31,13 +31,14 @@ describe("o HTML: o de hoje + o Natal, e só ele", () => {
     expect(semNatal(HTML)).not.toBe(HTML);
     expect(semNatal(HTML)).toBe(HOJE);
   });
-  it("a data do HTML (25/12) é a do NATAL_ATE; a faixa diz 27,90 e o selo mora no cartão do preço", () => {
-    const ate = HTML.match(/var NATAL_ATE = "(\d{4})-(\d{2})-(\d{2})";/)!;
-    const dm = `${ate[3]}/${ate[2]}`;
-    const datas = [...HTML.matchAll(/data-natal-ate>([^<]*)</g)].map((m) => m[1]);
-    expect(datas).toHaveLength(3);
-    for (const d of datas) expect(d).toBe(dm);
+  it("26/12: os 3 textos do Natal não têm prazo nenhum (nem 25/12, nem outra data); a página de Natal vai até 31/12", () => {
+    const d = document.createElement("div"); d.innerHTML = corpoDe(HTML);
+    const textos = [...d.querySelectorAll("[data-so-natal]")].map((e) => sp(e.textContent));
+    expect(textos).toEqual(["PROMOÇÃO DE NATAL 🎄Vitalício de R$ 97,90 por R$ 27,90 · paga uma vez", "Oferta de Natal 🎄", "De R$ 97,90 por ano Agora"]);
+    for (const t of textos) expect(t).not.toMatch(/só hoje|até|\d{2}\/\d{2}|19,90/i);
+    expect(corpoDe(HTML)).not.toContain("data-natal-ate");
     expect(HTML).toMatch(/var NATAL = "on";/);
+    expect(HTML).toMatch(/var NATAL_ATE = "2026-12-31";/);
   });
 });
 
@@ -60,7 +61,7 @@ describe("o <head> do Natal", () => {
     const r = rodarHead("/organizar?natal=1&utm_campaign=natal", { bf: true });
     expect(r.attrs).toEqual({ "data-natal": "on" });
     expect(r.ss).toEqual({ "lp-natal": "1" });
-    expect(r.ate).toBe("25/12");
+    expect(r.ate).toBe("31/12");
     expect(rodarHead("/organizar/?natal=1").attrs["data-natal"]).toBe("on");
     expect(rodarHead("/organizar", { sessao: { "lp-natal": "1" } }).attrs["data-natal"]).toBe("on"); // voltou do banco na mesma aba
     for (const url of ["/organizar", "/organizar?natal=0", "/organizar?bf=1", "/oferta?natal=1", "/2027?natal=1", "/simples?natal=1", "/?natal=1", "/vida?natal=1"]) {
@@ -71,15 +72,16 @@ describe("o <head> do Natal", () => {
     expect(rodarHead("/organizar?bf=1", { bf: true }).attrs).toEqual({ "data-bf": "on" }); // sem Natal, a Black fica como estava
   });
   it("até NATAL_ATE inclusive, no horário de Brasília; depois, ninguém (nem a aba que já tinha)", () => {
-    expect(rodarHead("/organizar?natal=1", { agora: "2026-12-25T23:59:00-03:00" }).attrs["data-natal"]).toBe("on");
-    expect(rodarHead("/organizar?natal=1", { agora: "2026-12-26T00:00:30-03:00" }).attrs).toEqual({});
-    expect(rodarHead("/organizar?natal=1", { agora: "2026-12-26T02:30:00Z" }).attrs["data-natal"]).toBe("on"); // 25/12 23h30 em Brasília
-    expect(rodarHead("/organizar", { agora: "2026-12-27T10:00:00-03:00", sessao: { "lp-natal": "1" } }).attrs).toEqual({});
+    for (const agora of ["2026-12-25T23:59:00-03:00", "2026-12-26T00:00:30-03:00", "2026-12-31T23:59:00-03:00"]) expect(rodarHead("/organizar?natal=1", { agora }).attrs["data-natal"], agora).toBe("on");
+    expect(rodarHead("/organizar?natal=1", { agora: "2027-01-01T00:00:30-03:00" }).attrs).toEqual({});
+    expect(rodarHead("/organizar?natal=1", { agora: "2027-01-01T02:30:00Z" }).attrs["data-natal"]).toBe("on"); // 31/12 23h30 em Brasília
+    expect(rodarHead("/organizar", { agora: "2027-01-02T10:00:00-03:00", sessao: { "lp-natal": "1" } }).attrs).toEqual({});
     // trocar o prazo é trocar a constante
-    const ate31 = scriptNatal.replace('var NATAL_ATE = "2026-12-25"', 'var NATAL_ATE = "2026-12-31"');
-    const r = rodarHead("/organizar?natal=1", { fonte: ate31, agora: "2026-12-30T10:00:00-03:00" });
+    const ate28 = scriptNatal.replace('var NATAL_ATE = "2026-12-31"', 'var NATAL_ATE = "2026-12-28"');
+    const r = rodarHead("/organizar?natal=1", { fonte: ate28, agora: "2026-12-28T10:00:00-03:00" });
     expect(r.attrs["data-natal"]).toBe("on");
-    expect(r.ate).toBe("31/12");
+    expect(r.ate).toBe("28/12");
+    expect(rodarHead("/organizar?natal=1", { fonte: ate28, agora: "2026-12-29T10:00:00-03:00" }).attrs).toEqual({});
   });
   it("rollback: NATAL = \"off\" → ninguém, nem com ?natal=1", () => {
     expect(rodarHead("/organizar?natal=1", { fonte: scriptNatal.replace('var NATAL = "on"', 'var NATAL = "off"') }).attrs).toEqual({});
@@ -164,7 +166,7 @@ async function abrirPagina(o: { natal?: boolean; html?: "hoje" | "novo"; recarga
   for (const a of ["data-pagina", "data-checkout-ext", "data-vida", "data-checkout-aberto", "data-oem", "data-otp", "data-preco", "data-lpo", "data-bf", "data-uma", "data-natal"]) d.removeAttribute(a);
   d.setAttribute("data-t", "a"); d.setAttribute("data-oferta", "sempre"); d.setAttribute("data-checkout", "email"); d.setAttribute("data-lp", "atual"); d.setAttribute("data-cko", "atual"); d.setAttribute("data-pix", "atual");
   if (o.natal) d.setAttribute("data-natal", "on");
-  (window as unknown as { __natalAte?: string }).__natalAte = o.natal ? (o.natalAte ?? "25/12") : undefined;
+  (window as unknown as { __natalAte?: string }).__natalAte = o.natal ? (o.natalAte ?? "31/12") : undefined;
   (window as unknown as { __landing?: unknown }).__landing = { t: "a", oferta: "sempre", checkout: "email", lp: "atual", pix: "atual", cko: "atual", org_stripe: "on", org_stripe_forcado: false, ab_org_stripe: "on", stripe_pk: PK };
   const h = o.html === "hoje" ? HOJE : HTML;
   document.head.querySelectorAll("style[data-teste-natal]").forEach((s) => s.remove());
@@ -236,28 +238,25 @@ describe("SEM o Natal: a página é a de hoje", { timeout: 120000 }, () => {
 });
 
 describe("COM o Natal (?natal=1): R$ 27,90 em todo lugar, cobrado de verdade", { timeout: 120000 }, () => {
-  it("faixa no topo, selo no cartão, âncora 'Só até 25/12'; 27,90 no cartão, no botão, na barra fixa e no fim; nenhum 19,90 nem 'só hoje' à vista", async () => {
+  it("faixa no topo, selo no cartão e âncora sem prazo; 27,90 no cartão, no botão, na barra fixa e no fim; nenhum 19,90 nem 'só hoje' à vista", async () => {
     await abrirPagina({ natal: true });
     const t = visivel();
-    expect(t).toContain("PROMOÇÃO DE NATAL 🎄 Vitalício de R$ 97,90 por R$ 27,90 · só até 25/12");
-    expect(sp(textoVisivel(document.querySelector(".lp-card-faixa")!))).toBe("Natal 🎄 · até 25/12 pagamento único");
-    expect(sp(textoVisivel(document.querySelector("#lp-card")!))).toContain("De R$ 97,90 por ano Só até 25/12 Pra sempre por R$ 27,90");
+    expect(t).toContain("PROMOÇÃO DE NATAL 🎄 Vitalício de R$ 97,90 por R$ 27,90 · paga uma vez");
+    expect(sp(textoVisivel(document.querySelector(".lp-card-faixa")!))).toBe("Oferta de Natal 🎄 pagamento único");
+    expect(sp(textoVisivel(document.querySelector("#lp-card")!))).toContain("De R$ 97,90 por ano Agora Pra sempre por R$ 27,90");
     expect(sp(textoVisivel(document.getElementById("lp-pagar")!))).toBe("Pagar R$ 27,90 no Pix");
     expect(sp(textoVisivel(document.getElementById("lp-fixo")!))).toBe("Quero organizar tudo · R$ 27,90");
     expect(sp(textoVisivel(document.getElementById("fim")!))).toContain("Sua vida inteira num app só, por R$ 27,90. Pra sempre.");
     expect(t).not.toContain("19,90");
-    expect(t).not.toMatch(/só hoje|BLACK|Oferta especial/i);
+    expect(t).not.toMatch(/só hoje|só até|25\/12|31\/12|BLACK|Oferta especial/i);
     // o topo da página: a faixa de Natal é a 1ª coisa à vista (a de sempre e a da Black escondidas)
     const faixas = [...document.querySelectorAll(".lp-promo")].filter((el) => textoVisivel(el).trim());
     expect(faixas).toHaveLength(1);
     expect(faixas[0].hasAttribute("data-so-natal")).toBe(true);
   });
-  it("a data vem do NATAL_ATE (window.__natalAte) nas 3 linhas", async () => {
-    await abrirPagina({ natal: true, natalAte: "31/12" });
-    expect(visivel()).toContain("só até 31/12");
-    expect(visivel()).toContain("Natal 🎄 · até 31/12");
-    expect(visivel()).toContain("Só até 31/12");
-    expect(visivel()).not.toContain("25/12");
+  it("o NATAL_ATE (window.__natalAte) não aparece em lugar nenhum da página, seja qual for", async () => {
+    await abrirPagina({ natal: true, natalAte: "28/12" });
+    expect(visivel()).not.toMatch(/28\/12|25\/12|só até/i);
   });
   it("checkout: 'Gerar Pix de R$ 27,90' / 'Pagar R$ 27,90'; pedido 'p2027' com ref natal-<uuid>; chaves natal-stripe-*; Pix de 2790; Purchase 27,90 = PI; eventos com pagina 'natal'", async () => {
     zerarSrv();

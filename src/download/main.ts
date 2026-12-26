@@ -47,7 +47,7 @@ if (aparelho) {
     if (selo) { a.href = selo.href; a.dataset.loja = aparelho; a.target = '_self'; }
   });
   const nota = document.getElementById('fixo-nota');
-  if (nota) nota.textContent = aparelho === 'ios' ? '4,7 na App Store' : '4,9 no Google Play';
+  if (nota) nota.textContent = aparelho === 'ios' ? '4,8 na App Store' : '4,9 no Google Play';
 }
 document.addEventListener('click', e => {
   const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[data-loja],a[data-site]') : null;

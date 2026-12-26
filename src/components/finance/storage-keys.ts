@@ -1,6 +1,7 @@
 import { doPerfil, perfilAtivoLocal } from "@/lib/finance-perfil";
 import { variaveisDoMesLidas } from "@/lib/finance-fatura";
 import { mesIdDe } from "@/lib/finance-parcelas";
+import { queJaContam } from "@/lib/finance-previsto";
 // Shared finance storage key utilities.
 //
 // IMPORTANT: All app data is stored in localStorage under a per-user prefix
@@ -157,7 +158,8 @@ export const getMonthTotals = (month: string, userId: string | null | undefined,
   const variaveis = variaveisDoMesLidas(mesIdDe(month, targetYear), (chave) => readJsonForUser(userId, chave), p);
 
   return {
-    receitas: incomes.reduce((s: number, i: any) => s + (i.value || 0), 0),
+    // (v1029) mês de hoje: receita com data depois de hoje só no dia (lib/finance-previsto)
+    receitas: queJaContam(incomes as any[], new Date(), mesIdDe(month, targetYear)).reduce((s: number, i: any) => s + (i.value || 0), 0),
     custosFixos: fixed.reduce((s: number, e: any) => s + (e.value || 0), 0),
     custosVariaveis: variaveis.total,
     dividas: installments.reduce(

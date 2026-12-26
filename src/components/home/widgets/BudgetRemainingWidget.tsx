@@ -4,6 +4,7 @@ import { doPerfil, doPerfilDueDays, PERFIL_PESSOAL } from "@/lib/finance-perfil"
 import { somaParcelasDoMes, type Parcela } from "@/lib/finance-parcelas";
 import { computeDailyBudget, computeLooseBillsOutflow, computeMonthlyOutflow } from "@/lib/finance-totals";
 import { variaveisDoMesLidas } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { mesCorrenteId } from "@/lib/virada-contas";
 
 const lista = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -20,11 +21,13 @@ export const BudgetRemainingWidget = () => {
   const perfil = get<string>("finance-perfil-ativo", PERFIL_PESSOAL) || PERFIL_PESSOAL;
   const incomes = doPerfil(lista(get<unknown>("finance-incomes", [])), perfil);
   // (07/11, bug "dois-numeros") variáveis pela REGRA DA FATURA, como o módulo (lib/finance-fatura) — o balde cru dava outro saldo
-  const variaveisDoMes = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), perfil).total;
+  const variaveisLidas = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), perfil);
+  const variaveisDoMes = variaveisLidas.total;
   const fixedExpenses = doPerfil(lista(get<unknown>("finance-fixed-expenses", [])), perfil);
   const parcelas = doPerfil(lista(get<unknown>("finance-installments", [])), perfil) as Parcela[];
   const dueDays = doPerfilDueDays(lista(get<unknown>("finance-dueDays", [])), perfil);
-  const totalIncome = incomes.reduce((s: number, i: any) => s + valor(i), 0);
+  // (v1029) receita com data depois de hoje neste mês só conta no dia; o gasto previsto fica reservado (lib/finance-previsto)
+  const totalIncome = queJaContam(incomes).reduce((s: number, i: any) => s + valor(i), 0);
   const totalExpense = computeMonthlyOutflow(
     variaveisDoMes,
     fixedExpenses.reduce((s: number, e: any) => s + valor(e), 0),
@@ -32,7 +35,7 @@ export const BudgetRemainingWidget = () => {
     computeLooseBillsOutflow(dueDays, fixedExpenses),
   );
   const pct = totalIncome > 0 ? Math.min((totalExpense / totalIncome) * 100, 100) : 0;
-  const { availableReal: remaining, perDay: dailyBudget, remainingDays: daysLeft } = computeDailyBudget(totalIncome, totalExpense, dueDays, fixedExpenses);
+  const { availableReal: remaining, perDay: dailyBudget, remainingDays: daysLeft } = computeDailyBudget(totalIncome, totalExpense, dueDays, fixedExpenses, new Date(), variaveisLidas.totalPrevisto);
 
   return (
     <div className="bg-card rounded-2xl p-4 border border-border/50 shadow-sm">

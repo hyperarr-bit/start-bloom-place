@@ -41,6 +41,9 @@ export interface AskCtx {
   /** (07/11, bug "previsao-fatura") A fatura do mês anterior que cai neste (Index variaveisMes.doMesAnterior) — já
    *  dentro de monthlyOutflow; fica fora do ritmo da previsão. Ausente = 0. */
   faturaDoMesAnterior?: number;
+  /** (v1029, lib/finance-previsto) receita/gasto com data depois de hoje neste mês. Ausente = 0. */
+  receitaPrevista?: number;
+  gastoPrevisto?: number;
   totalInvestments: number;
   totalDebts: number;
   /** Variáveis que CONTAM no mês (regra da fatura — Index `variaveisMes.noMes`), as mesmas dos LIMITES. */
@@ -73,8 +76,16 @@ const QUESTIONS: Question[] = [
     emoji: "💸",
     label: "Quanto posso gastar hoje?",
     answer: (ctx) => {
-      const b = computeDailyBudget(ctx.totalIncome, ctx.monthlyOutflow, ctx.dueDays, ctx.fixedExpenses);
+      const b = computeDailyBudget(ctx.totalIncome, ctx.monthlyOutflow, ctx.dueDays, ctx.fixedExpenses, new Date(), ctx.gastoPrevisto ?? 0);
+      const prevista = Math.max(0, ctx.receitaPrevista ?? 0);
+      // (v1029) receita anotada com data mais pra frente neste mês: ela existe, só ainda não entrou
+      if (ctx.totalIncome <= 0 && prevista > 0) {
+        return `Sua receita de ${fmt(prevista)} está prevista pra mais pra frente neste mês — ela entra na conta no dia.\n\nAté lá, o que já saiu (${fmt(ctx.monthlyOutflow)}) sai do que você tem guardado. Quando ela entrar, eu te digo quanto dá por dia.`;
+      }
       if (ctx.totalIncome <= 0) return "Ainda não vi nenhuma receita este mês — registra sua renda na aba Meu Financeiro que eu te digo na hora.";
+      if (b.cantSpend && prevista > 0) {
+        return `Hoje o ideal é segurar: o que já entrou (${fmt(ctx.totalIncome)}) está todo comprometido.\n\nVocê ainda tem ${fmt(prevista)} de receita prevista neste mês — quando ela entrar, o número de hoje sobe.`;
+      }
       if (b.cantSpend) {
         return b.unpaidBillsEstimate > 0
           ? `Hoje o ideal é segurar. Seu saldo do mês (${fmt(b.currentBalance)}) já está comprometido com ${fmt(b.unpaidBillsEstimate)} de contas sem valor anotado (estimativa).\n\nQualquer gasto agora sai do que deveria sobrar.`
@@ -144,7 +155,11 @@ const QUESTIONS: Question[] = [
     label: "Onde tô vacilando?",
     answer: (ctx, { budgets }) => {
       const pts: string[] = [];
-      if (ctx.savingsRate < 0) pts.push(`⚠️ O mês está no vermelho: ${fmt(Math.abs(ctx.totalIncome - ctx.monthlyOutflow))} a mais saindo do que entrando`);
+      const rendaDoMes = ctx.totalIncome + Math.max(0, ctx.receitaPrevista ?? 0);
+      const saidaDoMes = ctx.monthlyOutflow + Math.max(0, ctx.gastoPrevisto ?? 0);
+      // (v1029) no vermelho só AGORA, mas a receita prevista cobre: não é vacilo, é a data do salário
+      if (ctx.savingsRate <= 0 && (ctx.receitaPrevista ?? 0) > 0 && rendaDoMes >= saidaDoMes) pts.push(`⏳ Por enquanto saiu mais do que entrou, mas com ${fmt(ctx.receitaPrevista ?? 0)} de receita prevista o mês fecha no azul`);
+      else if (ctx.savingsRate < 0) pts.push(`⚠️ O mês está no vermelho: ${fmt(Math.abs(ctx.totalIncome - ctx.monthlyOutflow))} a mais saindo do que entrando`);
       else if (ctx.savingsRate < 10) pts.push(`⚠️ Poupança em ${ctx.savingsRate.toFixed(0)}% — abaixo dos 20% saudáveis`);
       const spent = spentByCategory(ctx);
       const busted = Object.entries(budgets)
@@ -194,10 +209,12 @@ const QUESTIONS: Question[] = [
     emoji: "🔮",
     label: "Quanto junto em 1 ano nesse ritmo?",
     answer: (ctx) => {
-      const balance = ctx.totalIncome - ctx.monthlyOutflow;
-      if (ctx.totalIncome <= 0) return "Preciso ver sua renda primeiro — registra na aba Meu Financeiro e volta aqui.";
+      // (v1029) é a conta do MÊS inteiro: a receita e o gasto previstos (data mais pra frente) entram
+      const rendaDoMes = ctx.totalIncome + Math.max(0, ctx.receitaPrevista ?? 0);
+      const balance = rendaDoMes - ctx.monthlyOutflow - Math.max(0, ctx.gastoPrevisto ?? 0);
+      if (rendaDoMes <= 0) return "Preciso ver sua renda primeiro — registra na aba Meu Financeiro e volta aqui.";
       if (balance <= 0) {
-        return `Nesse ritmo, nada — o mês fecha ${fmt(Math.abs(balance))} no vermelho.\n\nMas olha: cortando isso pra zero e guardando só 10% da renda (${fmt(ctx.totalIncome * 0.1)}/mês), em 1 ano são ${fmt(ctx.totalIncome * 0.1 * 12)}. Dá pra chegar lá.`;
+        return `Nesse ritmo, nada — o mês fecha ${fmt(Math.abs(balance))} no vermelho.\n\nMas olha: cortando isso pra zero e guardando só 10% da renda (${fmt(rendaDoMes * 0.1)}/mês), em 1 ano são ${fmt(rendaDoMes * 0.1 * 12)}. Dá pra chegar lá.`;
       }
       const yearly = balance * 12;
       const withCurrent = yearly + ctx.totalInvestments;
@@ -225,6 +242,7 @@ const QUESTIONS: Question[] = [
       const paceOutflow = previsaoDoMes({
         totalIncome: ctx.totalIncome, monthlyOutflow: ctx.monthlyOutflow, fixedExpenses: ctx.fixedExpenses,
         monthlyInstallments: ctx.monthlyInstallments, dueDays: ctx.dueDays, faturaDoMesAnterior: ctx.faturaDoMesAnterior,
+        receitaPrevista: ctx.receitaPrevista ?? 0, gastoPrevisto: ctx.gastoPrevisto ?? 0,
       }).saidaProjetada;
       const better = paceOutflow < prevOutflow;
       return `${prevMonth}: ${fmt(prevOutflow)} de gastos.\nEste mês até agora: ${fmt(ctx.monthlyOutflow)} — no ritmo atual, fecha em ~${fmt(paceOutflow)}.\n\n${better ? "✅ Sim! Nesse passo você gasta MENOS que mês passado." : `⚠️ No ritmo atual, passa ${fmt(paceOutflow - prevOutflow)} do mês anterior. Dá tempo de frear.`}`;

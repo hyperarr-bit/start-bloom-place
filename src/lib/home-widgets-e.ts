@@ -6,6 +6,7 @@ import { doPerfil, doPerfilDueDays, PERFIL_PESSOAL } from "@/lib/finance-perfil"
 import { somaParcelasDoMes, type Parcela } from "@/lib/finance-parcelas";
 import { computeDailyBudget, computeLooseBillsOutflow, computeMonthlyOutflow } from "@/lib/finance-totals";
 import { variaveisDoMesLidas } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { mesCorrenteId } from "@/lib/virada-contas";
 import { CHAVE_CUIDADOS, cuidadosValidos, faltaDoCuidado, ordenarCuidados } from "@/lib/beleza-cuidados";
 import { localDayKey } from "@/lib/utils";
@@ -122,14 +123,16 @@ export function orcamentoRestante(get: Get): { pct: number; dias: number } | nul
   const perfil = get<string>("finance-perfil-ativo", PERFIL_PESSOAL) || PERFIL_PESSOAL;
   const incomes = doPerfil(lista(get<unknown>("finance-incomes", [])), perfil);
   // (07/11, bug "dois-numeros") variáveis pela REGRA DA FATURA, como o módulo (lib/finance-fatura)
-  const variaveis = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), perfil).total;
+  const lidas = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), perfil);
+  const variaveis = lidas.total;
   const fixas = doPerfil(lista(get<unknown>("finance-fixed-expenses", [])), perfil);
   const parcelas = doPerfil(lista(get<unknown>("finance-installments", [])), perfil) as Parcela[];
   const dueDays = doPerfilDueDays(lista(get<unknown>("finance-dueDays", [])), perfil);
-  const renda = incomes.reduce((s: number, i: unknown) => s + valor(i), 0);
+  // (v1029) receita prevista (data depois de hoje neste mês) só no dia — lib/finance-previsto
+  const renda = queJaContam(incomes).reduce((s: number, i: unknown) => s + valor(i), 0);
   if (renda <= 0) return null;
   const saida = computeMonthlyOutflow(variaveis, fixas.reduce((s: number, e: unknown) => s + valor(e), 0), somaParcelasDoMes(parcelas), computeLooseBillsOutflow(dueDays, fixas));
-  const { availableReal, remainingDays } = computeDailyBudget(renda, saida, dueDays, fixas);
+  const { availableReal, remainingDays } = computeDailyBudget(renda, saida, dueDays, fixas, new Date(), lidas.totalPrevisto);
   return { pct: Math.max(0, Math.min(100, Math.round((availableReal / renda) * 100))), dias: remainingDays };
 }
 

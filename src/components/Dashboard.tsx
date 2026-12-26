@@ -16,6 +16,7 @@ import { getCurrentYear } from "@/components/finance/storage-keys";
 import { totaisDoMes } from "@/components/finance/MonthComparison";
 import { perfilAtivoLocal } from "@/lib/finance-perfil";
 import { computeDailyBudget, previsaoDoMes, statusDoPodeGastar } from "@/lib/finance-totals";
+import { ehPrevisto, proximaReceitaPrevista, textoDaReceitaQueVem } from "@/lib/finance-previsto";
 import { useAuth } from "@/hooks/use-auth";
 import { useMesCorrente, useVersaoDaVirada } from "@/hooks/use-virada-do-mes";
 import { useFinanceCategories } from "@/lib/finance-categories";
@@ -76,6 +77,10 @@ interface DashboardProps {
   /** (07/11, bug "previsao-fatura") A fatura do mês anterior que cai neste (Index variaveisMes.doMesAnterior) — já
    *  dentro de totalExpenses; a previsão a deixa fora do ritmo do dia. Sem cartão com fechamento, 0. */
   faturaDoMesAnterior?: number;
+  /** (v1029, lib/finance-previsto) Receita e gasto com data depois de hoje neste mês: fora do saldo atual; a
+   *  PREVISÃO DO FIM DO MÊS soma os dois e o QUANTO POSSO GASTAR reserva o gasto previsto. */
+  receitaPrevista?: number;
+  gastoPrevisto?: number;
   onNavigate?: (tab: string) => void;
   /** Perfil ativo (PF/PJ): sem ele o gráfico anual não recalculava ao trocar o chip (13/09). */
   perfil?: string;
@@ -202,6 +207,8 @@ export const Dashboard = ({
   incomes,
   monthlyInstallments = 0,
   faturaDoMesAnterior = 0,
+  receitaPrevista = 0,
+  gastoPrevisto = 0,
   onNavigate,
   perfil,
   limpo = false,
@@ -385,9 +392,11 @@ export const Dashboard = ({
 
     // Ritmo de gasto: só alerta quando as despesas ainda NÃO passaram a renda
     // (esse caso já tem alerta próprio) e o gasto está bem à frente do ritmo do mês.
-    const incomeUsedPct = totalIncome > 0 ? (totalExpenses / totalIncome) * 100 : 0;
+    // (v1029) a renda do MÊS conta a receita prevista (salário do dia 30 anotado no dia 20): ritmo é sobre o mês
+    const rendaDoMes = totalIncome + receitaPrevista;
+    const incomeUsedPct = rendaDoMes > 0 ? (totalExpenses / rendaDoMes) * 100 : 0;
     const monthProgress = (today / daysInMonth) * 100;
-    if (totalExpenses <= totalIncome && incomeUsedPct > monthProgress + 25 && today < daysInMonth - 2) {
+    if (totalExpenses <= rendaDoMes && incomeUsedPct > monthProgress + 25 && today < daysInMonth - 2) {
       list.push({
         type: "warning",
         icon: AlertTriangle,
@@ -406,20 +415,22 @@ export const Dashboard = ({
     const mesEmUso = lancados.length >= 5 || diasDesdeOPrimeiroGasto >= 7;
     if (totalIncome === 0 && totalExpenses === 0) {
       // Sem dados — não mostra alerta
+    } else if (receitaPrevista > 0 && totalExpenses > totalIncome && totalExpenses <= rendaDoMes) {
+      // (v1029) despesa > o que JÁ entrou, mas a receita prevista cobre: não é "despesa maior que a renda"
     } else if (savingsRate >= 20) {
       if (mesEmUso) list.push({ type: "success", icon: CheckCircle, text: `Excelente! Você está poupando ${savingsRate.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% da sua renda este mês.` });
     } else if (savingsRate > 0) {
       if (mesEmUso) list.push({ type: "info", icon: Lightbulb, text: `Sua taxa de poupança é ${savingsRate.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%. Tente chegar a 20%!` });
-    } else if (totalExpenses > totalIncome) {
+    } else if (totalExpenses > rendaDoMes) {
       list.push({ type: "warning", icon: TrendingDown, text: "Suas despesas estão maiores que sua renda. Revise seus gastos!" });
     }
 
-    if (totalDebts > totalIncome * 2) {
+    if (totalDebts > rendaDoMes * 2) {
       list.push({ type: "warning", icon: AlertTriangle, text: `Suas dívidas (R$ ${reais(totalDebts)}) são mais que o dobro da sua renda mensal.` });
     }
 
     return list.slice(0, 4);
-  }, [dueDays, totalIncome, totalExpenses, savingsRate, totalDebts, lancados]);
+  }, [dueDays, totalIncome, totalExpenses, savingsRate, totalDebts, lancados, receitaPrevista]);
 
   const balance = totalIncome - totalExpenses;
 
@@ -432,8 +443,8 @@ export const Dashboard = ({
     // do MEU MÊS, que já estão em totalExpenses); as contas sem valor entram pela estimativa
     // (computeUnpaidOutsideOutflow — conta de fixo e fatura já estão em totalExpenses, 26/09).
     // (07/11, bug "previsao-fatura") a fatura que veio do mês passado entra uma vez, não vira ritmo.
-    return previsaoDoMes({ totalIncome, monthlyOutflow: totalExpenses, fixedExpenses, monthlyInstallments, dueDays, faturaDoMesAnterior });
-  }, [totalIncome, totalExpenses, fixedExpenses, dueDays, monthlyInstallments, faturaDoMesAnterior]);
+    return previsaoDoMes({ totalIncome, monthlyOutflow: totalExpenses, fixedExpenses, monthlyInstallments, dueDays, faturaDoMesAnterior, receitaPrevista, gastoPrevisto });
+  }, [totalIncome, totalExpenses, fixedExpenses, dueDays, monthlyInstallments, faturaDoMesAnterior, receitaPrevista, gastoPrevisto]);
 
   // Daily budget: how much you can spend per day
   // Logic: saldo atual = income - totalExpenses (already spent, includes fixed recorded)
@@ -441,12 +452,12 @@ export const Dashboard = ({
   const dailyBudget = useMemo(() => {
     // Cálculo compartilhado (lib/finance-totals) — o Pergunte ao CORE responde
     // com exatamente este número.
-    const base = computeDailyBudget(totalIncome, totalExpenses, dueDays, fixedExpenses);
+    const base = computeDailyBudget(totalIncome, totalExpenses, dueDays, fixedExpenses, new Date(), gastoPrevisto);
     const fixedCostsRecorded = fixedExpenses.reduce((s, e) => s + e.value, 0);
     // a cor mora em lib/finance-totals (1.0.22): a versão compacta do topo do MEU FINANCEIRO pinta igual
     const status = statusDoPodeGastar(base, totalIncome, fixedExpenses);
     return { ...base, status, fixedCostsRecorded };
-  }, [totalIncome, totalExpenses, fixedExpenses, dueDays]);
+  }, [totalIncome, totalExpenses, fixedExpenses, dueDays, gastoPrevisto]);
 
   /* "SOBRAM R$ X PRA HOJE" (17/10, dono, opção 3: pra todo mundo, discreta). O número grande refaz a média do
      mês com o gasto de hoje dentro (R$ 123 → 123 por um café: ninguém sente); esta linha é o que dava por dia NO
@@ -454,9 +465,9 @@ export const Dashboard = ({
      `praHojeDoDia` (o balão do MEU MÊS da missão usa a mesma). No Dashboard de sempre, só com gasto HOJE. */
   const praHoje = useMemo(() => {
     if (typeof gastoDeHoje !== "number") return null;
-    const p = praHojeDoDia(totalIncome, totalExpenses, gastoDeHoje, dueDays, fixedExpenses);
+    const p = praHojeDoDia(totalIncome, totalExpenses, gastoDeHoje, dueDays, fixedExpenses, new Date(), gastoPrevisto);
     return p && (limpo || p.gasto > 0) ? p : null;
-  }, [limpo, gastoDeHoje, totalIncome, totalExpenses, dueDays, fixedExpenses]);
+  }, [limpo, gastoDeHoje, totalIncome, totalExpenses, dueDays, fixedExpenses, gastoPrevisto]);
 
   // Top 5 largest expenses
   const top5Expenses = useMemo(() => {
@@ -519,6 +530,7 @@ export const Dashboard = ({
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Receitas</p>
               <p className="text-[clamp(0.95rem,4.4vw,1.25rem)] font-bold text-green-400 whitespace-nowrap">R$ {reais(totalIncome)}</p>
+              {receitaPrevista > 0 && <p className="text-[10px] text-muted-foreground whitespace-nowrap" data-testid="receitas-previstas">+ R$ {reais(receitaPrevista)} previstos</p>}
             </div>
             <DollarSign className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 text-green-400/30" />
           </div>
@@ -528,6 +540,7 @@ export const Dashboard = ({
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">Despesas</p>
               <p className="text-[clamp(0.95rem,4.4vw,1.25rem)] font-bold text-red-400 whitespace-nowrap">R$ {reais(totalExpenses)}</p>
+              {gastoPrevisto > 0 && <p className="text-[10px] text-muted-foreground whitespace-nowrap" data-testid="despesas-previstas">+ R$ {reais(gastoPrevisto)} previstos</p>}
             </div>
             <TrendingDown className="w-6 h-6 sm:w-8 sm:h-8 shrink-0 text-red-400/30" />
           </div>
@@ -790,6 +803,9 @@ export const Dashboard = ({
               <div key={t.id} className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-red-400 flex-shrink-0" />
                 <span className="text-xs flex-1 truncate">{t.description}</span>
+                {ehPrevisto(t) && (
+                  <span data-testid="selo-previsto" className="shrink-0 px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-semibold" title="Data mais pra frente: entra no saldo no dia">Previsto</span>
+                )}
                 <span className="text-xs tabular-nums text-red-400 font-medium">
                   -R$ {reais(t.value)}
                 </span>
@@ -859,6 +875,8 @@ export const Dashboard = ({
         <div className="mt-2 space-y-1.5 text-[11px]" data-testid="previsao-conta">
           {linhaConta("Entrou", <>R$ {reais(totalIncome)}</>, { classe: "text-green-400" })}
           {linhaConta("Já saiu", <>−R$ {reais(Math.round(forecast.totalAlreadySpent))}</>, { classe: "text-red-400" })}
+          {forecast.receitaPrevista > 0 && linhaConta("Receitas previstas", <>+R$ {reais(Math.round(forecast.receitaPrevista))}</>, { classe: "text-green-400" })}
+          {forecast.gastoPrevisto > 0 && linhaConta("Gastos previstos", <>−R$ {reais(Math.round(forecast.gastoPrevisto))}</>, { classe: "text-orange-400" })}
           {forecast.unpaidBillsEstimate > 0 && linhaConta("Contas a vencer", <>−R$ {reais(Math.round(forecast.unpaidBillsEstimate))}</>, { classe: "text-orange-400" })}
           {linhaConta("Gastos até o fim do mês (estimativa)", <>−R$ {reais(Math.round(forecast.projectedVariableRemaining))}</>, { classe: "text-yellow-400" })}
           {linhaConta(sobraNoFim ? "Sobra no fim do mês" : "Falta no fim do mês", <>{sobraNoFim ? "+" : "−"}R$ {valorFim}</>, { total: true, classe: sobraNoFim ? "text-green-400" : "text-red-400" })}
@@ -895,6 +913,15 @@ export const Dashboard = ({
               </div>
               <p className="text-[9px] text-muted-foreground/60">Tudo que já saiu da conta: contas pagas, compras, etc.</p>
             </div>
+            {(forecast.receitaPrevista > 0 || forecast.gastoPrevisto > 0) && (
+              <div className="text-[10px]">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Previstos (data mais pra frente)</span>
+                  <span className="tabular-nums">{forecast.receitaPrevista - forecast.gastoPrevisto >= 0 ? "+" : "-"}R$ {reais(Math.abs(Math.round(forecast.receitaPrevista - forecast.gastoPrevisto)))}</span>
+                </div>
+                <p className="text-[9px] text-muted-foreground/60">Receitas e gastos anotados com data mais pra frente neste mês</p>
+              </div>
+            )}
             {forecast.unpaidBillsEstimate > 0 && (
               <div className="text-[10px]">
                 <div className="flex justify-between">
@@ -932,7 +959,7 @@ export const Dashboard = ({
   const corStatus = dailyBudget.status === "good" ? "text-green-400" : dailyBudget.status === "warning" ? "text-orange-400" : "text-red-400";
   const corBarra = dailyBudget.status === "good" ? "bg-green-400" : dailyBudget.status === "warning" ? "bg-orange-400" : "bg-red-400";
   const pctDoDia = praHoje && praHoje.doDia > 0 ? Math.min(100, Math.max(0, Math.round((praHoje.gasto / praHoje.doDia) * 100))) : 0;
-  const temReserva = dailyBudget.unpaidBillsEstimate > 0;
+  const temReserva = dailyBudget.unpaidBillsEstimate > 0 || dailyBudget.gastoPrevistoReservado > 0;
   const blocoPodeGastarSimples = (
     <div data-spotlight="pode-gastar" data-missao="posso-gastar" data-testid="pode-gastar-simples" data-livre={dailyBudget.availableReal} data-dias={dailyBudget.remainingDays} className={`rounded-lg border p-4 ${
       dailyBudget.status === "good" ? "bg-green-500/5 border-green-500/20" :
@@ -1010,7 +1037,8 @@ export const Dashboard = ({
           {temReserva ? (
             <>
               {linhaConta("Saldo", <>= R$ {reais(Math.round(dailyBudget.currentBalance))}</>)}
-              {linhaConta("Contas sem valor (reserva)", <>−R$ {reais(Math.round(dailyBudget.unpaidBillsEstimate))}</>, { classe: "text-orange-400" })}
+              {dailyBudget.unpaidBillsEstimate > 0 && linhaConta("Contas sem valor (reserva)", <>−R$ {reais(Math.round(dailyBudget.unpaidBillsEstimate))}</>, { classe: "text-orange-400" })}
+              {dailyBudget.gastoPrevistoReservado > 0 && linhaConta("Gastos previstos (reserva)", <>−R$ {reais(Math.round(dailyBudget.gastoPrevistoReservado))}</>, { classe: "text-orange-400" })}
               {linhaConta("Disponível livre", <>= R$ {reais(Math.round(Math.max(0, dailyBudget.availableReal)))}</>, { total: true, classe: dailyBudget.availableReal >= 0 ? "text-green-400" : "text-red-400" })}
             </>
           ) : (
@@ -1027,7 +1055,18 @@ export const Dashboard = ({
      ganha — mostra o que falta pra calcular. Era só do painel limpo; 1.0.22 (28/10), com o card no TOPO do Dashboard
      pra todo mundo, vale pros dois (a conta não muda: sem renda não existe número honesto). */
   const semNadaAinda = totalIncome <= 0;
-  const blocoPodeGastar = semNadaAinda ? (
+  /* (v1029) só tem receita PREVISTA (salário do dia 30 anotado no dia 20): ela existe, só não entrou — o card diz
+     quando entra em vez de pedir "anotar minha renda". */
+  const receitaQueVem = semNadaAinda ? proximaReceitaPrevista(incomes) : null;
+  const blocoPodeGastar = receitaQueVem ? (
+    <div className="bg-card rounded-lg border border-border p-4" data-testid="pode-gastar-previsto">
+      <h3 className="text-xs font-bold mb-2 flex items-center gap-2">
+        <Wallet className="w-4 h-4" />
+        QUANTO POSSO GASTAR HOJE
+      </h3>
+      <p className="text-sm text-muted-foreground leading-snug">{textoDaReceitaQueVem(receitaQueVem)}</p>
+    </div>
+  ) : semNadaAinda ? (
     <div className="bg-card rounded-lg border border-border p-4" data-testid="pode-gastar-vazio">
       <h3 className="text-xs font-bold mb-2 flex items-center gap-2">
         <Wallet className="w-4 h-4" />
@@ -1113,6 +1152,15 @@ export const Dashboard = ({
                   <span className="text-orange-400 tabular-nums">-R$ {reais(Math.round(dailyBudget.unpaidBillsEstimate))}</span>
                 </div>
                 <p className="text-[9px] text-muted-foreground/60">Estimativa pelas contas sem valor anotado — anote o valor pra usar o número certo</p>
+              </div>
+            )}
+            {dailyBudget.gastoPrevistoReservado > 0 && (
+              <div className="text-[10px]">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Gastos previstos (reserva)</span>
+                  <span className="text-orange-400 tabular-nums">-R$ {reais(Math.round(dailyBudget.gastoPrevistoReservado))}</span>
+                </div>
+                <p className="text-[9px] text-muted-foreground/60">Gastos com data mais pra frente neste mês</p>
               </div>
             )}
             <div className="text-[10px] border-t border-border pt-1 mt-1">

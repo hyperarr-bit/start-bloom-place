@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SugestaoDeEmail } from "@/components/SugestaoDeEmail";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -110,6 +111,8 @@ const Entrar = () => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [appleLoading, setAppleLoading] = useState(false);
   const [failedOnce, setFailedOnce] = useState(false);
+  /** (v1029) o login falhou (senha errada ou código num e-mail sem conta) — só aí a sugestão de e-mail aparece */
+  const [loginFalhou, setLoginFalhou] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -125,6 +128,7 @@ const Entrar = () => {
     const { error } = await signIn(email.trim(), password);
     if (error) {
       setFailedOnce(true);
+      setLoginFalhou(true);
       setErrorMsg(
         error.message === "Invalid login credentials"
           ? neutro
@@ -236,6 +240,9 @@ const Entrar = () => {
           inputMode="email"
         />
       </div>
+      {/* v1029: ".con", "gmial"… — a mesma sugestão da landing (lib/email-sugestao). Aqui só DEPOIS que o login falhou
+          (senha ou código sem conta): quem criou a conta com o domínio errado não pode ser empurrada pro e-mail sem conta */}
+      {loginFalhou && <SugestaoDeEmail email={email} onCorrigir={setEmail} />}
     </div>
   );
 
@@ -301,11 +308,11 @@ const Entrar = () => {
         {soCodigo && (
           <div className="space-y-3">
             {telaCodigo ? (
-              <EntrarComCodigo email={email} funil="entrar_codigo" guiado rotulo="Receber código" enviarAoAbrir={!!emailJaTemConta} aviso={emailJaTemConta ? "Esse e-mail já tem conta." : undefined} onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }}>
+              <EntrarComCodigo email={email} onSemConta={() => setLoginFalhou(true)} funil="entrar_codigo" guiado rotulo="Receber código" enviarAoAbrir={!!emailJaTemConta} aviso={emailJaTemConta ? "Esse e-mail já tem conta." : undefined} onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }}>
                 {campoEmail}
               </EntrarComCodigo>
             ) : (
-              <EntrarComCodigo email={email} funil="entrar_2027" cheio rotulo="Mandar o código pro meu e-mail" onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }} />
+              <EntrarComCodigo email={email} onSemConta={() => setLoginFalhou(true)} funil="entrar_2027" cheio rotulo="Mandar o código pro meu e-mail" onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }} />
             )}
             {errorMsg && <p className="text-sm text-destructive leading-snug" role="alert">{errorMsg}</p>}
             <button type="button" onClick={() => { if (telaCodigo) trackEvent("funnel_click", { cta: "entrar_preferiu_senha", funil: "entrar_codigo" }); setQuerSenha(true); }} data-testid="entrar-com-senha" className="block w-full text-center text-[13px] text-muted-foreground underline underline-offset-2">
@@ -376,7 +383,7 @@ const Entrar = () => {
             e não quer sair pro navegador (ver EntrarComCodigo). */}
         {/\S+@\S+\.\S+/.test(email) && (
           <div className="mt-3">
-            <EntrarComCodigo email={email} funil="entrar" onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }} />
+            <EntrarComCodigo email={email} onSemConta={() => setLoginFalhou(true)} funil="entrar" onSession={() => { trackEvent("login_completed", { method: "codigo_email", source: "email_access", ...(next ? { next } : {}) }); navigate(destinoPos); }} />
           </div>
         )}
         </>)}

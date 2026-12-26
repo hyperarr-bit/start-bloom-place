@@ -31,6 +31,7 @@ import { computeLooseBillsOutflow, computeMonthlyOutflow } from "@/lib/finance-t
 import { parcelasComoGastos, somaParcelasDoMes, type Parcela } from "@/lib/finance-parcelas";
 import { CHAVE_FATURAS_PAGAS, cartaoDoId, faturasAVencer, parcelasDoMesPassado } from "@/lib/finance-faturas";
 import { variaveisDoMesLidas, type CardConfig } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { CARD_CONFIG_KEY, CUSTOM_CARDS_KEY, DEFAULT_CARDS } from "@/lib/finance-cards-dados";
 import { chaveArquivada } from "@/lib/virada-do-mes";
 import { DIAS_DA_ROTINA } from "@/lib/rotina-habitos";
@@ -137,14 +138,15 @@ export function lerMesDoPlanner(get: Get, agora: Date = new Date()): MesDoPlanne
      (= aba LIMITES). A lista de Gastos e o "Total dos gastos" seguem o que ela lançou no mês (a tabela do app, com o
      TOTAL dela). Com a virada PENDENTE o balde ainda é do mês passado e não há arquivo: segue o filtro pela data. */
   const contam: Record<string, unknown>[] = mesVisto
-    ? variaveisDoMesLidas(mesId, (k) => get<unknown>(k, undefined), perfil === PERFIL_TODOS ? undefined : perfil, mesId).noMes as unknown as Record<string, unknown>[]
+    ? variaveisDoMesLidas(mesId, (k) => get<unknown>(k, undefined), perfil === PERFIL_TODOS ? undefined : perfil, mesId, agora).noMes as unknown as Record<string, unknown>[]
     : expenses;
   const somaQueConta = contam.reduce((s, e) => s + Math.max(0, num(e.value)), 0);
   const somaFixos = fixed.reduce((s, e) => s + Math.max(0, num(e.value ?? e.amount)), 0);
   const somaParcelas = somaParcelasDoMes(parcelas as unknown as Parcela[]);
   const avulsas = computeLooseBillsOutflow(dueDays, fixed);
   const totalDespesas = centavos(computeMonthlyOutflow(somaQueConta, somaFixos, somaParcelas, avulsas));
-  const totalReceitas = centavos(incomes.reduce((s, i) => s + Math.max(0, num(i.value)), 0));
+  // (v1029) receita com data depois de hoje neste mês só soma no dia (lib/finance-previsto), como no app
+  const totalReceitas = centavos(queJaContam(incomes, agora, mesId).reduce((s, i) => s + Math.max(0, num(i.value)), 0));
 
   // vencimentos: as contas do mês (com ✓) — sem o mês visto, os fixos com dia, sem ✓
   const contasDoMes = dueDays.flatMap((d) => (d.bills ?? []).filter((b) => b && typeof b === "object").map((b) => ({

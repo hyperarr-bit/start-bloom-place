@@ -6,8 +6,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { categoriaPadraoComNome, useFinanceCategories } from "@/lib/finance-categories";
+import { ListaDeCategoriasPersonalizadas } from "@/components/finance/GerenciarCategorias";
 
 const CREATE = "__create__";
+const MANAGE = "__manage__";
 
 /**
  * Seletor de categoria com "➕ Criar categoria…" (pedido de cliente 19/07).
@@ -25,7 +27,7 @@ export const CategorySelect = ({
   placeholder?: string;
   className?: string;
 }) => {
-  const { variableCats, fixedCats, addCustom, nextPalette, byValue } = useFinanceCategories();
+  const { variableCats, fixedCats, addCustom, nextPalette, byValue, custom } = useFinanceCategories();
   const daLista = kind === "fixed" ? fixedCats : variableCats;
   /* (16/11) categoria escolhida que é da OUTRA lista (ex.: "Financiamento", padrão do fixo, num gasto
      variável) entra no fim do seletor — senão o campo aparecia vazio com a categoria gravada. */
@@ -33,9 +35,13 @@ export const CategorySelect = ({
   const cats = daOutra ? [...daLista, daOutra] : daLista;
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
+  /* v1029 — "GERENCIAR CATEGORIAS" no fim do seletor: clientes só achavam o "criar"; renomear/excluir morava só
+     na aba LIMITES. Abre a MESMA lista de lá (components/finance/GerenciarCategorias). */
+  const [managing, setManaging] = useState(false);
 
   const handleChange = (v: string) => {
     if (v === CREATE) { setName(""); setCreating(true); return; }
+    if (v === MANAGE) { setManaging(true); return; }
     onValueChange(v);
   };
 
@@ -65,8 +71,34 @@ export const CategorySelect = ({
           {cats.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
           <SelectSeparator />
           <SelectItem value={CREATE} className="text-primary font-semibold">+ Criar categoria…</SelectItem>
+          <SelectItem value={MANAGE} className="text-muted-foreground" data-testid="gerenciar-categorias">Gerenciar categorias</SelectItem>
         </SelectContent>
       </Select>
+
+      <Dialog open={managing} onOpenChange={setManaging}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Tag className="w-4 h-4" />
+              Suas categorias
+            </DialogTitle>
+          </DialogHeader>
+          <div className="pt-2">
+            {custom.length > 0 ? (
+              <ListaDeCategoriasPersonalizadas />
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-muted-foreground">
+                  Você ainda não criou nenhuma categoria. As que você criar aparecem aqui pra renomear ou excluir.
+                </p>
+                <Button className="w-full" onClick={() => { setManaging(false); setName(""); setCreating(true); }}>
+                  Criar categoria
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-w-sm">

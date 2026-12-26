@@ -157,6 +157,21 @@ export const propriedadesComuns = (): Record<string, unknown> => {
 };
 
 /**
+ * O SINAL DO PAYWALL (v1029, Android): `plataforma` + `app_build` + `device_id` explícitos no event_data de todo
+ * evento do paywall. O propriedadesComuns já soma os três, mas devolve {} se qualquer pedaço lançar, e o app_build
+ * sai "" no 1º boot até o plugin responder (o funil mostra o paywall justamente no 1º boot). Aqui cada campo é
+ * lido sozinho; build vazio no app dispara a leitura do plugin pros próximos eventos.
+ */
+export const sinalDoPaywall = (): { plataforma: string; app_build: string; device_id: string } => {
+  let plataforma = "web", app_build = "", device_id = "";
+  try { plataforma = plataformaApp(); } catch { /* fica web */ }
+  try { app_build = versaoDoApp().app_build; } catch { /* vazio */ }
+  try { device_id = deviceId(); } catch { /* vazio */ }
+  if (!app_build && plataforma !== "web") void carregarVersaoDoApp();
+  return { plataforma, app_build, device_id };
+};
+
+/**
  * Boot: garante id e turma, carrega a versão e, no app das lojas, emite
  * `app_primeira_abertura` uma vez por aparelho. `emitir` é injetado pra não
  * importar o analytics daqui (ele importa este módulo).

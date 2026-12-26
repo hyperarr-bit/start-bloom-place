@@ -61,6 +61,7 @@ import { syncFixedExpensesToBills } from "@/lib/finance-sync";
 import { usarListaDoPerfil, usarDueDaysDoPerfil, mesclarPerfil, mesclarPerfilDueDays, doPerfil, devolverAoPessoal, registrarPerfis, PERFIL_PESSOAL, PERFIL_TODOS, type Perfil } from "@/lib/finance-perfil";
 import { type Parcela, viradaDeParcelas, mesesAnteriores, chaveArquivadaDeParcelas, somaParcelasDoMes, somarMeses, marcarParcelaDoMes, parcelaPagaNoMes, valorDaParcelaNoMes } from "@/lib/finance-parcelas";
 import { variaveisDoMes } from "@/lib/finance-fatura";
+import { somaPrevista, somaQueJaConta } from "@/lib/finance-previsto";
 import { CHAVE_FATURAS_PAGAS, chaveDaFatura, ehEstimativaDaFatura, extrairFaturas, faturasAVencer, injetarFaturas, mesDeFechamento, parcelasDoMesPassado } from "@/lib/finance-faturas";
 import { TotalPorCartao } from "@/components/finance/TotalPorCartao";
 import { usePainelLimpo } from "@/hooks/use-painel-limpo";
@@ -423,7 +424,11 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
 
 
   // Computed values
-  const totalIncome = incomes.reduce((sum: number, i: any) => sum + i.value, 0);
+  /* (v1029, "valores entram no saldo mesmo programados pra data futura") receita com data DEPOIS de hoje neste mês
+     é PREVISTA: aparece na lista com o rótulo e só soma no dia (lib/finance-previsto). A previsão do fim do mês
+     conta o previsto (`receitaPrevista`/`gastoPrevisto`). O gasto previsto já sai de `variaveisMes.total`. */
+  const totalIncome = somaQueJaConta(incomes);
+  const receitaPrevista = somaPrevista(incomes);
   // Variáveis pela regra da FATURA (07/09): crédito depois do fechamento do
   // cartão sai deste mês e entra no seguinte; sem fechamento cadastrado a
   // conta é a de sempre (lib/finance-fatura).
@@ -433,6 +438,7 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
   // `expenses` cru segue só pras listas que EDITAM (tabela, importação) e pras que são por DATA (calendário, desafio da semana,
   // e no Dashboard `lancados`: ÚLTIMAS TRANSAÇÕES e o "mês em uso" do elogio da poupança).
   const totalVariableExpenses = variaveisMes.total;
+  const gastoPrevisto = variaveisMes.totalPrevisto;
   /* (07/11, bug "previsao-fatura") A parte das variáveis que veio da FATURA DO MÊS PASSADO (crédito depois do
      fechamento de lá): valor fechado, entra uma vez. A PREVISÃO DO FIM DO MÊS (Dashboard, Pergunte ao CORE, lista
      de desejos) a deixa fora do ritmo do dia. Sem cartão com fechamento é 0. */
@@ -650,6 +656,8 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
                 totalExpenses={monthlyOutflow}
                 monthlyInstallments={monthlyInstallments}
                 faturaDoMesAnterior={faturaDoMesAnterior}
+                receitaPrevista={receitaPrevista}
+                gastoPrevisto={gastoPrevisto}
                 totalDebts={totalDebts}
                 totalInvestments={totalInvestments}
                 expenses={variaveisMes.noMes}
@@ -727,6 +735,8 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
                 totalExpenses={monthlyOutflow}
                 monthlyInstallments={monthlyInstallments}
                 faturaDoMesAnterior={faturaDoMesAnterior}
+                receitaPrevista={receitaPrevista}
+                gastoPrevisto={gastoPrevisto}
                 totalDebts={totalDebts}
                 totalInvestments={totalInvestments}
                 expenses={variaveisMes.noMes}
@@ -926,6 +936,9 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
               setItems={setWishlistItems} 
               monthlyBudget={totalIncome}
               totalExpenses={totalExpenses}
+              /* (v1029) a lista de desejos é PREVISÃO do fim do mês: os previstos entram separados, uma vez (lib/finance-previsto) */
+              receitaPrevista={receitaPrevista}
+              gastoPrevisto={gastoPrevisto}
               totalDebts={totalDebts}
               monthlyInstallments={monthlyInstallments}
               fixedExpenses={fixedExpenses}
@@ -1013,6 +1026,8 @@ const IndexConteudo = ({ abaInicial, aoTrocarAba }: PropsDoConteudo) => {
           savingsRate,
           monthlyInstallments,
           faturaDoMesAnterior,
+          receitaPrevista,
+          gastoPrevisto,
           totalInvestments,
           totalDebts,
           // (07/11) a lista que CONTA no mês, a mesma dos LIMITES: "Como estão meus limites?" e "Onde tô

@@ -292,26 +292,9 @@ export function bracoCkoDoHtml(el: { getAttribute(n: string): string | null } = 
   return el.getAttribute("data-cko") === "v2" ? "v2" : "atual";
 }
 
-/** Os erros de domínio que mais aparecem (sugestão tocável embaixo do campo; nunca bloqueia). */
-const DOMINIO_ERRADO: Record<string, string> = {
-  "gmial.com": "gmail.com", "gmal.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gnail.com": "gmail.com",
-  "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmail.cm": "gmail.com", "gmail.om": "gmail.com", "gmaill.com": "gmail.com",
-  "gmail.com.br": "gmail.com", "gimail.com": "gmail.com", "gmeil.com": "gmail.com",
-  "hotmal.com": "hotmail.com", "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "hotmail.co": "hotmail.com",
-  "hotmail.con": "hotmail.com", "hotmil.com": "hotmail.com", "hormail.com": "hotmail.com", "hotamil.com": "hotmail.com",
-  "outlok.com": "outlook.com", "outloo.com": "outlook.com", "outlook.con": "outlook.com", "outllok.com": "outlook.com",
-  "iclod.com": "icloud.com", "icloud.con": "icloud.com", "icoud.com": "icloud.com", "icluod.com": "icloud.com",
-  "yaho.com.br": "yahoo.com.br", "yahoo.com.b": "yahoo.com.br", "yahooo.com.br": "yahoo.com.br",
-};
-
-/** "fulana@gmial.com" → "fulana@gmail.com" (null = nada a sugerir). */
-export function sugestaoDeEmail(bruto: string): string | null {
-  const e = bruto.trim().toLowerCase();
-  const i = e.lastIndexOf("@");
-  if (i < 1) return null;
-  const certo = DOMINIO_ERRADO[e.slice(i + 1)];
-  return certo ? `${e.slice(0, i)}@${certo}` : null;
-}
+/** A sugestão de e-mail digitado errado ("gmial.com" → "gmail.com") mora em lib/email-sugestao (v1029): o app usa a
+ *  mesma nas telas de entrar/criar conta. Daqui só reexporta — a landing segue importando de "./regras". */
+export { sugestaoDeEmail } from "@/lib/email-sugestao";
 
 /** 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o que fazer com o Pix da Stripe guardado no aparelho, pela resposta do stripe-status.
  *  O Pix da Stripe vence em 30 min e aí o PI volta pra "requires_payment_method" (doc da Stripe); "requires_action" = o QR ainda vale. */

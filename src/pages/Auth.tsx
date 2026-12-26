@@ -4,6 +4,7 @@ import { entrarComGoogle } from "@/lib/auth-nativo";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SugestaoDeEmail } from "@/components/SugestaoDeEmail";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, ArrowRight, Eye, EyeOff, Loader2, CheckCircle, User as UserIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -27,6 +28,8 @@ const GoogleIcon = () => (
 const Auth = () => {
   const [searchParams] = useSearchParams();
   const [isLogin, setIsLogin] = useState(() => searchParams.get("signup") !== "1");
+  /** (v1029) no ENTRAR a sugestão de e-mail só aparece depois que o login falhou; no CRIAR CONTA, ao digitar */
+  const [loginFalhou, setLoginFalhou] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -90,6 +93,7 @@ const Auth = () => {
     if (isLogin) {
       const { error } = await signIn(email, password);
       if (error) {
+        setLoginFalhou(true);
         toast({ title: "Erro ao entrar", description: error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message, variant: "destructive" });
       } else {
         trackEvent("login_completed", { method: "password" });
@@ -218,6 +222,8 @@ const Auth = () => {
                 autoComplete="email"
               />
             </div>
+            {/* v1029: a mesma sugestão da landing (lib/email-sugestao) */}
+            {(!isLogin || loginFalhou) && <SugestaoDeEmail email={email} onCorrigir={setEmail} className="-mt-1" />}
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input

@@ -373,9 +373,9 @@ export interface PraHoje { doDia: number; sobra: number; gasto: number }
  *  O número grande do card refaz a média do mês com o gasto de hoje dentro (um café de R$ 12 com 15 dias pela frente tira
  *  R$ 0,80 — ninguém sente); esta é o que dava no começo do dia menos o de hoje (123 − 12 = 111). `saidaDoMes` é a saída
  *  do mês JÁ com os gastos de hoje (a mesma que o card usa). Sem folga no começo do dia → null (o card já diz R$ 0). */
-export function praHojeDoDia(renda: number, saidaDoMes: number, gastoDeHoje: number, dueDays: unknown[], fixos: unknown[], dia: Date = new Date()): PraHoje | null {
+export function praHojeDoDia(renda: number, saidaDoMes: number, gastoDeHoje: number, dueDays: unknown[], fixos: unknown[], dia: Date = new Date(), gastoPrevisto: number = 0): PraHoje | null {
   const gasto = Number(gastoDeHoje) || 0;
-  const inicio = computeDailyBudget(renda, saidaDoMes - gasto, dueDays as never[], fixos as never[], dia);
+  const inicio = computeDailyBudget(renda, saidaDoMes - gasto, dueDays as never[], fixos as never[], dia, gastoPrevisto);
   if (inicio.cantSpend) return null;
   const doDia = Math.round(inicio.perDay);
   return { doDia, sobra: sobraPraHoje(doDia, gasto), gasto };

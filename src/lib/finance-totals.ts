@@ -128,15 +128,19 @@ export const computeDailyBudget = (
   dueDays: any[],
   fixedExpenses: any[],
   now: Date = new Date(),
+  gastoPrevisto: number = 0,
 ) => {
   const day = now.getDate();
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const remainingDays = daysInMonth - day + 1;
   const unpaidBillsEstimate = computeUnpaidOutsideOutflow(dueDays, fixedExpenses);
   const currentBalance = totalIncome - monthlyOutflow;
-  const availableReal = currentBalance - unpaidBillsEstimate;
+  /* (v1029, lib/finance-previsto) o GASTO PREVISTO (data depois de hoje neste mês) não está no saldo atual, mas o
+     dinheiro já tem destino: fica RESERVADO aqui, como a conta sem valor. A RECEITA prevista não entra — só no dia. */
+  const gastoPrevistoReservado = Number.isFinite(gastoPrevisto) ? Math.max(0, gastoPrevisto) : 0;
+  const availableReal = currentBalance - unpaidBillsEstimate - gastoPrevistoReservado;
   const perDay = availableReal / remainingDays;
-  return { availableReal, perDay, remainingDays, unpaidBillsEstimate, currentBalance, cantSpend: availableReal <= 0 };
+  return { availableReal, perDay, remainingDays, unpaidBillsEstimate, gastoPrevistoReservado, currentBalance, cantSpend: availableReal <= 0 };
 };
 
 /** 1.0.22 (28/10): a COR do "quanto posso gastar hoje" (verde/laranja/vermelho), tirada de dentro do Dashboard pra
@@ -171,6 +175,7 @@ export const statusDoPodeGastar = (
  */
 export const previsaoDoMes = ({
   totalIncome, monthlyOutflow, fixedExpenses, monthlyInstallments, dueDays, faturaDoMesAnterior = 0, agora = new Date(),
+  receitaPrevista = 0, gastoPrevisto = 0,
 }: {
   totalIncome: number;
   /** A saída do mês (computeMonthlyOutflow) — fixos + variáveis + parcelas + avulsas. */
@@ -182,6 +187,11 @@ export const previsaoDoMes = ({
    *  monthlyOutflow; fica fora do ritmo do dia. */
   faturaDoMesAnterior?: number;
   agora?: Date;
+  /** (v1029, lib/finance-previsto) Receita/gasto com data depois de hoje neste mês: ficam FORA do saldo atual
+   *  (`totalIncome`/`monthlyOutflow`) e entram AQUI, inteiros, uma vez — o projetado é exatamente pra isso.
+   *  O gasto previsto não vira ritmo do dia (é valor marcado, como a fatura do mês passado). */
+  receitaPrevista?: number;
+  gastoPrevisto?: number;
 }) => {
   const day = agora.getDate();
   const daysInMonth = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
@@ -193,11 +203,14 @@ export const previsaoDoMes = ({
   const projectedVariableRemaining = dailyVariableRate * remainingDays;
   const unpaidBillsEstimate = computeUnpaidOutsideOutflow(dueDays, fixedExpenses);
   /** Quanto o mês fecha de saída nesse ritmo. */
-  const saidaProjetada = monthlyOutflow + unpaidBillsEstimate + projectedVariableRemaining;
+  const receitaFutura = Number.isFinite(receitaPrevista) ? Math.max(0, receitaPrevista) : 0;
+  const gastoFuturo = Number.isFinite(gastoPrevisto) ? Math.max(0, gastoPrevisto) : 0;
+  const saidaProjetada = monthlyOutflow + unpaidBillsEstimate + projectedVariableRemaining + gastoFuturo;
   return {
     day, daysInMonth, remainingDays, fixedCostsRecorded, variableSpent, dailyVariableRate,
     projectedVariableRemaining, unpaidBillsEstimate, saidaProjetada,
-    projectedBalance: totalIncome - saidaProjetada,
+    receitaPrevista: receitaFutura, gastoPrevisto: gastoFuturo,
+    projectedBalance: totalIncome + receitaFutura - saidaProjetada,
     totalAlreadySpent: monthlyOutflow,
   };
 };

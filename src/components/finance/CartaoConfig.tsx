@@ -21,11 +21,14 @@ import { contaNoMesDoVencimento, rotuloVencimento } from "@/lib/finance-fatura";
  * ganha o campo de nome aqui mesmo; o `value` não muda, então gasto e parcela
  * já lançados acompanham o nome novo. As 11 bandeiras padrão não se renomeiam.
  */
-export const CartaoConfig = ({ card, label }: { card: string; label: string }) => {
+/** `abrirDeInicio` + `onFechar` (v1029): o aviso "sem dia de fechamento" do lançamento no crédito (ExpenseTable)
+ *  abre esta mesma edição já aberta, e some quando ela salva ou cancela. */
+export const CartaoConfig = ({ card, label, abrirDeInicio = false, onFechar }: { card: string; label: string; abrirDeInicio?: boolean; onFechar?: () => void }) => {
   const { configOf, setConfig, renameCustom, custom } = useFinanceCards();
   const cfg = configOf(card);
   const personalizado = custom.some((c) => c.value === card);
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAbertoInterno] = useState(abrirDeInicio);
+  const setAberto = (v: boolean) => { setAbertoInterno(v); if (!v) onFechar?.(); };
   const [nome, setNome] = useState(label);
   const [fecha, setFecha] = useState(cfg?.closingDay ? String(cfg.closingDay) : "");
   const [vence, setVence] = useState(cfg?.dueDay ? String(cfg.dueDay) : "");
@@ -81,8 +84,12 @@ export const CartaoConfig = ({ card, label }: { card: string; label: string }) =
     );
   }
 
+  /* (v1029) aberto pelo aviso do lançamento: diz de QUAL cartão é e afasta o rótulo da caixa (a borda de foco
+     encostava no "fecha dia") */
+  const espaco = abrirDeInicio ? "gap-2" : "gap-1";
   return (
-    <div className="flex items-center gap-1.5 flex-wrap">
+    <div className={`flex items-center flex-wrap ${abrirDeInicio ? "gap-x-3 gap-y-2" : "gap-1.5"}`}>
+      {abrirDeInicio && !personalizado && <span className="basis-full text-[11px] font-semibold text-foreground" data-testid="cartao-config-nome">{label}</span>}
       {personalizado && (
         <label className="text-[10px] text-muted-foreground flex items-center gap-1">
           nome
@@ -90,12 +97,12 @@ export const CartaoConfig = ({ card, label }: { card: string; label: string }) =
             className="h-7 w-28 text-xs px-1.5" autoFocus />
         </label>
       )}
-      <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+      <label className={`text-[10px] text-muted-foreground flex items-center ${espaco}`}>
         fecha dia
         <Input type="number" inputMode="numeric" min={1} max={31} value={fecha} onChange={(e) => setFecha(e.target.value)}
           placeholder="—" className="h-7 w-12 text-xs text-center px-1" autoFocus={!personalizado} />
       </label>
-      <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+      <label className={`text-[10px] text-muted-foreground flex items-center ${espaco}`}>
         vence dia
         <Input type="number" inputMode="numeric" min={1} max={31} value={vence} onChange={(e) => setVence(e.target.value)}
           placeholder="—" className="h-7 w-12 text-xs text-center px-1" />

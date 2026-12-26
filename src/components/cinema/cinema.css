@@ -1,0 +1,175 @@
+/* CINEMA (aba da Biblioteca, 17/11) — direção B "diário com ingresso".
+ * Estética PRÓPRIA do assunto (bordô de veludo de sala de cinema + mostarda de pipoca + papel creme de caderno),
+ * mantendo a cara de PLANNER do CORE: faixa colorida com título em CAIXA ALTA, grade fina, post-it, ingresso.
+ * Tokens com ESCOPO (.tema-cinema): fora da aba nada muda. Escuro = papel de sala escura (vinho quase preto),
+ * cores a ~60% de saturação, texto #F3E9EC (sem branco puro) — as leis do modo escuro de 17/09.
+ * Sem classes de cor do Tailwind aqui dentro, então o gerar-escuro.mjs não precisa conhecer nada disto. */
+
+.tema-cinema {
+  --cn-papel: #FBF6EE;
+  --cn-cartao: #FFFDF8;
+  --cn-tinta: #2A1A1F;
+  --cn-suave: #6F5C63;
+  --cn-linha: #EADFD2;
+  --cn-bordo: #8E1B32;
+  --cn-sobre-bordo: #FFFFFF;
+  --cn-bordo-suave: #F6E3E6;
+  --cn-most: #E5A823;
+  --cn-sobre-most: #2A1A1F;
+  --cn-most-suave: #FCEFD0;
+  --cn-estrela: #D99A12;
+  --cn-ingresso: #FFF6E3;
+  --cn-ingresso-linha: #E9D3A8;
+  --cn-postit: #FFE98A;
+  --cn-postit-tinta: #4A3A00;
+  --cn-sombra: rgba(42, 26, 31, 0.14);
+  --cn-fita: rgba(255, 255, 255, 0.55);
+  --cn-sombra-dura: #2A1A1F;
+  --cn-postit-borda: transparent;
+  background: var(--cn-papel);
+  color: var(--cn-tinta);
+}
+.dark .tema-cinema {
+  --cn-papel: #141012;
+  --cn-cartao: #1E181B;
+  --cn-tinta: #F3E9EC;
+  --cn-suave: #BBA9B0;
+  --cn-linha: #33292D;
+  --cn-bordo: #E07A8E;
+  --cn-sobre-bordo: #1E181B;
+  --cn-bordo-suave: #3A1D25;
+  --cn-most: #E9BA54;
+  --cn-sobre-most: #1E181B;
+  --cn-most-suave: #3A2E16;
+  --cn-estrela: #E9BA54;
+  --cn-ingresso: #241D1A;
+  --cn-ingresso-linha: #4A3C2C;
+  --cn-postit: #221D12;
+  --cn-postit-tinta: #F5E3A0;
+  --cn-postit-borda: rgba(233, 186, 84, 0.55);
+  --cn-sombra-dura: #000000;
+  --cn-sombra: rgba(0, 0, 0, 0.45);
+  --cn-fita: rgba(255, 255, 255, 0.12);
+}
+
+.tema-cinema .cn-serif { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-weight: 400; }
+.tema-cinema .cn-suave { color: var(--cn-suave); }
+.tema-cinema .cn-rotulo { font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--cn-suave); }
+.tema-cinema .cn-h3 { font-size: 11.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; margin: 20px 0 10px; }
+.tema-cinema .cn-h3 small { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--cn-suave); }
+
+/* Busca: caixa com sombra dura de caderno */
+.tema-cinema .cn-busca { display: flex; align-items: center; gap: 8px; background: var(--cn-cartao); border: 1.5px solid var(--cn-tinta); border-radius: 12px; padding: 0 6px 0 12px; box-shadow: 3px 3px 0 var(--cn-sombra-dura); }
+.tema-cinema .cn-busca input { flex: 1; min-width: 0; height: 46px; background: transparent; border: 0; outline: none; font-size: 16px; color: var(--cn-tinta); }
+.tema-cinema .cn-busca input::placeholder { color: var(--cn-suave); }
+.tema-cinema .cn-resultados { margin-top: 10px; background: var(--cn-cartao); border: 1px solid var(--cn-linha); border-radius: 12px; overflow: hidden; }
+.tema-cinema .cn-resultado { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--cn-linha); min-height: 64px; }
+.tema-cinema .cn-resultado:last-child { border-bottom: 0; }
+.tema-cinema .cn-resultado:active { background: var(--cn-bordo-suave); }
+
+/* Botões */
+.tema-cinema .cn-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 800; border: 1.5px solid var(--cn-tinta); color: var(--cn-tinta); background: var(--cn-cartao); transition: transform .1s; }
+.tema-cinema .cn-btn:active { transform: scale(.97); }
+.tema-cinema .cn-btn-cheio { background: var(--cn-bordo); border-color: var(--cn-bordo); color: var(--cn-sobre-bordo); }
+.tema-cinema .cn-btn-tinta { background: var(--cn-tinta); border-color: var(--cn-tinta); color: var(--cn-papel); }
+.tema-cinema .cn-btn:disabled { opacity: .45; }
+.tema-cinema .cn-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 800; border: 1.5px solid var(--cn-linha); background: var(--cn-cartao); color: var(--cn-tinta); }
+.tema-cinema .cn-chip[aria-pressed="true"] { background: var(--cn-tinta); border-color: var(--cn-tinta); color: var(--cn-papel); }
+
+/* Faixa de planner */
+.tema-cinema .cn-faixa { border: 1px solid var(--cn-linha); border-radius: 12px; overflow: hidden; background: var(--cn-cartao); }
+.tema-cinema .cn-faixa-topo { background: var(--cn-bordo); color: var(--cn-sobre-bordo); padding: 8px 12px; font-size: 11.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tema-cinema .cn-faixa-topo.mostarda { background: var(--cn-most); color: var(--cn-sobre-most); }
+.tema-cinema .cn-faixa-topo button { font-size: 11px; font-weight: 800; letter-spacing: .02em; text-transform: none; text-decoration: underline; text-underline-offset: 2px; min-height: 28px; }
+.tema-cinema .cn-tres { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--cn-linha); }
+.tema-cinema .cn-tres > div { padding: 10px 6px; text-align: center; border-right: 1px solid var(--cn-linha); }
+.tema-cinema .cn-tres > div:last-child { border-right: 0; }
+.tema-cinema .cn-tres b { display: block; font-size: 22px; font-weight: 900; line-height: 1.15; }
+
+/* Segmento (Quero ver / Diário / Números) */
+.tema-cinema .cn-seg { display: flex; border: 1.5px solid var(--cn-tinta); border-radius: 10px; overflow: hidden; }
+.tema-cinema .cn-seg button { flex: 1; min-height: 42px; font-size: 11.5px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; border-right: 1.5px solid var(--cn-tinta); color: var(--cn-tinta); }
+.tema-cinema .cn-seg button:last-child { border-right: 0; }
+.tema-cinema .cn-seg button[aria-selected="true"] { background: var(--cn-tinta); color: var(--cn-papel); }
+
+/* Pôster */
+.tema-cinema .cn-poster { position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--cn-linha); box-shadow: 0 1px 0 var(--cn-linha), 0 6px 14px var(--cn-sombra); }
+.tema-cinema .cn-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tema-cinema .cn-poster-tipo { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 8% 9%; color: #FFF8EE; }
+.tema-cinema .cn-poster-tipo .t { font-family: 'Instrument Serif', Georgia, serif; font-style: italic; line-height: 1; overflow-wrap: anywhere; }
+.tema-cinema .cn-poster-tipo .a { font-size: 9px; font-weight: 800; letter-spacing: .14em; opacity: .8; margin-top: 4px; }
+.tema-cinema .cn-poster-tipo:before { content: ""; position: absolute; left: 9%; right: 9%; top: 9%; height: 2px; background: currentColor; opacity: .5; }
+.tema-cinema .cn-selo { position: absolute; left: 5px; top: 5px; font-size: 8.5px; font-weight: 900; padding: 2px 5px; border-radius: 3px; color: #fff; letter-spacing: .02em; max-width: calc(100% - 10px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tema-cinema .cn-selo.com-prio { max-width: calc(100% - 34px); }
+.tema-cinema .cn-prio { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--cn-most); color: #2A1A1F; font-size: 11px; display: grid; place-items: center; font-weight: 900; }
+.tema-cinema .cn-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+@media (min-width: 640px) { .tema-cinema .cn-grade { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .tema-cinema .cn-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.tema-cinema .cn-cap { font-size: 11.5px; font-weight: 700; margin-top: 6px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tema-cinema .cn-cap2 { font-size: 10.5px; color: var(--cn-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Top 4 */
+.tema-cinema .cn-top4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tema-cinema .cn-top4-vazio { aspect-ratio: 2 / 3; border-radius: 6px; border: 1.5px dashed var(--cn-ingresso-linha); display: grid; place-items: center; color: var(--cn-suave); font-size: 20px; }
+
+/* Post-it do sorteio */
+.tema-cinema .cn-postit { border: 1.5px solid var(--cn-postit-borda); background: var(--cn-postit); color: var(--cn-postit-tinta); border-radius: 3px; padding: 16px 14px 14px; transform: rotate(-1deg); box-shadow: 0 8px 16px var(--cn-sombra); position: relative; }
+.tema-cinema .cn-postit:before { content: ""; position: absolute; top: -8px; left: 50%; width: 70px; height: 18px; margin-left: -35px; background: var(--cn-fita); transform: rotate(2deg); }
+.tema-cinema .cn-postit .cn-chip { background: transparent; border-color: currentColor; color: inherit; }
+.tema-cinema .cn-postit .cn-chip[aria-pressed="true"] { background: var(--cn-postit-tinta); color: var(--cn-postit); border-color: var(--cn-postit-tinta); }
+
+/* Vendo agora (séries) */
+.tema-cinema .cn-vendo { display: flex; gap: 12px; background: var(--cn-cartao); border: 1px solid var(--cn-linha); border-radius: 12px; padding: 10px; }
+.tema-cinema .cn-te { font-size: 12.5px; font-weight: 900; background: var(--cn-most-suave); padding: 5px 8px; border-radius: 6px; }
+
+/* Ingresso do diário */
+.tema-cinema .cn-ingresso { display: flex; background: var(--cn-ingresso); border: 1px solid var(--cn-ingresso-linha); border-radius: 10px; position: relative; width: 100%; text-align: left; }
+.tema-cinema .cn-canhoto { width: 60px; flex: none; border-right: 2px dashed var(--cn-ingresso-linha); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 0; position: relative; }
+.tema-cinema .cn-canhoto:before, .tema-cinema .cn-canhoto:after { content: ""; position: absolute; right: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--cn-papel); border: 1px solid var(--cn-ingresso-linha); }
+.tema-cinema .cn-canhoto:before { top: -9px; clip-path: inset(50% 0 0 0); }
+.tema-cinema .cn-canhoto:after { bottom: -9px; clip-path: inset(0 0 50% 0); }
+.tema-cinema .cn-canhoto b { font-size: 24px; font-weight: 900; line-height: 1; }
+.tema-cinema .cn-canhoto span { font-size: 9px; font-weight: 900; letter-spacing: .14em; color: var(--cn-bordo); }
+.tema-cinema .cn-canhoto i { font-size: 8.5px; font-style: normal; color: var(--cn-suave); margin-top: 4px; letter-spacing: .1em; font-weight: 800; }
+.tema-cinema .cn-estrelas { color: var(--cn-estrela); letter-spacing: 1px; }
+.tema-cinema .cn-amei { color: var(--cn-bordo); }
+.tema-cinema .cn-mes { font-size: 28px; margin: 22px 0 10px; display: flex; align-items: baseline; gap: 8px; }
+.tema-cinema .cn-mes small { font-family: Inter, system-ui, sans-serif; font-style: normal; font-size: 11px; color: var(--cn-suave); font-weight: 800; letter-spacing: .08em; }
+
+/* Formulário da sessão (o "assisti") */
+.tema-cinema .cn-form { background: var(--cn-ingresso); border: 1px solid var(--cn-ingresso-linha); border-radius: 12px; padding: 12px; }
+
+/* Números */
+.tema-cinema .cn-barra-meta { height: 12px; border-radius: 99px; background: var(--cn-linha); overflow: hidden; }
+.tema-cinema .cn-barra-meta i { display: block; height: 100%; background: var(--cn-bordo); border-radius: 99px; }
+.tema-cinema .cn-mes-a-mes { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 92px; border-bottom: 1px solid var(--cn-linha); background-image: linear-gradient(var(--cn-linha) 1px, transparent 1px); background-size: 100% 23px; }
+.tema-cinema .cn-mes-a-mes i { background: var(--cn-bordo); border-radius: 3px 3px 0 0; min-height: 0; position: relative; }
+.tema-cinema .cn-mes-a-mes i.agora { background: var(--cn-most); }
+.tema-cinema .cn-meses { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; font-size: 9px; text-align: center; color: var(--cn-suave); font-weight: 800; margin-top: 4px; }
+.tema-cinema .cn-genero { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; margin-top: 8px; }
+.tema-cinema .cn-genero .l { width: 124px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tema-cinema .cn-genero .b { flex: 1; height: 10px; background: var(--cn-linha); border-radius: 3px; overflow: hidden; }
+.tema-cinema .cn-genero .b i { display: block; height: 100%; background: var(--cn-tinta); opacity: .8; }
+.tema-cinema .cn-genero .n { width: 20px; text-align: right; color: var(--cn-suave); }
+
+/* Folha (sheet) dentro do tema: o Radix monta em portal, então a folha recebe a classe tema-cinema também */
+.tema-cinema.cn-folha { border-top-left-radius: 20px; border-top-right-radius: 20px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.tema-cinema .cn-campo { width: 100%; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--cn-linha); background: var(--cn-cartao); color: var(--cn-tinta); padding: 0 12px; font-size: 16px; outline: none; }
+.tema-cinema .cn-campo:focus { border-color: var(--cn-tinta); }
+.tema-cinema textarea.cn-campo { padding: 10px 12px; min-height: 64px; resize: vertical; }
+
+/* Estado vazio */
+.tema-cinema .cn-vazio { text-align: center; padding: 26px 18px 22px; border: 1.5px dashed var(--cn-ingresso-linha); border-radius: 16px; background: var(--cn-cartao); }
+.tema-cinema .cn-fantasmas { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.tema-cinema .cn-fantasmas div { width: 62px; aspect-ratio: 2 / 3; border-radius: 6px; }
+
+/* v1029b (QA 1.0.29): os botões do "Guardar no diário" presos no pé da folha (fundo do ingresso, sem cortar o
+ * conteúdo que passa por baixo) e, com o teclado aberto, a folha sem o respiro da área segura de baixo. */
+.tema-cinema .cn-form-pe { background: var(--cn-ingresso); box-shadow: 0 -10px 10px -6px var(--cn-ingresso); }
+.tema-cinema.cn-folha[data-teclado] { padding-bottom: 8px; }
+/* v1029b: o papel creme continua até o fim da tela — com o Diário curto e a página rolada até o fim sobrava uma
+ * faixa branca (o fundo do app) embaixo da aba. A sombra sem desfoque (deslocada e espalhada 50vh: começa no topo da aba) estende o papel pra baixo sem mudar a rolagem. */
+.tema-cinema.cn-aba { box-shadow: 0 50vh 0 50vh var(--cn-papel); clip-path: inset(-40px 0 -100vh 0); }
+/* v1029b: o campo em foco não pode ficar escondido atrás dos botões presos no pé — ao rolar até ele (rolarCampoFocado,
+ * scrollIntoView), sobra a altura do pé embaixo do campo. */
+.tema-cinema .cn-form .cn-campo { scroll-margin-bottom: 80px; }

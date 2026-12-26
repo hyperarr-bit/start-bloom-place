@@ -145,7 +145,12 @@ describe("dois-numeros (07/11): Comparação e Balanço (getMonthTotals, getExpe
   it("sem cartão com fechamento cadastrado, nada muda: a soma crua de sempre", () => {
     localStorage.removeItem(lsKey("finance-card-config"));
     expect(getMonthTotals("Outubro", UID, 2026, PERFIL_PESSOAL).custosVariaveis).toBe(1200);
+    // v1029 (lib/finance-previsto): hoje é 07/11 e o cinema é de 26/11 — sem fatura pra empurrar, ele é PREVISTO
+    // e só entra no total de novembro no dia 26 (antes do v1029 dava 60 já em 07/11)
+    expect(getMonthTotals("Novembro", UID, 2026, PERFIL_PESSOAL).custosVariaveis).toBe(0);
+    vi.setSystemTime(new Date(2026, 10, 26, 10));
     expect(getMonthTotals("Novembro", UID, 2026, PERFIL_PESSOAL).custosVariaveis).toBe(60);
+    vi.setSystemTime(hoje);
     expect(getExpensesByCategory({ ano: 2026, idx: 9 }, UID, PERFIL_PESSOAL)).toEqual({ mercado: 200, eletronicos: 1000 });
   });
 });

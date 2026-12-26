@@ -5,6 +5,7 @@ import { compartilharHtml, compartilharPlanilha } from "@/lib/compartilhar";
 import { isNativeShell } from "@/lib/native-shell";
 import { Button } from "@/components/ui/button";
 import { computeMonthlyBalance, computeSavingsRate } from "@/lib/finance-totals";
+import { queJaContam, separarPrevistos } from "@/lib/finance-previsto";
 import { ImportExtrato } from "@/components/finance/ImportExtrato";
 import { useFinanceCategories } from "@/lib/finance-categories";
 import { useUserData } from "@/hooks/use-user-data";
@@ -144,6 +145,7 @@ export const montarCSV = (
   incomes: Income[],
   despesas: LinhaDeDespesa[],
   rotuloCategoria: (c: string) => string,
+  agora: Date = new Date(),
 ): string => {
   const txt = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
   const num = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2).replace(".", ",");
@@ -151,8 +153,12 @@ export const montarCSV = (
   const linhas: string[] = [];
   if (tipo === "incomes" || tipo === "all") {
     linhas.push("RECEITAS", "Descrição;Valor;Data");
-    for (const i of incomes ?? []) linhas.push([txt(i.description), num(i.value), dia(i.date)].join(";"));
-    linhas.push(["TOTAL", num((incomes ?? []).reduce((s, i) => s + (Number(i.value) || 0), 0)), ""].join(";"));
+    // (v1029) a receita prevista (data mais pra frente neste mês) vai no arquivo marcada "(prevista)"; o TOTAL é o
+    // que já entrou (o mesmo "Receitas" da tela) e as previstas somam numa linha própria
+    const { valem, previstos } = separarPrevistos(incomes ?? [], agora);
+    for (const i of incomes ?? []) linhas.push([txt(previstos.includes(i) ? `${i.description} (prevista)` : i.description), num(i.value), dia(i.date)].join(";"));
+    linhas.push(["TOTAL", num(valem.reduce((s, i) => s + (Number(i.value) || 0), 0)), ""].join(";"));
+    if (previstos.length) linhas.push(["PREVISTAS", num(previstos.reduce((s, i) => s + (Number(i.value) || 0), 0)), ""].join(";"));
     linhas.push("");
   }
   if (tipo === "expenses" || tipo === "all") {
@@ -213,6 +219,9 @@ export const Reports = ({
   installments,
 }: ReportsProps) => {
   const { labelOf } = useFinanceCategories(); // resolve nome de categorias personalizadas
+  /* (v1029, lib/finance-previsto) o relatório é o que JÁ ACONTECEU, como o "Receitas" do topo (`totalIncome`): a
+     receita com data depois de hoje neste mês entra no dia. `incomes` cru segue só pro ImportExtrato (duplicados). */
+  const receitasDoMes = queJaContam(incomes);
   const { get } = useUserData();
   const currentMonth = mesAtualExtenso();
   // totalExpenses aqui já é a saída mensal completa (fixas + variáveis + parcelas),
@@ -388,7 +397,7 @@ export const Reports = ({
           <div>
             <h3 className="text-sm font-bold mb-2 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-green-400" />
-              Receitas ({incomes.length})
+              Receitas ({receitasDoMes.length})
             </h3>
             <div className="bg-muted/30 rounded-lg overflow-hidden">
               <table className="w-full text-xs">
@@ -400,7 +409,7 @@ export const Reports = ({
                 </thead>
                 <tbody>
                   {/* relatório é o mês INTEIRO — o corte em 10 linhas escondia lançamento (26/09) */}
-                  {incomes.map((i) => (
+                  {receitasDoMes.map((i) => (
                     <tr key={i.id} className="border-t border-border/50">
                       <td className="p-2">{i.description}</td>
                       <td className="p-2 text-right text-green-400 whitespace-nowrap">{reais(i.value)}</td>

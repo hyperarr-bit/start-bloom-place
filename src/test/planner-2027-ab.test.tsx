@@ -7,7 +7,7 @@
  *   · chaves off: nenhum evento ganha braco_planner (a página fica a de antes — os hashes travados em planner-2027.test.tsx).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { useCallback, useMemo, useState } from "react";
 import { readFileSync } from "node:fs";
@@ -208,7 +208,7 @@ describe("o app (Pacote2027 → PlannerB)", () => {
       const b = await screen.findByTestId("planner-b", {}, { timeout: 8000 });
       expect(b.getAttribute("data-estilo")).toBe(naOferta);
       expect(eventosDo("plano2027_planner_abrir")[0]).toMatchObject({ braco_planner: naOferta, braco_planner_via: "email" });
-      expect(eventosDo("plano2027_planner_view")[0]).toMatchObject({ braco_planner: naOferta, braco_planner_via: "email", estilo: naOferta });
+      await waitFor(() => expect(eventosDo("plano2027_planner_view")[0]).toMatchObject({ braco_planner: naOferta, braco_planner_via: "email", estilo: naOferta })); // sai um instante depois da tela
       r.unmount();
     }
   });
@@ -218,7 +218,7 @@ describe("o app (Pacote2027 → PlannerB)", () => {
     montar();
     fireEvent.click(screen.getByTestId("pacote-2027-pdf"));
     expect((await screen.findByTestId("planner-b", {}, { timeout: 8000 })).getAttribute("data-estilo")).toBe("core");
-    expect(eventosDo("plano2027_planner_view")[0]).toMatchObject({ braco_planner: "core", braco_planner_via: "reserva" });
+    await waitFor(() => expect(eventosDo("plano2027_planner_view")[0]).toMatchObject({ braco_planner: "core", braco_planner_via: "reserva" }));
   });
   it("chave off (versão A): o abrir não leva braço", () => {
     vi.spyOn(window, "open").mockReturnValue({ document: { write: vi.fn(), close: vi.fn() }, focus: vi.fn(), print: vi.fn() } as unknown as Window);

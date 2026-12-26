@@ -29,7 +29,14 @@ import type { DadosSemTeste } from "@/lib/revenuecat";
 import { AppLegalFooter } from "@/components/paywall/PaywallFlow";
 import { PixCheckout } from "@/components/paywall/PixCheckout";
 import { EntradaDeCodigo } from "@/components/paywall/EntradaDeCodigo";
-import { trackEvent, trackEventBeacon } from "@/lib/analytics";
+import { trackEvent as trackEventBase, trackEventBeacon as trackEventBeaconBase } from "@/lib/analytics";
+import { sinalDoPaywall } from "@/lib/aparelho";
+
+/* v1029 (memória android_paywall_sem_sinal_17_11): TODO evento deste paywall leva plataforma + app_build + device_id
+   explícitos no event_data (lib/aparelho `sinalDoPaywall`) — o funil do Android (viu → tocou → folha → pagou) se monta
+   por aparelho e por build. O `data` do evento vence, como no trackEvent. */
+const trackEvent = (nome: string, dados: Record<string, unknown> = {}) => trackEventBase(nome, { ...sinalDoPaywall(), ...dados });
+const trackEventBeacon = (nome: string, dados: Record<string, unknown> = {}) => trackEventBeaconBase(nome, { ...sinalDoPaywall(), ...dados });
 import { AREAS, type AreaKey } from "@/lib/funnel";
 import { CHAVES_FUNIL_W, guardarChave, lerChave, ehPerfilSimples } from "@/pages/funis/w/retomada";
 import {
@@ -468,6 +475,17 @@ export function PaywallW({
       await rc.prefetchVitalicio();
       if (!vivoRef.current) return;
       if (rc.estadoRevenueCat() === "pronto") setVitalicioNaLoja(rc.temVitalicio97());
+      /* v1029: `paywall_oferta_vista` também no app do Android (só saía no caminho do iPhone, o semTeste). 1× por
+         paywall aberto, depois da loja responder — com o build já lido do plugin (no 1º boot ele ainda não está). */
+      if (mensal34) {
+        try { const ap = await import("@/lib/aparelho"); await ap.carregarVersaoDoApp(); } catch { /* segue com o que tiver */ }
+        if (vivoRef.current) {
+          trackEvent("paywall_oferta_vista", {
+            funil: "w", loja: "android", area, braco: bracoEvento, produto: "core_vitalicio_97",
+            vitalicio_na_loja: rc.temVitalicio97(), estado_loja: rc.estadoRevenueCat(), trial: false,
+          });
+        }
+      }
       if (mensal34) void rc.prefetchSemTeste().then(() => { if (vivoRef.current) setLojaSemTeste((l) => ({ ...l, mensal: rc.dadosMensalAndroid() })); });
       if (!rc.temVitalicio97()) {
         retry = window.setTimeout(async () => {

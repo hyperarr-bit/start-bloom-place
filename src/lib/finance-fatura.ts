@@ -30,6 +30,7 @@ import { chaveArquivada, anotadoEmMs } from "@/lib/virada-do-mes";
 import { mesCorrenteId } from "@/lib/virada-contas";
 import { doPerfil } from "@/lib/finance-perfil";
 import { CARD_CONFIG_KEY } from "@/lib/finance-cards-dados";
+import { ehPrevisto, mesDeHojeBRT } from "@/lib/finance-previsto";
 
 export interface CardConfig {
   /** Dia em que a fatura fecha (1-31). Compra NESSE DIA ou depois vai pro mês seguinte (16/11). */
@@ -199,6 +200,10 @@ export interface VariaveisDoMes<T extends GastoDeCartao> {
   adiados: T[];
   /** Vindos da chave do mês anterior (compra depois do fechamento de lá). */
   doMesAnterior: T[];
+  /** (v1029) Do mês corrente com data depois de hoje (lib/finance-previsto): ficam FORA de `noMes`/`total` até
+   *  o dia; a previsão do fim do mês soma `totalPrevisto`. */
+  previstos: T[];
+  totalPrevisto: number;
   total: number;
 }
 
@@ -212,21 +217,26 @@ export const variaveisDoMes = <T extends GastoDeCartao>(
   anteriores: T[] | undefined | null,
   mes: string,
   configOf: (card: string) => CardConfig | undefined,
+  agora: Date = new Date(),
 ): VariaveisDoMes<T> => {
   const mesAnterior = somarMeses(mes, -1);
   const noMes: T[] = [];
   const adiados: T[] = [];
+  const previstos: T[] = [];
+  // (v1029) previsto só existe no mês de hoje (Brasília)
+  const mesDeHoje = mes === mesDeHojeBRT(agora);
   for (const g of Array.isArray(proprios) ? proprios : []) {
     // adiado = fatura DEPOIS do mês da chave; fatura anterior (compra antiga
     // ainda no balde) conta aqui mesmo — o balde é o mês, na dúvida
     if (mesesEntre(mes, mesDoGasto(g, configOf, mes)) > 0) adiados.push(g);
+    else if (mesDeHoje && ehPrevisto(g, agora)) previstos.push(g);
     else noMes.push(g);
   }
   const doMesAnterior = (Array.isArray(anteriores) ? anteriores : []).filter(
     (g) => mesDoGasto(g, configOf, mesAnterior) === mes,
   );
   const soma = (l: T[]) => l.reduce((s, g) => s + (Number.isFinite(Number(g?.value)) && g.value !== null ? Number(g.value) : 0), 0);
-  return { noMes: [...noMes, ...doMesAnterior], adiados, doMesAnterior, total: soma(noMes) + soma(doMesAnterior) };
+  return { noMes: [...noMes, ...doMesAnterior], adiados, doMesAnterior, previstos, totalPrevisto: soma(previstos), total: soma(noMes) + soma(doMesAnterior) };
 };
 
 /** "vence dia 10" ou "vence dia 5 do mês seguinte" (vencimento antes do
@@ -276,7 +286,7 @@ export const chaveDeGastosDoMes = (mesId: string, atual: string = mesCorrenteId(
  * `atual` é o mês corrente — quem simula outra data passa o dele.
  */
 export const variaveisDoMesLidas = <T extends GastoDeCartao & { perfil?: string }>(
-  mesId: string, ler: LeitorDeChave, perfil?: string, atual: string = mesCorrenteId(),
+  mesId: string, ler: LeitorDeChave, perfil?: string, atual: string = mesCorrenteId(), agora: Date = new Date(),
 ): VariaveisDoMes<T> => {
   const lista = (chave: string): T[] => { const v = ler(chave); return Array.isArray(v) ? (v as T[]) : []; };
   const doPerfilPedido = (l: T[]): T[] => (perfil ? doPerfil(l, perfil) : l);
@@ -285,5 +295,6 @@ export const variaveisDoMesLidas = <T extends GastoDeCartao & { perfil?: string 
     doPerfilPedido(lista(chaveDeGastosDoMes(somarMeses(mesId, -1), atual))),
     mesId,
     configOfDe(ler(CARD_CONFIG_KEY)),
+    agora,
   );
 };

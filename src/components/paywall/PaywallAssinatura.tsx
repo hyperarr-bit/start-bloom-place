@@ -52,7 +52,11 @@ import {
 } from "@/lib/loja";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserData } from "@/hooks/use-user-data";
-import { trackEvent } from "@/lib/analytics";
+import { trackEvent as trackEventBase } from "@/lib/analytics";
+import { sinalDoPaywall } from "@/lib/aparelho";
+
+/* v1029: todo evento deste paywall leva plataforma + app_build + device_id explícitos (lib/aparelho sinalDoPaywall). */
+const trackEvent = (nome: string, dados: Record<string, unknown> = {}) => trackEventBase(nome, { ...sinalDoPaywall(), ...dados });
 import { estadoTeste, limparGuiaSemente } from "@/lib/teste-gratis";
 import { AREAS, type AreaKey } from "@/lib/funnel";
 import { agendarResgateDoPlano, cancelarResgateDoPlano, cancelarReguaDoTeste, pedirLembreteDoTeste } from "@/lib/notificacoes";
@@ -288,6 +292,11 @@ export function PaywallAssinatura({
         mensalVista: rc.temMensalVista(),
       });
       ler();
+      /* v1029: `paywall_oferta_vista` também no Android (só o iPhone mandava), 1× por abertura, com o build já lido */
+      if (!apple) {
+        try { const ap = await import("@/lib/aparelho"); await ap.carregarVersaoDoApp(); } catch { /* segue */ }
+        if (vivoRef.current) trackEvent("paywall_oferta_vista", { contexto, loja: "android", produto: "core_vitalicio_97", vitalicio_na_loja: rc.temVitalicio97(), estado_loja: rc.estadoRevenueCat(), trial: false });
+      }
       if (!apple) void rc.prefetchSemTeste().then(() => { if (vivoRef.current) setPrecoMensal34(rc.dadosMensalAndroid()?.preco ?? null); });
       if (apple) {
         await rc.prefetchAnualIos();

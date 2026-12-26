@@ -34,6 +34,7 @@ import { localDayKey } from "./utils";
 import { CHAVE_DIAS_ANOTADOS, CHAVE_HUB_STREAK, calcularSequencia, diasEfetivos, somarDias } from "./sequencia";
 import { computeDailyBudget, computeLooseBillsOutflow, computeMonthlyOutflow } from "./finance-totals";
 import { variaveisDoMesLidas } from "./finance-fatura";
+import { queJaContam } from "./finance-previsto";
 import { mesCorrenteId } from "./virada-contas";
 import { somaParcelasDoMes, type Parcela } from "./finance-parcelas";
 import { reais } from "./dinheiro";
@@ -218,24 +219,25 @@ export function porDiaDasFinancas(get: Leitor, dia: Date = new Date()): number |
   return v === null ? null : Math.floor(v);
 }
 /** As entradas do card QUANTO POSSO GASTAR HOJE lidas das Finanças dela (null sem renda). */
-function entradasDoCard(get: Leitor) {
-  const receitas = soma(get<unknown>("finance-incomes", []));
+function entradasDoCard(get: Leitor, dia: Date = new Date()) {
+  // (v1029) receita com data depois de hoje neste mês só conta no dia (lib/finance-previsto)
+  const receitas = soma(queJaContam(lista(get<unknown>("finance-incomes", [])), dia));
   if (!(receitas > 0)) return null;
   const dueDays = lista(get<unknown>("finance-dueDays", [])) as Array<{ day?: number; bills?: Array<{ name?: string; paid?: boolean }> }>;
   const fixos = lista(get<unknown>("finance-fixed-expenses", []));
   // (17/10) + contas avulsas do MEU MÊS, como no card do Dashboard
   // (07/11, bug "dois-numeros") variáveis pela REGRA DA FATURA, como o card (lib/finance-fatura)
-  const variaveis = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined));
+  const variaveis = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), undefined, mesCorrenteId(), dia);
   const saida = computeMonthlyOutflow(variaveis.total, soma(fixos), somaParcelasDoMes(lista(get<unknown>("finance-installments", [])) as Parcela[]), computeLooseBillsOutflow(dueDays, fixos));
   // `noMes`: as variáveis que contam neste mês — o gasto de hoje sai daqui, como no Index (bug "missao-sobra-fatura")
-  return { receitas, saida, dueDays, fixos, noMes: variaveis.noMes };
+  return { receitas, saida, dueDays, fixos, noMes: variaveis.noMes, gastoPrevisto: variaveis.totalPrevisto };
 }
 /** O "quanto posso gastar por dia" SEM arredondar (o card do Dashboard mostra Math.round disto), ou null sem renda/folga. */
 export function porDiaExato(get: Leitor, dia: Date = new Date()): number | null {
   try {
-    const e = entradasDoCard(get);
+    const e = entradasDoCard(get, dia);
     if (!e) return null;
-    const orc = computeDailyBudget(e.receitas, e.saida, e.dueDays, e.fixos, dia);
+    const orc = computeDailyBudget(e.receitas, e.saida, e.dueDays, e.fixos, dia, e.gastoPrevisto);
     return !orc.cantSpend && orc.perDay > 0 ? orc.perDay : null;
   } catch { return null; }
 }
@@ -243,11 +245,11 @@ export function porDiaExato(get: Leitor, dia: Date = new Date()): number | null 
  *  `praHojeDoDia`; o gasto de hoje = os gastos com a data de hoje). null sem renda / sem folga no começo do dia. */
 export function praHojeDasFinancas(get: Leitor, dia: Date = new Date()): PraHoje | null {
   try {
-    const e = entradasDoCard(get);
+    const e = entradasDoCard(get, dia);
     if (!e) return null;
     // (07/11, bug "missao-sobra-fatura") o gasto de hoje da MESMA lista da saída (regra da fatura), como o Index
     // passa ao card: crédito de hoje depois do fechamento é do mês seguinte e não sai de uma saída que não o tem
-    return praHojeDoDia(e.receitas, e.saida, gastoDoDia(e.noMes, localDayKey(dia)), e.dueDays, e.fixos, dia);
+    return praHojeDoDia(e.receitas, e.saida, gastoDoDia(e.noMes, localDayKey(dia)), e.dueDays, e.fixos, dia, e.gastoPrevisto);
   } catch { return null; }
 }
 
@@ -288,12 +290,13 @@ export function conteudoDoModulo(get: Leitor, modulo: ModuloDaMissao, amanha: Da
         if (hojeConta) return comModulo("financas", { title: `${hojeConta.name} vence hoje`, body: "Paga e marca como paga em Finanças — 5 segundos, e o mês fica em dia." }, true);
         const amanhaConta = contas(depois.getDate())[0];
         if (amanhaConta && depois.getMonth() === amanha.getMonth()) return comModulo("financas", { title: `${amanhaConta.name} vence amanhã`, body: "Já está no seu radar em Finanças. Confere se o dinheiro está separado." }, true);
-        const receitas = soma(get<unknown>("finance-incomes", []));
+        const receitas = soma(queJaContam(lista(get<unknown>("finance-incomes", [])), amanha));
         if (receitas > 0) {
           const fixosDoMes = lista(get<unknown>("finance-fixed-expenses", []));
-          // (07/11) variáveis pela regra da fatura, como o card (lib/finance-fatura)
-          const saida = computeMonthlyOutflow(variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined)).total, soma(fixosDoMes), somaParcelasDoMes(lista(get<unknown>("finance-installments", [])) as Parcela[]), computeLooseBillsOutflow(dueDays, fixosDoMes));
-          const orc = computeDailyBudget(receitas, saida, dueDays, fixosDoMes, amanha);
+          // (07/11) variáveis pela regra da fatura, como o card (lib/finance-fatura); (v1029) previsto no dia da notificação
+          const variaveis = variaveisDoMesLidas(mesCorrenteId(), (k) => get<unknown>(k, undefined), undefined, mesCorrenteId(), amanha);
+          const saida = computeMonthlyOutflow(variaveis.total, soma(fixosDoMes), somaParcelasDoMes(lista(get<unknown>("finance-installments", [])) as Parcela[]), computeLooseBillsOutflow(dueDays, fixosDoMes));
+          const orc = computeDailyBudget(receitas, saida, dueDays, fixosDoMes, amanha, variaveis.totalPrevisto);
           if (!orc.cantSpend && orc.perDay > 0) return comModulo("financas", { title: `Hoje dá pra gastar até R$ ${reais(Math.floor(orc.perDay))}`, body: "Sem apertar o mês. Anota o 1º gasto do dia e o CORE recalcula na hora." }, true);
         }
         return comModulo("financas", fb, false);

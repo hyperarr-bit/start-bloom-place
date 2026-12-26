@@ -27,7 +27,7 @@ const ESPERA_REENVIO_S = 60;
 
 const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function EntrarComCodigo({ email, funil, onSession, className = "", rotulo = "Entrar sem senha — receber código por e-mail", cheio = false, guiado = false, enviarAoAbrir = false, aviso, children }: {
+export function EntrarComCodigo({ email, funil, onSession, className = "", rotulo = "Entrar sem senha — receber código por e-mail", cheio = false, guiado = false, enviarAoAbrir = false, aviso, onSemConta, children }: {
   email: string;
   /** Botão cheio (quando o código é o caminho principal da tela, ex.: o "Planejar meu 2027"). */
   cheio?: boolean;
@@ -43,6 +43,8 @@ export function EntrarComCodigo({ email, funil, onSession, className = "", rotul
   enviarAoAbrir?: boolean;
   /** Só com `guiado`: frase acima de "Mandei um código". */
   aviso?: string;
+  /** (v1029) o e-mail não tem conta — o /entrar mostra aí a sugestão de e-mail digitado errado */
+  onSemConta?: () => void;
   /** Só com `guiado`: o campo de e-mail, acima do botão. Com ele, o cartão do código ganha "Trocar e-mail". */
   children?: ReactNode;
 }) {
@@ -97,7 +99,7 @@ export function EntrarComCodigo({ email, funil, onSession, className = "", rotul
       setFase("codigo");
       return;
     }
-    if (/signups not allowed|not found/i.test(msg)) { setSemConta(true); setFase("botao"); return; }
+    if (/signups not allowed|not found/i.test(msg)) { setSemConta(true); setFase("botao"); onSemConta?.(); return; }
     setErro(/rate|limit/i.test(msg) ? "Muitos pedidos agora. Tenta de novo em 1 minuto." : "Não consegui mandar o código. Tenta de novo em alguns segundos.");
     setFase(reenvio ? "codigo" : "botao");
   };
@@ -115,13 +117,15 @@ export function EntrarComCodigo({ email, funil, onSession, className = "", rotul
     trackEvent("funnel_click", { cta: "codigo_email_enviar", funil });
     const { error } = await supabase.auth.signInWithOtp({ email: alvo, options: { shouldCreateUser: false } });
     if (error) {
+      const semContaAqui = /signups not allowed|not found/i.test(error.message || "");
       trackEvent("funnel_error", { where: "codigo_email_enviar", funil, message: (error.message || "").slice(0, 200) });
       setErro(/rate|limit|security purposes/i.test(error.message || "")
         ? "Já mandei um código há pouco. Confere a caixa de entrada e o spam."
-        : /signups not allowed|not found/i.test(error.message || "")
+        : semContaAqui
           ? "Não achei conta com esse e-mail. Confere se é o mesmo do cadastro."
           : "Não consegui mandar o código. Tenta de novo em alguns segundos.");
       setFase("botao");
+      if (semContaAqui) onSemConta?.();
       return;
     }
     setFase("codigo");

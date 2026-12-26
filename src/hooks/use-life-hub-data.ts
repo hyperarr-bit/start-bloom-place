@@ -6,6 +6,7 @@ import { doPerfil, doPerfilDueDays, PERFIL_PESSOAL } from "@/lib/finance-perfil"
 import { somaParcelasDoMes, type Parcela } from "@/lib/finance-parcelas";
 import { computeLooseBillsOutflow, computeMonthlyBalance, computeMonthlyOutflow } from "@/lib/finance-totals";
 import { variaveisDoMesLidas } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { mesCorrenteId } from "@/lib/virada-contas";
 import { CHAVE_KCAL, CHAVE_META_KCAL_ANTIGA, CHAVE_META_KCAL_MODO, META_KCAL_PADRAO, consumoDoDia, nomeDoDiaDieta } from "@/lib/dieta-consumo";
 import { CHAVE_MACROS, type MacrosPlano } from "@/lib/dieta-macros";
@@ -177,7 +178,8 @@ export function useLifeHubData(): LifeHubData {
     const incomes = doPerfil(get<any[]>("finance-incomes", []), perfil);
     const variableExpenses = doPerfil(get<any[]>("finance-expenses", []), perfil);
     const fixedExpenses = doPerfil(get<any[]>("finance-fixed-expenses", []), perfil);
-    const totalIncome = incomes.reduce((s: number, i: any) => s + (Number(i.value) || Number(i.amount) || 0), 0);
+    // (v1029) receita com data depois de hoje neste mês só soma no dia (lib/finance-previsto) — o saldo da Home = o do módulo
+    const totalIncome = queJaContam(incomes).reduce((s: number, i: any) => s + (Number(i.value) || Number(i.amount) || 0), 0);
     /* (07/11, bug "dois-numeros") as variáveis do mês pela REGRA DA FATURA, como o módulo (lib/finance-fatura): compra
        no crédito depois do fechamento é da fatura do mês que vem; a do mês passado depois do fechamento de lá conta
        aqui. A Home somava o balde cru e dava outro saldo. `variableExpenses` (cru) segue só pro "gasto de hoje". */

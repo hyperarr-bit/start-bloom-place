@@ -158,7 +158,7 @@ export const getExpensesByCategory = (m: MesAno, userId: string | null, perfil: 
   const keys = getFinanceStorageKeys(ALL_MONTHS[m.idx], m.ano);
   // (07/11, bug "dois-numeros") as variáveis que CONTAM no mês, pela regra da fatura — a mesma lista de
   // getMonthTotals/totaisDoMes e da tela (lib/finance-fatura); senão a categoria não fecha com o total
-  const expenses = variaveisDoMesLidas(idDeMesAno(m), (chave) => readMonthData(userId, chave), perfil, mesCorrenteId(agora)).noMes;
+  const expenses = variaveisDoMesLidas(idDeMesAno(m), (chave) => readMonthData(userId, chave), perfil, mesCorrenteId(agora), agora).noMes;
   const fixed = doPerfil(readMonthData(userId, keys.fixed) || [], perfil);
   const grouped: Record<string, number> = {};
 

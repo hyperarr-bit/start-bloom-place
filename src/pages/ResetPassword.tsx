@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAuthRedirectUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SugestaoDeEmail } from "@/components/SugestaoDeEmail";
 import { motion } from "framer-motion";
 import { Mail, ArrowLeft, Loader2, CheckCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -60,6 +61,8 @@ const ResetPassword = () => {
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input type="email" placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-10" required autoComplete="email" />
           </div>
+          {/* v1029: o link vai pro e-mail digitado — "gmial.com" manda pro nada (lib/email-sugestao) */}
+          <SugestaoDeEmail email={email} onCorrigir={setEmail} className="-mt-2" />
           <Button type="submit" disabled={loading} className="w-full gap-2">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Enviar link de recuperação"}
           </Button>

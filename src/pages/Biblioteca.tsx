@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, lazy, Suspense } from "react";
 import { useAbasOcultas } from "@/hooks/use-abas-ocultas";
 import { AbasOcultaveis } from "@/components/ui/abas-ocultaveis";
 import { IconeDoModulo } from "@/components/modules/IconeDoModulo";
@@ -150,6 +150,9 @@ const useTelaLarga = () => {
 const TABS = [
   { v: "lendo", l: "Lendo Agora", icon: "📖" },
   { v: "estante", l: "Estante", icon: "📚" },
+  // 17/11 (pedido do dono): filmes e séries — components/cinema, chaves lib-cinema*. Fica na 3ª casa pra aparecer
+  // sem rolar a fileira no celular; quem já organizou as abas recebe ela logo depois da Estante (ordenarAbas).
+  { v: "cinema", l: "Cinema", icon: "🎬" },
   { v: "insights", l: "Insights", icon: "💡" },
   { v: "emprestados", l: "Emprestados", icon: "📤" },
   { v: "desafio", l: "Desafio", icon: "🏆" },
@@ -209,6 +212,9 @@ const ImportFromUrl = ({ onImport }: { onImport: (data: { title: string; author:
     </div>
   );
 };
+
+/* A aba Cinema vem em pedaço próprio do bundle: quem só lê livros não baixa o cinema. */
+const AbaCinema = lazy(() => import("@/components/cinema/AbaCinema"));
 
 // ── Main Component ──
 const Biblioteca = () => {
@@ -556,7 +562,7 @@ const Biblioteca = () => {
 
   // ── RENDER ──
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24">
+    <div className={`min-h-screen bg-background text-foreground ${tab === "cinema" ? "" : "pb-24"}`}>
       <SpotlightOverlay
         moduleKey="biblioteca"
         steps={[
@@ -581,11 +587,12 @@ const Biblioteca = () => {
 
       {/* 16/10: a intro do módulo fica dentro da calha da página (o "Dicas" antigo segue como era, colado na borda) */}
       <div className={introLigada() ? "px-4 pt-4 [&:empty]:hidden max-w-5xl mx-auto" : "max-w-5xl mx-auto lg:px-4 lg:pt-4 [&:empty]:hidden"}>
-      <BoasVindasDoModulo moduleId="biblioteca" />
+      {/* as dicas falam de livro — na aba Cinema ficam fora (a aba tem o estado vazio dela) */}
+      {tab !== "cinema" && <BoasVindasDoModulo moduleId="biblioteca" />}
       </div>
 
-      {/* Stats */}
-      <div className="px-4 py-2 lg:pt-4 max-w-5xl mx-auto">
+      {/* Stats (dos livros — a aba Cinema tem os números dela) */}
+      {tab !== "cinema" && <div className="px-4 py-2 lg:pt-4 max-w-5xl mx-auto">
         <div className="grid grid-cols-4 gap-2">
           {[
             { icon: "📚", val: books.length, label: "Total" },
@@ -600,9 +607,16 @@ const Biblioteca = () => {
             </div>
           ))}
         </div>
-      </div>
+      </div>}
 
       <div className="px-4 max-w-5xl mx-auto">
+
+          {/* ══════ TAB: CINEMA (17/11) ══════ */}
+          {tab === "cinema" && (
+            <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
+              <AbaCinema />
+            </Suspense>
+          )}
 
           {/* ══════ TAB: LENDO AGORA ══════ */}
           {tab === "lendo" && <div className="space-y-4 mt-4">
@@ -1102,14 +1116,14 @@ const Biblioteca = () => {
           </div>}
       </div>
 
-      {/* FAB */}
-      <button
+      {/* FAB (na aba Cinema não aparece: a busca já fica no topo e o botão cobria pôster e números — revisão 17/11) */}
+      {tab !== "cinema" && <button
         onClick={() => { setTab("estante"); openNew(); }}
         aria-label="Adicionar livro"
         className="fixed bottom-20 right-4 w-14 h-14 rounded-full bg-orange-500 hover:bg-orange-600 text-white shadow-lg flex items-center justify-center z-30 transition-transform active:scale-90"
       >
         <Plus className="w-6 h-6" />
-      </button>
+      </button>}
     </div>
   );
 };

@@ -9,6 +9,7 @@ import { useFinanceCategories, type FinanceCategory } from "@/lib/finance-catego
 import { doPerfil, nomeDoPerfil, PERFIL_PESSOAL, PERFIL_TODOS, type Perfil } from "@/lib/finance-perfil";
 import { type Parcela, parcelasComoGastos } from "@/lib/finance-parcelas";
 import { numeroBR } from "@/lib/data-normalizers";
+import { ListaDeCategoriasPersonalizadas } from "@/components/finance/GerenciarCategorias";
 
 /** Dinheiro com 2 casas (26/09): "R$ 1.850,00 / R$ 1.900,00". */
 const brl = (v: number) => (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -262,11 +263,9 @@ export const CategoryBudgets = ({ expenses: gastos, perfil = PERFIL_PESSOAL, per
   const { get } = useUserData();
   const expenses = [...gastos, ...parcelasComoGastos(parcelas ?? get<Parcela[]>("finance-installments", []))];
   // fonte única: categorias padrão + personalizadas (com renomear/excluir)
-  const { allCats: categories, custom, renameCustom, removeCustom } = useFinanceCategories();
+  const { allCats: categories, custom } = useFinanceCategories();
   const [budgetsPessoal, setBudgetsPessoal] = usePersistedState<Tetos>("finance-category-budgets", {});
   const [budgetsEmpresas, setBudgetsEmpresas] = usePersistedState<Record<string, Tetos>>("finance-category-budgets-perfis", {});
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
 
   const consolidado = perfil === PERFIL_TODOS;
   const temEmpresas = perfis.length > 0;
@@ -332,63 +331,9 @@ export const CategoryBudgets = ({ expenses: gastos, perfil = PERFIL_PESSOAL, per
             <Tag className="w-3.5 h-3.5 text-muted-foreground" />
             <span className="text-xs font-bold tracking-wide uppercase">Suas categorias</span>
           </div>
-          <div className="p-3 space-y-1.5">
-            {custom.map(cat => {
-              const isRenaming = renaming === cat.value;
-              return (
-                <div key={cat.value} className="flex items-center justify-between gap-2">
-                  {isRenaming ? (
-                    <>
-                      <Input
-                        value={renameValue}
-                        onChange={e => setRenameValue(e.target.value)}
-                        onKeyDown={e => {
-                          if (e.key === "Enter") {
-                            const r = renameCustom(cat.value, renameValue);
-                            if (r.error) { toast.error(r.error); return; }
-                            setRenaming(null);
-                          }
-                        }}
-                        maxLength={24}
-                        autoFocus
-                        className="h-7 text-xs flex-1"
-                      />
-                      <button
-                        type="button"
-                        onPointerDown={e => { e.preventDefault(); const r = renameCustom(cat.value, renameValue); if (r.error) { toast.error(r.error); return; } setRenaming(null); }}
-                        className="h-8 w-8 inline-flex items-center justify-center rounded-md text-green-500 hover:bg-green-500/10"
-                        aria-label="Salvar nome"
-                      ><Check className="w-4 h-4" /></button>
-                      <button
-                        type="button"
-                        onPointerDown={e => { e.preventDefault(); setRenaming(null); }}
-                        className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-                        aria-label="Cancelar"
-                      ><X className="w-4 h-4" /></button>
-                    </>
-                  ) : (
-                    <>
-                      <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${cat.color}`}>{cat.label}</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => { setRenaming(cat.value); setRenameValue(cat.label); }}
-                          className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-                          aria-label={`Renomear ${cat.label}`}
-                        ><Pencil className="w-3.5 h-3.5" /></button>
-                        <button
-                          onClick={() => { removeCustom(cat.value); toast.success("Categoria removida"); }}
-                          className="h-8 w-8 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-destructive"
-                          aria-label={`Excluir ${cat.label}`}
-                        ><Trash2 className="w-3.5 h-3.5" /></button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            <p className="text-[10px] text-muted-foreground pt-1">
-              Excluir tira a categoria da lista, mas os gastos já lançados nela continuam intactos.
-            </p>
+          <div className="p-3">
+            {/* v1029: a mesma lista do "Gerenciar categorias" do seletor (components/finance/GerenciarCategorias) */}
+            <ListaDeCategoriasPersonalizadas />
           </div>
         </div>
       )}

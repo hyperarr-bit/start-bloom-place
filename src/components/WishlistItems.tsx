@@ -33,6 +33,10 @@ interface WishlistItemsProps {
   dueDays?: any[];
   /** (07/11) fatura do mês anterior que cai neste (Index variaveisMes.doMesAnterior) — fora do ritmo da previsão. */
   faturaDoMesAnterior?: number;
+  /** (v1029, lib/finance-previsto) receita/gasto com data depois de hoje neste mês: fora do saldo atual, entram
+   *  na previsão UMA vez (o gasto previsto não vira ritmo do dia) — a mesma conta do Dashboard. */
+  receitaPrevista?: number;
+  gastoPrevisto?: number;
 }
 
 const priorityConfig = {
@@ -72,12 +76,15 @@ export const previsaoDoMes = (
   /** (07/11, bug "previsao-fatura") a fatura do mês anterior que cai neste (Index variaveisMes.doMesAnterior):
    *  já está em `gastosFixosEVariaveis`, entra uma vez e não segue o ritmo do dia — como no Dashboard. */
   faturaDoMesAnterior = 0,
+  /** (v1029) gasto com data depois de hoje neste mês: entra inteiro na saída, uma vez, fora do ritmo do dia */
+  gastoPrevisto = 0,
 ) => {
   const fixos = (fixedExpenses ?? []).reduce((s: number, e) => s + (Number(e?.value) || 0), 0);
   const variaveis = Math.max(0, gastosFixosEVariaveis - fixos);
   const doDiaADia = Math.max(0, variaveis - (Number.isFinite(faturaDoMesAnterior) ? Math.max(0, faturaDoMesAnterior) : 0));
   // (17/10) + contas avulsas do MEU MÊS, como no Index
-  const saidaDoMes = computeMonthlyOutflow(variaveis, fixos, parcelasDoMes || 0, computeLooseBillsOutflow(dueDays as any[] ?? [], fixedExpenses ?? []));
+  const previstoGasto = Number.isFinite(gastoPrevisto) ? Math.max(0, gastoPrevisto) : 0;
+  const saidaDoMes = computeMonthlyOutflow(variaveis, fixos, parcelasDoMes || 0, computeLooseBillsOutflow(dueDays as any[] ?? [], fixedExpenses ?? [])) + previstoGasto;
   const base = computeDailyBudget(receita, saidaDoMes, dueDays ?? [], fixedExpenses ?? []);
   const dia = agora.getDate();
   const diasNoMes = new Date(agora.getFullYear(), agora.getMonth() + 1, 0).getDate();
@@ -134,7 +141,9 @@ const ImportFromUrl = ({ onImport }: { onImport: (data: { title: string; image: 
   );
 };
 
-export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalExpenses, totalDebts, monthlyInstallments, fixedExpenses = [], dueDays = [], faturaDoMesAnterior = 0 }: WishlistItemsProps) => {
+export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalExpenses, totalDebts, monthlyInstallments, fixedExpenses = [], dueDays = [], faturaDoMesAnterior = 0, receitaPrevista = 0, gastoPrevisto = 0 }: WishlistItemsProps) => {
+  // (v1029) a receita da previsão = a que já entrou + a prevista (como o "Receitas previstas" do Dashboard)
+  const receitaDaPrevisao = monthlyBudget + (Number.isFinite(receitaPrevista) ? Math.max(0, receitaPrevista) : 0);
   // Defensive: normalize items so missing/invalid price/savedAmount don't crash the UI
   const items: WishlistItem[] = (Array.isArray(rawItems) ? rawItems : []).map((i: any) => ({
     ...i,
@@ -253,7 +262,7 @@ export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalE
   const overallProgress = totalWishlistValue > 0 ? (totalSaved / totalWishlistValue) * 100 : 0;
   
   // Previsão do fim do mês: a mesma do Dashboard (ver previsaoDoMes, 26/09)
-  const previsao = previsaoDoMes(monthlyBudget, totalExpenses, monthlyInstallments, fixedExpenses, dueDays, undefined, faturaDoMesAnterior);
+  const previsao = previsaoDoMes(receitaDaPrevisao, totalExpenses, monthlyInstallments, fixedExpenses, dueDays, undefined, faturaDoMesAnterior, gastoPrevisto);
   const forecast = {
     projectedBalance: previsao.saldoProjetado,
     remainingDays: previsao.diasDepoisDeHoje,
@@ -312,7 +321,7 @@ export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalE
       </div>
 
       {/* Budget compatibility alert — only when user has financial data */}
-      {(monthlyBudget === 0 && totalExpenses === 0) ? null : canAffordWithoutDebt ? (
+      {(receitaDaPrevisao === 0 && totalExpenses === 0 && gastoPrevisto === 0) ? null : canAffordWithoutDebt ? (
         <div className="rounded-xl p-3 border bg-emerald-500/10 border-emerald-500/30">
           <div className="flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
@@ -325,7 +334,7 @@ export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalE
                 <p className="text-[10px] text-muted-foreground font-medium">Como chegamos nesse valor:</p>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
                   <span className="text-muted-foreground">Receita</span>
-                  <span className="text-right text-emerald-400">+ {reais(monthlyBudget)}</span>
+                  <span className="text-right text-emerald-400">+ {reais(receitaDaPrevisao)}</span>
                   <span className="text-muted-foreground">Gastos do mês</span>
                   <span className="text-right text-red-400">- {reais(forecast.totalExpenses)}</span>
                   {forecast.unpaidBillsEstimate > 0 && (
@@ -362,7 +371,7 @@ export const WishlistItems = ({ items: rawItems, setItems, monthlyBudget, totalE
                 <p className="text-[10px] text-muted-foreground font-medium">Detalhamento:</p>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
                   <span className="text-muted-foreground">Receita</span>
-                  <span className="text-right text-emerald-400">+ {reais(monthlyBudget)}</span>
+                  <span className="text-right text-emerald-400">+ {reais(receitaDaPrevisao)}</span>
                   <span className="text-muted-foreground">Gastos do mês</span>
                   <span className="text-right text-red-400">- {reais(forecast.totalExpenses)}</span>
                   {forecast.unpaidBillsEstimate > 0 && (

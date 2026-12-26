@@ -3,6 +3,7 @@ import { chaveArquivada } from "@/lib/virada-do-mes";
 import { somaParcelasDoMes, type Parcela } from "@/lib/finance-parcelas";
 import { computeArchivedLooseBillsOutflow, computeLooseBillsOutflow, computeMonthlyBalance, computeMonthlyOutflow, computeSavingsRate } from "@/lib/finance-totals";
 import { PERFIL_PESSOAL, doPerfil, doPerfilDueDays } from "@/lib/finance-perfil";
+import { queJaContam } from "@/lib/finance-previsto";
 
 /**
  * Conquistas de FINANÇAS — saíram do AchievementsPage (26/09) pra serem lidas
@@ -174,8 +175,9 @@ export function medirFinancas(get: Leitor, hoje = new Date()) {
   const wishlist = lista(get, "finance-wishlist");
 
   // dinheiro: o perfil ativo, o mês pela data
-  const incomesDoMes = doPerfil(doMes(incomes, mesId), perfil);
-  const expensesDoMes = doPerfil(doMes(expenses, mesId), perfil);
+  // (v1029) data depois de hoje neste mês = previsto: só conta no dia (lib/finance-previsto)
+  const incomesDoMes = queJaContam(doPerfil(doMes(incomes, mesId), perfil), hoje);
+  const expensesDoMes = queJaContam(doPerfil(doMes(expenses, mesId), perfil), hoje);
   const fixosDoPerfil = doPerfil(fixedExpenses, perfil);
   const parcelasDoPerfil = doPerfil(installments, perfil) as unknown as Parcela[];
   const totalIncome = soma(incomesDoMes);

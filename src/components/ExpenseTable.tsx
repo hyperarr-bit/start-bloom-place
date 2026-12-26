@@ -12,7 +12,9 @@ import { useFinanceCategories } from "@/lib/finance-categories";
 import { useFinanceCards } from "@/lib/finance-cards";
 import { NOVO_PARCELAMENTO_EVENT, type Installment, type NovoParcelamentoDetalhe } from "@/components/InstallmentTracker";
 import { NOVO_CUSTO_FIXO_EVENT, type FixedExpense, type NovoCustoFixoDetalhe } from "@/components/FixedExpensesTable";
-import { mesDoGasto, dataDaPrimeiraParcela } from "@/lib/finance-fatura";
+import { mesDoGasto, dataDaPrimeiraParcela, contaNoMesDoVencimento } from "@/lib/finance-fatura";
+import { CartaoConfig } from "@/components/finance/CartaoConfig";
+import { avisoDePrevisto, ehPrevisto, mesDeHojeBRT } from "@/lib/finance-previsto";
 import { mesesEntre, nomeDoMes } from "@/lib/finance-parcelas";
 import { avisoDeMesPassado } from "@/lib/finance-receita-futura";
 import { mesCorrenteId } from "@/lib/virada-contas";
@@ -119,6 +121,11 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
     description: "", category: "", value: "", date: "", paymentMethod: "", cardName: "", conta: "",
   });
   const [showMore, setShowMore] = useState(expenses.length === 0);
+  /* AVISO DO FECHAMENTO (v1029, 7 clientes: "por que a compra no crédito não caiu na fatura do mês seguinte?" — quem
+     pergunta não configurou o fechamento). Lançou no crédito de um cartão SEM fechamento (nem "conta no mês do
+     vencimento"): uma linha curta embaixo do formulário com o atalho que abre a configuração ali mesmo. Não bloqueia. */
+  const [avisoFechamento, setAvisoFechamento] = useState<{ card: string; configurando: boolean; parcelado?: boolean } | null>(null);
+  const cartaoSemFechamento = (card: string) => { const cfg = configOf(card); return !cfg?.closingDay && !contaNoMesDoVencimento(cfg); };
   /* FILTRO POR CONTA (22/09). Chips com os bancos/cartões que aparecem na
      lista deste mês; escolher um mostra só os gastos dele e o subtotal. */
   const [filtroConta, setFiltroConta] = useState("");
@@ -239,6 +246,8 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
         ? `A 1ª parcela entra em ${detalhe.comecaEm}. Até lá fica na lista e não soma no mês.`
         : "Está no card CARTÃO DE CRÉDITO — PARCELAMENTOS, logo abaixo.",
     });
+    // (v1029) parcelado é sempre no crédito: mesmo aviso do fechamento
+    if (cartao !== "outro" && cartaoSemFechamento(cartao)) setAvisoFechamento({ card: cartao, configurando: false, parcelado: true });
     limparForm();
     setParcelas("");
     setParcelando(false); // volta pro modo gasto normal: o próximo lançamento é o comum
@@ -274,9 +283,14 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
       return;
     }
     setExpenses([...expenses, novo]);
+    if (novo.paymentMethod === "credito" && newExpense.cardName && cartaoSemFechamento(newExpense.cardName)) {
+      setAvisoFechamento({ card: newExpense.cardName, configurando: false });
+    }
     // (revisão 16/11) data de mês passado na tela do mês atual: fica aqui — 1 linha dizendo isso e o caminho
     const avisoPassado = guardarEmOutroMes ? avisoDeMesPassado(novo.date) : null;
     if (avisoPassado) toast(avisoPassado);
+    // (v1029) data mais pra frente neste mês: 1 linha dizendo que entra no saldo no dia
+    else if (mesDaChave === mesDeHojeBRT() && !adiado(novo)) { const prev = avisoDePrevisto(novo); if (prev) toast(prev); }
     limparForm();
     if (eraVazia) {
       onPrimeiroGasto?.({ id: novo.id, descricao: novo.description, valor: novo.value, categoria: getCategoryLabel(novo.category) });
@@ -375,6 +389,10 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
   const mesDaFaturaDe = (e: Expense) => mesDoGasto(e, configOf, mesDaChave);
   const adiado = (e: Expense) => mesesEntre(mesDaChave, mesDaFaturaDe(e)) > 0;
   const totalAdiado = expenses.reduce((s, e) => s + (adiado(e) ? e.value : 0), 0);
+  /* (v1029, lib/finance-previsto) gasto com data depois de hoje neste mês: listado com o selo "Previsto" e fora do
+     saldo até o dia (variaveisDoMes tira de `total`). */
+  const previsto = (e: Expense) => !adiado(e) && mesDaChave === mesDeHojeBRT() && ehPrevisto(e);
+  const totalPrevisto = expenses.reduce((s, e) => s + (previsto(e) ? e.value : 0), 0);
 
   return (
     <div className="bg-card rounded-lg overflow-hidden border border-border animate-fade-in">
@@ -549,6 +567,29 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
         )}
       </div>
 
+      {avisoFechamento && (
+        <div className="px-3 py-2 border-b border-border bg-muted/20 text-[11px] text-muted-foreground" data-testid="aviso-fechamento">
+          {avisoFechamento.configurando ? (
+            <CartaoConfig card={avisoFechamento.card} label={getCardLabel(avisoFechamento.card)} abrirDeInicio onFechar={() => setAvisoFechamento(null)} />
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="flex-1 min-w-0">{getCardLabel(avisoFechamento.card)} sem dia de fechamento: {avisoFechamento.parcelado ? "a 1ª parcela conta neste mês" : "a compra conta neste mês"}.</span>
+              <button
+                type="button"
+                onClick={() => setAvisoFechamento({ ...avisoFechamento, configurando: true })}
+                className="shrink-0 font-semibold text-foreground underline underline-offset-2"
+                data-testid="configurar-fechamento"
+              >
+                Configurar fechamento
+              </button>
+              <button type="button" onClick={() => setAvisoFechamento(null)} aria-label="Fechar aviso" className="shrink-0 text-muted-foreground hover:text-foreground">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Filtro por conta (22/09) — só aparece quando há mais de uma conta na lista */}
       {contasPresentes.length > 1 && (
         <div className="px-3 py-2 border-b border-border/50 flex items-center gap-1.5 flex-wrap" data-testid="filtro-conta">
@@ -695,6 +736,11 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
                           fatura de {nomeDoMes(mesDaFaturaDe(expense), true)}.
                         </span>
                       )}
+                      {previsto(expense) && (
+                        <span data-testid="selo-previsto" className="px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold" title="Data mais pra frente: entra no saldo no dia">
+                          Previsto
+                        </span>
+                      )}
                     </div>
                   </div>
                   <span className="text-sm tabular-nums font-medium whitespace-nowrap">
@@ -719,6 +765,12 @@ export const ExpenseTable = ({ expenses, setExpenses, onPrimeiroGasto, mes, guar
         <div className="px-3 pb-2 -mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
           <span>desses, na fatura do mês que vem</span>
           <span className="tabular-nums">R$ {brl(totalAdiado)}</span>
+        </div>
+      )}
+      {totalPrevisto > 0 && (
+        <div className="px-3 pb-2 -mt-1 flex items-center justify-between text-[10px] text-muted-foreground" data-testid="total-previsto">
+          <span>desses, previstos (entram no dia)</span>
+          <span className="tabular-nums">R$ {brl(totalPrevisto)}</span>
         </div>
       )}
     </div>

@@ -35,6 +35,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Check, Loader2, MailCheck, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SugestaoDeEmail } from "@/components/SugestaoDeEmail";
 import { useBotaoAcimaDoTeclado } from "@/hooks/use-botao-acima-do-teclado";
 import { TarjaDoRelogio } from "@/components/app/TarjaDoRelogio";
 import { useAuth, EVENTO_RELER_ASSINATURA } from "@/hooks/use-auth";
@@ -359,6 +360,8 @@ export function SignupIOS({
       <form onSubmit={submit} className="space-y-3" hidden={codigoDireto}>
         <Input placeholder="Seu nome" value={name} onFocus={focoCampo("nome")} onChange={(e) => setName(e.target.value)} autoComplete="name" className="h-12" />
         <Input type="email" placeholder="Seu melhor e-mail" value={email} onFocus={focoCampo("email")} onChange={(e) => { setEmail(e.target.value); if (existingAccount) { setExistingAccount(false); setErr(null); } }} autoComplete="email" className="h-12" />
+        {/* v1029: ".con", "gmial"… — a mesma sugestão da landing (lib/email-sugestao) */}
+        <SugestaoDeEmail email={email} onCorrigir={(certo) => { setEmail(certo); if (existingAccount) { setExistingAccount(false); setErr(null); } }} className="-mt-1" />
         <Input type="password" placeholder={existingAccount ? "Sua senha" : "Crie uma senha (mín. 6)"} value={password} onFocus={focoCampo("senha")} onChange={(e) => setPassword(e.target.value)} autoComplete={existingAccount ? "current-password" : "new-password"} className="h-12" />
         {/* A regra fica escrita ENQUANTO não é cumprida: o placeholder some no
             1º caractere e quem digitava 4 letras via o botão apagado sem

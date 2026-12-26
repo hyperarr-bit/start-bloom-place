@@ -13,7 +13,8 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     // 27/09: os testes de ciclo inteiro (Treino, Conquistas) levam 5–9 s na suíte cheia com a
     // máquina carregada (emulador/simulador) e o padrão de 5 s derrubava o hook de push sem bug nenhum.
-    testTimeout: 15_000,
+    // 26/12: de 15 pra 30 s — cabe uma espera inteira (12 s, src/test/setup.ts) e o resto do teste.
+    testTimeout: 30_000,
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

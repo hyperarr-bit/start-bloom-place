@@ -168,7 +168,7 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 /** o que a medição pode trazer a mais com a chave on (o resto do evento é igual) */
 const CAMPOS_DA_MEDICAO = ["pagina", "braco_checkout_ext", "org_stripe_forcado"];
 
-describe("a página do /organizar com a chave on é IDÊNTICA à de hoje (só o pagamento muda)", { timeout: 30000 }, () => {
+describe("a página do /organizar com a chave on é IDÊNTICA à de hoje (só o pagamento muda)", { timeout: 90_000 }, () => { // 26/12: abre a página inteira duas vezes; com o Mac cheio passou dos 30 s
   it("HTML do corpo e texto visível: on = off, antes de tocar em pagar. Diferença permitida: SÓ o preço (27,90 → 19,90, dono 23/11)", async () => {
     await abrirPagina({ on: false, ua: IPHONE });
     const htmlOff = document.body.innerHTML, textoOff = textoVisivel(document.body);

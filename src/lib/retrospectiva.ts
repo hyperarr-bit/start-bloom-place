@@ -7,6 +7,7 @@ import {
   valorDaParcelaNoMes, viradaDeParcelas, type Parcela,
 } from "@/lib/finance-parcelas";
 import { configOfDe, variaveisDoMes } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { CARD_CONFIG_KEY } from "@/lib/finance-cards-dados";
 import {
   CARIMBOS, mesCarimbado, metaPadrao, semanasNaMeta, type GrupoDoCarimbo, type MetaDaSessao,
@@ -439,12 +440,14 @@ export const lerFinancasDoMes = (
     const balde = lista<Parcela>(ler("finance-installments"));
     const fontes = [atual, ...mesesAnteriores(atual, 24)].map((mes) => ({ mes, itens: lista<Parcela>(ler(chaveArquivadaDeParcelas(mes))) }));
     const fixed = doPerfil(lista<Item>(ler("finance-fixed-expenses")), perfil);
+    // `lancados` = o que ela anotou, pela data (dias com gasto). O que CONTA no dinheiro sai de variaveisDoMes, que
+    // (v1029, lib/finance-previsto) deixa fora o gasto com data depois de hoje neste mês.
     const lancados = doPerfil(lista<Item>(ler("finance-expenses")), perfil);
     // o mês anterior só pelo arquivo, como o Index: antes da virada os itens dele ainda estão no balde (e o balde é o mês)
     const anteriores = doPerfil(lista<Item>(ler(chaveDe(mesAnterior, "expenses"))), perfil);
     return {
-      incomes: doPerfil(lista<Item>(ler("finance-incomes")), perfil),
-      expenses: variaveisDoMes(lancados, anteriores, mesId, configOf).noMes,
+      incomes: queJaContam(doPerfil(lista<Item>(ler("finance-incomes")), perfil), agora),
+      expenses: variaveisDoMes(lancados, anteriores, mesId, configOf, agora).noMes,
       lancados,
       fixed,
       parcelas: doPerfil(viradaDeParcelas(balde, atual, fontes)?.lista ?? balde, perfil),
@@ -455,7 +458,7 @@ export const lerFinancasDoMes = (
   const recemFechado = atras === 1;
   const incomes = juntarPorId(lista<Item>(ler(chaveDoMes(ano, mesIdx, "incomes"))), doBalde("finance-incomes"));
   const lancados = gastosGravadosEm(mesId);
-  const expenses = variaveisDoMes(doPerfil(lancados, perfil), doPerfil(gastosGravadosEm(mesAnterior), perfil), mesId, configOf).noMes;
+  const expenses = variaveisDoMes(doPerfil(lancados, perfil), doPerfil(gastosGravadosEm(mesAnterior), perfil), mesId, configOf, agora).noMes;
 
   // Fixos: mesma regra da virada (lib/virada-do-mes, viradaDeFixos) — mês
   // sem receita nem gasto não ganha retrato dos fixos, senão ele "existiria"

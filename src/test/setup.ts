@@ -1,5 +1,11 @@
 import "@testing-library/jest-dom";
+import { configure } from "@testing-library/dom";
 import { afterAll } from "vitest";
+
+/* 26/12 — FOLGA COM O COMPUTADOR CHEIO: `waitFor` e `findBy` desistem em 1 s, e na suíte inteira (8 mil testes ao mesmo tempo) uma tela
+ * grande leva mais que isso pra montar: teste certo caía à toa e travava o envio. Esperar mais não afrouxa nada, o teste segue assim que a
+ * condição vale. (Vem do pacote de baixo, `dom`, pra não carregar o React nos testes que não têm tela.) */
+configure({ asyncUtilTimeout: 12_000 });
 
 /* 1.0.17 — a guarda do toque duplo dos Montar (hooks/use-guarda-de-toque) ignora toques por ~450 ms depois de cada troca
  * de passo; os fluxos dos testes clicam em sequência em < 1 ms. Zerada aqui; o teste da guarda liga ela. */

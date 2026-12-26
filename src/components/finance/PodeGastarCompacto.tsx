@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ArrowRight, ChevronRight, Wallet } from "lucide-react";
 import { reais } from "@/lib/dinheiro";
 import { computeDailyBudget, statusDoPodeGastar } from "@/lib/finance-totals";
+import { proximaReceitaPrevista, textoDaReceitaQueVem } from "@/lib/finance-previsto";
 import { praHojeDoDia } from "@/lib/montar-financas";
 
 /**
@@ -25,21 +26,34 @@ interface Props {
   dueDays: unknown[];
   fixedExpenses: unknown[];
   gastoDeHoje?: number;
+  /** (v1029) gasto com data depois de hoje neste mês — reservado, como no Dashboard */
+  gastoPrevisto?: number;
+  /** (v1029) as receitas cruas: só com receita PREVISTA, o vazio diz quando ela entra (lib/finance-previsto) */
+  incomes?: unknown[];
   onVerNoPainel: () => void;
   onAnotarRenda: () => void;
   /** testes: o "agora" */
   agora?: Date;
 }
 
-export const PodeGastarCompacto = ({ totalIncome, totalExpenses, dueDays, fixedExpenses, gastoDeHoje = 0, onVerNoPainel, onAnotarRenda, agora }: Props) => {
+export const PodeGastarCompacto = ({ totalIncome, totalExpenses, dueDays, fixedExpenses, gastoDeHoje = 0, gastoPrevisto = 0, incomes, onVerNoPainel, onAnotarRenda, agora }: Props) => {
   const conta = useMemo(() => {
     const dia = agora ?? new Date();
-    const base = computeDailyBudget(totalIncome, totalExpenses, dueDays as never[], fixedExpenses as never[], dia);
+    const base = computeDailyBudget(totalIncome, totalExpenses, dueDays as never[], fixedExpenses as never[], dia, gastoPrevisto);
     const status = statusDoPodeGastar(base, totalIncome, fixedExpenses as never[], dia);
-    const praHoje = praHojeDoDia(totalIncome, totalExpenses, gastoDeHoje, dueDays, fixedExpenses, dia);
+    const praHoje = praHojeDoDia(totalIncome, totalExpenses, gastoDeHoje, dueDays, fixedExpenses, dia, gastoPrevisto);
     return { ...base, status, praHoje: praHoje && praHoje.gasto > 0 ? praHoje : null };
-  }, [totalIncome, totalExpenses, dueDays, fixedExpenses, gastoDeHoje, agora]);
+  }, [totalIncome, totalExpenses, dueDays, fixedExpenses, gastoDeHoje, gastoPrevisto, agora]);
 
+  const receitaQueVem = totalIncome <= 0 ? proximaReceitaPrevista(incomes, agora ?? new Date()) : null;
+  if (receitaQueVem) {
+    return (
+      <div className="bg-card rounded-lg border border-border px-4 py-3" data-testid="pode-gastar-compacto-previsto" data-card="PODE GASTAR TOPO">
+        <p className="text-[11px] font-bold flex items-center gap-1.5"><Wallet className="w-3.5 h-3.5" /> QUANTO POSSO GASTAR HOJE</p>
+        <p className="text-xs text-muted-foreground mt-1 leading-snug">{textoDaReceitaQueVem(receitaQueVem)}</p>
+      </div>
+    );
+  }
   if (totalIncome <= 0) {
     return (
       <div className="bg-card rounded-lg border border-border px-4 py-3" data-testid="pode-gastar-compacto-vazio" data-card="PODE GASTAR TOPO">

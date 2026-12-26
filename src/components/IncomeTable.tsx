@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { numeroBR, textoBR } from "@/lib/data-normalizers";
 import { avisoDeMesPassado } from "@/lib/finance-receita-futura";
+import { avisoDePrevisto, ehPrevisto } from "@/lib/finance-previsto";
 import { localDayKey } from "@/lib/utils";
 import { avisarApagado } from "@/lib/desfazer";
 import { Plus, Trash2, Check, X } from "lucide-react";
@@ -81,6 +82,8 @@ export const IncomeTable = ({ incomes, setIncomes, prefillExample = false, guard
       // (revisão 16/11) data de mês passado na tela do mês atual: fica aqui — 1 linha dizendo isso e o caminho
       const avisoPassado = guardarEmOutroMes ? avisoDeMesPassado(nova.date) : null;
       if (avisoPassado) toast(avisoPassado);
+      // (v1029) data mais pra frente neste mês: entra no saldo no dia
+      else { const prev = avisoDePrevisto(nova); if (prev) toast(prev); }
     }
     setNewIncome({ description: "", value: "", date: "" });
   };
@@ -138,6 +141,10 @@ export const IncomeTable = ({ incomes, setIncomes, prefillExample = false, guard
   };
 
   const total = incomes.reduce((sum, i) => sum + i.value, 0);
+  /* (v1029, lib/finance-previsto) receita com data depois de hoje neste mês: listada com o selo "Previsto" e fora
+     do saldo até o dia. O TOTAL da tabela segue sendo tudo que ela anotou; a linha de baixo diz quanto ainda vem. */
+  const totalPrevisto = incomes.reduce((s, i) => s + (ehPrevisto(i) ? i.value : 0), 0);
+  const brlPrev = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return (
     <div className="bg-card rounded-lg overflow-hidden border border-border animate-fade-in">
@@ -243,8 +250,13 @@ export const IncomeTable = ({ incomes, setIncomes, prefillExample = false, guard
                 <button onClick={() => comecarEdicao(income)} className="flex items-center gap-2 flex-1 min-w-0 text-left" aria-label={`Editar ${income.description}`}>
                   <div className="flex-1 min-w-0">
                     <span className="text-sm truncate block">{income.description}</span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[10px] text-muted-foreground flex items-center gap-1.5">
                       {new Date(income.date + "T00:00:00").toLocaleDateString("pt-BR", { month: "short", day: "numeric", year: "numeric" })}
+                      {ehPrevisto(income) && (
+                        <span data-testid="selo-previsto" className="px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-semibold" title="Data mais pra frente: entra no saldo no dia">
+                          Previsto
+                        </span>
+                      )}
                     </span>
                   </div>
                   <span className="text-sm tabular-nums font-medium whitespace-nowrap">
@@ -265,6 +277,12 @@ export const IncomeTable = ({ incomes, setIncomes, prefillExample = false, guard
         <span className="text-xs text-muted-foreground">TOTAL</span>
         <span className="text-sm font-bold tabular-nums">R$ {total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
       </div>
+      {totalPrevisto > 0 && (
+        <div className="px-3 pb-2 -mt-1 flex items-center justify-between text-[10px] text-muted-foreground" data-testid="total-previsto">
+          <span>desses, previstos (entram no dia)</span>
+          <span className="tabular-nums">R$ {brlPrev(totalPrevisto)}</span>
+        </div>
+      )}
     </div>
   );
 };

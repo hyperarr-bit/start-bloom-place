@@ -16,6 +16,7 @@ import {
   type Parcela, mesIdDe, mesesAnteriores, mesesEntre, somarMeses, chaveArquivadaDeParcelas, projetarParcelas, somaParcelasDoMes,
 } from "@/lib/finance-parcelas";
 import { variaveisDoMes } from "@/lib/finance-fatura";
+import { queJaContam } from "@/lib/finance-previsto";
 import { useFinanceCards } from "@/lib/finance-cards";
 import { chaveArquivada } from "@/lib/virada-do-mes";
 import { mesCorrenteId } from "@/lib/virada-contas";
@@ -123,7 +124,8 @@ export const MonthlySheet = ({ month, year, onClose }: MonthlySheetProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCurrent, mesId, agora, fixedTodos, perfilAtivo, get]);
 
-  const totalIncome = incomes.reduce((sum: number, i: any) => sum + n(i.value), 0);
+  // (v1029) no mês de hoje, a receita com data depois de hoje só soma no dia (lib/finance-previsto); outro mês, tudo
+  const totalIncome = queJaContam(incomes as any[], new Date(), mesId).reduce((sum: number, i: any) => sum + n(i.value), 0);
   const totalExpenses = variaveisDoMes(expenses, expensesAnterior, mesId, configOf).total;
   const totalFixed = [...fixedExpenses, ...fixosProjetados].reduce((sum: number, e: any) => sum + n(e.value), 0);
   /* UM TOTAL SÓ (07/09): "DESPESAS" daqui somava só variáveis + fixos,

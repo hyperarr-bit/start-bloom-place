@@ -823,8 +823,9 @@ async function reconciliarRevenueCat(
    * comprasse o vitalício pagava e ficava sem acesso: o sync via zero
    * assinaturas vivas e ainda cairia no ramo que cancela linha da loja.
    */
-  const respCompras = await rcGet(`/customers/${encodeURIComponent(userId)}/purchases`, secret).catch(() => null);
-  const compras: any[] = (respCompras?.items ?? []).filter(
+  // Leitura que falhou não é "não comprou nada": o `lido.ok` separa as duas coisas lá embaixo, na hora de cortar
+  const lido = await rcGet(`/customers/${encodeURIComponent(userId)}/purchases`, secret).then((lista) => ({ ok: true, lista }), () => ({ ok: false, lista: null }));
+  const compras: any[] = (lido.lista?.items ?? []).filter(
     (p: any) => !p?.revoked_at && p?.status !== "refunded"
   );
   const vitalicias: { id: string; inicio: string | null; storeId: string }[] = [];
@@ -843,6 +844,9 @@ async function reconciliarRevenueCat(
   // play_store). Vitalício do Pix, Cakto, cortesia — nada disso é problema
   // dela. Sem essa trava, um sync mal-humorado rebaixaria quem pagou na web.
   if (!vivas.length && !vitalicias.length) {
+    // 25/12: a RevenueCat falhou ao mostrar as compras. Cortar aqui tirava o vitalício de quem pagou, até a próxima conferência.
+    // Com o erro o acesso fica como está: o aviso da loja é mandado de novo, e o app confere na próxima vez que abrir.
+    if (!lido.ok) throw new Error("RevenueCat: compras ilegíveis, o acesso fica como está");
     const { data: linhas } = await admin
       .from("subscriptions")
       .select("id")

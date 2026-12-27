@@ -1020,7 +1020,7 @@ let jaTemDoLink = false;
 /** 09/12 rodada 4: o Pix da Stripe guardado neste aparelho que a página está conferindo (a volta por outro caminho; ver "VOLTOU COM UM PIX") */
 /** outroPreco (14/12): o Pix guardado é da OUTRA página (um de 19,90 do /organizar numa visita de Natal, ou um de Natal numa visita sem o
  *  Natal). Só o "pago" vale ("Você já tem o CORE"); esperando não vira faixa nem reabre (pagar aquele QR seria pagar o outro preço). */
-let voltaPix: { ped: PixStripe; ate: number; timer: number | null; conferindo: boolean; outroPreco?: boolean } | null = null;
+let voltaPix: { ped: PixStripe; ate: number; timer: number | null; conferindo: boolean; outroPreco?: boolean; ultima?: boolean } | null = null;
 // comprou antes do marcador existir (o estado do Pix ainda guarda a compra): marca agora
 if (estado.pago) { try { if (!lerCompra()) marcarCompra({ oferta: estado.pago.oferta, email: estado.email ?? estado.emailPix }); } catch { /* noop */ } }
 
@@ -2614,7 +2614,7 @@ const pedidoOrg: { prefixo: string; pagina: PaginaOrg; centavos: number } = { pr
 /** 26/12 (revisor): na página de 34,90, o Pix de 27,90 gerado antes da meia-noite ainda vale: enquanto ele viver, o pedido desta visita é ELE (faixa
  *  "Seu Pix de R$ 27,90 está esperando" e o mesmo QR). Vencido, pago ou com outro e-mail: volta o pedido da página, a 34,90. */
 const pedidoDaPagina = (): void => { Object.assign(pedidoOrg, { prefixo: PREFIXO_ORG, pagina: PAGINA_ORG, centavos: PRECO_ORG_CENTAVOS }); };
-const pixDaOferta = (ped: { ref: string; pagina?: string }): boolean => P34 && ped.pagina === "p2027";
+const pixDaOferta = (ped: { ref: string; pagina?: string; em: number }): boolean => P34 && ped.pagina === "p2027" && Date.now() - ped.em < 35 * 60e3; // Pix de 27,90 vencido não reabre depois da virada
 function pedidoDoPixDaOferta(ref: string): void {
   const prefixo = ["natal", "anonovo", "vintesete"].find((x) => ref.startsWith(`${x}-`)) ?? "vintesete";
   Object.assign(pedidoOrg, { prefixo, pagina: "p2027", centavos: 2790 });
@@ -3092,7 +3092,8 @@ function pararVoltaPix() {
 async function conferirVoltaPix(primeira: boolean): Promise<void> {
   const v = voltaPix;
   if (!v || v.conferindo) return;
-  if (!primeira && Date.now() > v.ate) { pararVoltaPix(); return; } // o QR já venceu há tempo: a página para de perguntar
+  // o QR já venceu há tempo: pergunta uma última vez (a aba pode ter dormido com a faixa "Seu Pix está esperando" na tela) e para
+  if (!primeira && Date.now() > v.ate) { if (v.outroPreco || v.ultima) { pararVoltaPix(); return; } v.ultima = true; }
   v.conferindo = true;
   let mod: ModStripe | null = null;
   try { mod = await carregarStripeCheckout(); } catch { mod = null; }
@@ -3139,7 +3140,7 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
       pc.faixaPixEsperando({ preco: reais(pedidoOrg.centavos / 100), aoTocar: () => {
         evento("landing_cta", { onde: "ver_meu_pix" });
         const noCampo = (document.getElementById("lp-email-antes") as HTMLInputElement | null)?.value.trim().toLowerCase() ?? "";
-        abrirStripeOrganizar(EMAIL_OK.test(noCampo) ? noCampo : ped.email);
+        abrirStripeOrganizar(ped.email && EMAIL_OK.test(noCampo) ? noCampo : ped.email);
       } });
     }, () => evento("landing_erro", { onde: "chunk_pos_compra" }));
     v.timer = window.setInterval(() => { void conferirVoltaPix(false); }, 5000);

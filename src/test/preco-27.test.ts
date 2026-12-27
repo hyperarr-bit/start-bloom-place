@@ -928,6 +928,54 @@ describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
     expect([...srv.pis.values()].map((p) => p.amount)).toEqual([2790, 3490]);
     await paginaSumiu();
   });
+  it("27/12: Pix de 27,90 com mais de 35 min não reabre depois da virada, nem com a conferência fora do ar: o pedido novo é a 34,90", async () => {
+    zerarSrv();
+    await abrirPagina("ultimo");
+    await gerarPix();
+    await paginaSumiu();
+    const status = api.status, relogio = Date.now.bind(Date);
+    let perguntas = 0;
+    api.status = async () => { perguntas++; throw new Error("rede"); };
+    const agora = vi.spyOn(Date, "now").mockImplementation(() => relogio() + 40 * 60e3);
+    try {
+      await abrirPagina("34", { outraAba: true });
+      await vi.waitFor(() => { if (!perguntas) throw new Error("não perguntou"); }, { timeout: 30000, interval: 20 });
+      await dormir(100);
+      expect(faixaPix()).toBeNull();
+      criadas = [];
+      await gerarPix();
+      expect(criadas.every((c) => c.pagina === "org34")).toBe(true);
+      expect([...srv.pis.values()].map((x) => x.amount)).toEqual([2790, 3490]);
+      await paginaSumiu();
+    } finally { api.status = status; agora.mockRestore(); }
+  });
+  it("27/12: a aba dormiu mais de 35 min com a faixa na tela: na volta pergunta uma última vez e a faixa do Pix vencido some", async () => {
+    const velho = await viradaComPix("ultimo");
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+    const relogio = Date.now.bind(Date), agora = vi.spyOn(Date, "now").mockImplementation(() => relogio() + 40 * 60e3);
+    try {
+      velho.status = "canceled";
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.waitFor(() => { if (faixaPix()) throw new Error("a faixa ficou"); }, { timeout: 30000, interval: 50 });
+    } finally { agora.mockRestore(); }
+    await paginaSumiu();
+  });
+  it("27/12: Pix guardado sem o e-mail (só o cookie): 'Ver meu Pix' abre o MESMO Pix, mesmo com outro e-mail no campo", async () => {
+    zerarSrv();
+    await abrirPagina("ultimo");
+    await gerarPix();
+    const velho = [...srv.pis.values()][0];
+    await paginaSumiu();
+    const g = JSON.parse(localStorage.getItem("landing-pix-stripe-v1")!); delete g.email; localStorage.setItem("landing-pix-stripe-v1", JSON.stringify(g));
+    await abrirPagina("34", { outraAba: true });
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+    campo().value = "outra@exemplo.com"; campo().dispatchEvent(new Event("input"));
+    (faixaPix()!.querySelector("button") as HTMLButtonElement).click();
+    await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem o pix"); }, { timeout: 30000, interval: 20 });
+    expect([...srv.pis.values()]).toHaveLength(1);
+    expect([...srv.pis.values()][0].id).toBe(velho.id);
+    await paginaSumiu();
+  });
 });
 
 /* ───────── 6. as outras páginas do vitalício ───────── */

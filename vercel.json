@@ -67,6 +67,20 @@
   ],
   "redirects": [
     { "source": "/conhecer", "destination": "/vitalicio", "permanent": false },
+    { "source": "/tudo", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/tudo/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/planner", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/planner/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/dia", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/dia/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/2027", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/2027/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/pra-sempre", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/pra-sempre/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/simples", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/simples/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/tiktok", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
+    { "source": "/tiktok/", "destination": "/organizar", "permanent": false, "missing": [{ "type": "query", "key": "payment_intent" }] },
     { "source": "/conhecer/", "destination": "/vitalicio", "permanent": false }
   ],
   "rewrites": [

@@ -150,7 +150,7 @@ export const blocoComoEntrarApp = (e: string): string => {
     ${passo(1, `<b>Baixe o CORE</b> no seu celular:<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:8px;"><tr>
         <td style="padding:0 8px 0 0;"><a href="${URL_APP_STORE_EMAIL}" style="display:inline-block;background:#16121c;color:#fff;text-decoration:none;font-size:14px;font-weight:700;padding:11px 16px;border-radius:10px;">&#63743; App Store</a></td>
         <td><a href="${URL_PLAY_EMAIL}" style="display:inline-block;background:#16121c;color:#fff;text-decoration:none;font-size:14px;font-weight:700;padding:11px 16px;border-radius:10px;">&#9654; Google Play</a></td></tr></table>`)}
-    ${passo(2, `Abra o app e toque em <b>“Já tenho conta? Entrar”</b>. No Android pode aparecer <b>“Entrar na minha conta”</b>: é o mesmo. <span style="color:#b42318;font-weight:700;">Não toque em “Começar”.</span>`)}
+    ${passo(2, `Abra o app e toque em <b>“Já tenho conta? Entrar”</b>. No Android pode aparecer <b>“Entrar na minha conta”</b>: é o mesmo. Toque uma vez e espere a tela trocar. <span style="color:#b42318;font-weight:700;">Não toque em “Começar”.</span>`)}
     ${passo(3, `Digite <b>${e}</b> e toque em <b>“Receber código”</b>. Não precisa de senha. <span style="color:#b42318;font-weight:700;">Não use “Continuar com a Apple” nem “Continuar com Google”</span>: eles podem abrir outra conta, sem a sua compra.`)}
     ${passo(4, `Chega <b>outro e-mail do CORE com um código de 8 números</b>. Digite no app e toque em <b>“Entrar”</b>. Não achou? Olhe em Spam ou Promoções. O código vale 1 hora.`)}
   </table>

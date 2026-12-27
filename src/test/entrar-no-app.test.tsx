@@ -52,6 +52,7 @@ describe("página /como-entrar", () => {
     expect(screen.getByTestId("pos-passo-2").textContent).toMatch(/Não toque em “Começar”/);
     expect(screen.getByTestId("pos-passo-3").textContent).toMatch(/Receber código/);
     expect(screen.getByTestId("pos-passo-3").textContent).toMatch(/Não use “Continuar com a Apple” nem “Continuar com Google”/); // abrem outra conta, sem a compra
+    expect(screen.getByTestId("pos-passo-2").textContent).toContain("Toque uma vez e espere a tela trocar.");
     expect(screen.getByTestId("pos-passo-4").textContent).toMatch(/8 números/);
     expect(screen.getByTestId("pos-planos").textContent).toMatch(/Já é cliente\? Entre com seu e-mail/);
     fireEvent.click(screen.getByTestId("como-entrar-aba-android"));

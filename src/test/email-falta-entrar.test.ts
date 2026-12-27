@@ -25,6 +25,7 @@ describe("e-mail pra quem pagou e nunca entrou", () => {
       expect(t).toMatch(/Já tenho conta\? Entrar/);
       expect(t).toMatch(/código de 8 números/);
       expect(t).toMatch(/Não use ["“]Continuar com a Apple["”] nem ["“]Continuar com Google["”]/); // abrem outra conta, sem a compra
+      expect(t).toContain("Toque uma vez e espere a tela trocar"); // o 2º toque cai no botão da Apple/Google, que ainda não aparece
       expect(t).toMatch(/não (compre|pague) de novo/i);
       expect(t).toContain("responder este e-mail");
       expect(t).not.toMatch(/R\$|desconto|avalia|estrela|reembols/i);

@@ -98,6 +98,8 @@ export type OpcoesCheckout = {
   /** 09/12 rodada 4 (só o /organizar): o Pix acabou de ser gerado — a página guarda a ref e o PI no APARELHO (./marcador.ts gravarPixStripe)
    *  pra reconhecer quem paga no banco e volta por outro caminho. A ref nunca vai em evento. Sem isto: nada muda. */
   aoGerarPix?: (p: { ref: string; pi: string; email: string }) => void;
+  /** 27/12: o servidor confirmou a troca do e-mail do Pix velho (a página atualiza o que guardou no aparelho) */
+  aoTrocarEmailDoPix?: (p: { pi: string; email: string }) => void;
 };
 /** 15/11: a compra que acabou de pagar (pro presente): a ref e o PI são a prova pro servidor (a mesma do stripe-status) */
 export type CompraPaga = { ref: string; pi: string; metodo: string; email: string | null; cartao: { marca: string | null; final: string | null } | null };
@@ -756,7 +758,7 @@ async function trocarEmailDoPixVelho(velho: PixVelho) {
       if (!r) { velho.incerto = true; opc?.evento("landing_stripe_pix_velho_email", { ok: false, motivo: "sem_resposta" }); }
       else {
         const trocou = r.ok && r.pi === velho.pi && (r.status === "requires_action" || r.status === "requires_payment_method");
-        if (trocou) { velho.email = email; velho.incerto = false; }
+        if (trocou) { velho.email = email; velho.incerto = false; try { opc?.aoTrocarEmailDoPix?.({ pi: velho.pi, email }); } catch { /* guardar no aparelho nunca segura nada */ } }
         opc?.evento("landing_stripe_pix_velho_email", trocou ? { ok: true } : { ok: false, motivo: r.ok && r.status === "succeeded" ? "ja_pago" : "recusou" });
       }
       if (velho.pedido === email) return;
@@ -1113,7 +1115,7 @@ function pedidoNovoDepoisDoPix(emailNovo: string | null) {
   const emailVelho = antigo.email.trim().toLowerCase();
   const fimVelho = cartao ? fimDoPix(antigo.pix, antigo.pixDesde) : null;
   const ate = fimVelho ? horaCurta(fimVelho) : null;
-  const aviso = !cartao ? "O Pix que você gerou ainda vale por 30 min. Se já pagou, não pague de novo: o acesso chega no e-mail."
+  const aviso = !cartao ? "Você já tinha gerado um Pix. Se já pagou, não pague de novo: o acesso chega no e-mail."
     : EMAIL_OK.test(emailVelho) ? `O Pix anterior libera o acesso em <b>${esc(emailVelho)}</b>${ate ? ` e vale até ${ate}` : ""}. Se você já pagou ele, não pague de novo.`
     : `O Pix anterior ainda vale${ate ? ` até ${ate}` : ""}. Se você já pagou ele, não pague de novo.`;
   if (pixVelho) raiz?.querySelector("#oc-in")?.insertAdjacentHTML("afterbegin", `<p class="oc-aviso-pix-velho" data-testid="aviso-pix-velho">${aviso}</p>`);
@@ -1400,7 +1402,7 @@ export async function abrirCheckout(o: OpcoesCheckout): Promise<void> {
   if (o.emailInicial && est.fase === "form" && o.emailInicial !== ultimoEmailInicial) { est.email = o.emailInicial; ultimoEmailInicial = o.emailInicial; }
   // 26/12: com o Pix gerado, o e-mail corrigido na página era ignorado: reabria o Pix antigo e o acesso ia pro e-mail errado, sem nada na tela dizer
   const corrigido = !inline && !o.voltaDoBanco && est.fase === "pix" && o.emailInicial !== ultimoEmailInicial ? (o.emailInicial ?? "").trim().toLowerCase() : "";
-  const trocouNoPix = EMAIL_OK.test(corrigido) && corrigido !== est.email.trim().toLowerCase();
+  const trocouNoPix = !!est.email && EMAIL_OK.test(corrigido) && corrigido !== est.email.trim().toLowerCase();
   if (o.voltaDoBanco) {
     est.pi = o.voltaDoBanco.pi;
     est.fase = "aguardando"; telaAguardando();
@@ -1461,7 +1463,7 @@ export function esquecerPedidoNaAba(prefixo: string, ref: string): void {
   try {
     if (sessionStorage.getItem(`${prefixo}-stripe-ref`) === ref) { sessionStorage.removeItem(`${prefixo}-stripe-ref`); sessionStorage.removeItem(`${prefixo}-stripe-pi`); }
   } catch { /* sem storage: o estado abaixo basta */ }
-  if (est && est.ref === ref && est.fase !== "pago" && !aberta) { pararVigia(); est = null; ultimaCriacao = null; }
+  if (est && est.ref === ref && est.fase !== "pago" && !aberta) { pararVigia(); est = null; ultimaCriacao = null; ultimoEmailInicial = null; } // 27/12: o pedido novo leva o e-mail do cartão, mesmo sendo o de antes
 }
 
 /** X / Esc: fecha pelo histórico (o "voltar" do navegador também fecha, sem sair do site) */

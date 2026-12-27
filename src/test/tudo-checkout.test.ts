@@ -240,7 +240,7 @@ describe("revisão 23/11", () => {
     expect(ultimo.pi).toBeNull();
     expect(sessionStorage.getItem("tudo-qa-stripe-ref")).toBe(ultimo.ref);
     expect(evento.mock.calls.some((c) => c[0] === "landing_stripe_pix_voltou")).toBe(true);
-    expect(host.querySelector("[data-testid='aviso-pix-velho']")?.textContent).toContain("ainda vale por 30 min");
+    expect(host.querySelector("[data-testid='aviso-pix-velho']")?.textContent).toContain("Se já pagou, não pague de novo");
     // revisão: o Pix VELHO (o código já copiado) pago depois do "Voltar" leva a página pro pago, com o PI velho (eventID da CAPI)
     status.mockImplementation(async (c: { pi: string }) => (c.pi === "pi_tudo" ? { ok: true, pago: true, status: "succeeded" } : { ok: true, pago: false, status: "requires_payment_method" }));
     await new Promise((r) => setTimeout(r, 5200));

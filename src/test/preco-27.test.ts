@@ -976,6 +976,53 @@ describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
     expect([...srv.pis.values()][0].id).toBe(velho.id);
     await paginaSumiu();
   });
+  /** depois da virada, reabre o Pix de 27,90 e fecha a janela (o pedido da visita ainda é o de 27,90) */
+  async function reabreEFecha() {
+    const velho = await viradaComPix("ultimo");
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+    await pagarDeNovo("ana@exemplo.com");
+    await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem o pix"); }, { timeout: 30000, interval: 20 });
+    expect([...srv.pis.values()]).toHaveLength(1);
+    (document.querySelector("#oc-x") as HTMLElement).click();
+    await vi.waitFor(() => { if (!(document.getElementById("oc") as HTMLElement).hidden) throw new Error("não fechou"); }, { timeout: 30000, interval: 20 });
+    criadas = [];
+    return velho;
+  }
+  async function pagarDeNovo(email: string) {
+    campo().value = email; campo().dispatchEvent(new Event("input"));
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click();
+    await vi.waitFor(() => { const oc = document.getElementById("oc") as HTMLElement | null; if (!oc || oc.hidden) throw new Error("não abriu"); }, { timeout: 30000, interval: 20 });
+  }
+  it("27/12: reabriu o Pix de 27,90 depois da virada, fechou e trocou o e-mail: o pedido novo é o da página, a 34,90", async () => {
+    const velho = await reabreEFecha();
+    await gerarPix("bia@exemplo.com");
+    expect(criadas.length).toBeGreaterThan(0);
+    expect(criadas.every((c) => c.pagina === "org34" && c.ref !== velho.ref)).toBe(true);
+    expect([...srv.pis.values()].map((x) => x.amount)).toEqual([2790, 3490]);
+    expect(sp(document.querySelector("#oc")!.textContent)).not.toContain("27,90");
+    await paginaSumiu();
+  });
+  it("27/12: reabriu, fechou e tocou em Pagar com o MESMO e-mail: é o mesmo Pix de 27,90, nenhum pedido novo", async () => {
+    const velho = await reabreEFecha();
+    await pagarDeNovo("ana@exemplo.com");
+    await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem o pix"); }, { timeout: 30000, interval: 20 });
+    expect([...srv.pis.values()].map((x) => x.id)).toEqual([velho.id]);
+    velho.status = "succeeded";
+    await esperarPago();
+    expect(fbq).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: 27.9, currency: "BRL" }), { eventID: velho.id });
+    await paginaSumiu();
+  });
+  it("27/12: reabriu, fechou e só voltou a tocar em Pagar com o Pix já vencido: o pedido novo é o da página, a 34,90", async () => {
+    await reabreEFecha();
+    const relogio = Date.now.bind(Date), agora = vi.spyOn(Date, "now").mockImplementation(() => relogio() + 40 * 60e3);
+    try {
+      await gerarPix();
+      expect(criadas.length).toBeGreaterThan(0);
+      expect(criadas.every((c) => c.pagina === "org34")).toBe(true);
+      expect([...srv.pis.values()].map((x) => x.amount)).toEqual([2790, 3490]);
+    } finally { agora.mockRestore(); }
+    await paginaSumiu();
+  });
 });
 
 /* ───────── 6. as outras páginas do vitalício ───────── */

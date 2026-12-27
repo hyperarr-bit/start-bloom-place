@@ -2639,6 +2639,7 @@ const opcoesOrganizar = () => ({
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
   evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
+  aoTrocarEmailDoPix: (p: { pi: string; email: string }) => { const g = lerPixStripe(); if (g?.pi === p.pi) gravarPixStripe({ ...g, email: p.email }, g.em); },
   aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(pedidoOrg.pagina !== "organizar" ? { ...p, pagina: pedidoOrg.pagina } : p), // 14/12: o de 27,90 leva a página (26/12: e o de 34,90)
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
@@ -2649,11 +2650,12 @@ function abrirStripeOrganizar(email: string | null): void {
   if (erroChunkOrg) { erroChunkOrg = false; erroPix = null; render(); }
   // rodada 4 (crítica r3 oferta-pix-pos MÉDIA): com um Pix guardado neste aparelho (e o servidor não disse "pago" nem "vencido"), a camada abre
   // NELE — a mesma ref e o mesmo PI: o servidor devolve o mesmo QR (ou o pago), nunca um pedido novo. A camada assume a espera (o vigiar dela).
-  const guardado = voltaPix && !voltaPix.outroPreco ? voltaPix.ped : null; // 14/12: um Pix de OUTRO preço (19,90 × Natal 27,90) nunca reabre aqui
+  const daOferta = !voltaPix && pedidoOrg.pagina !== PAGINA_ORG ? lerPixStripe() : null; // 34,90: o Pix de 27,90 que esta visita já reabriu
+  const guardado = voltaPix && !voltaPix.outroPreco ? voltaPix.ped : daOferta; // 14/12: um Pix de OUTRO preço (19,90 × Natal 27,90) nunca reabre aqui
   // 09/12 (conferência final, MÉDIA): só reabre o Pix guardado se o e-mail de agora for o DELE. Trocou o e-mail (ou o guardado não tem e
   // digitou um) → pedido novo, senão ela pagava o QR velho, o acesso saía no e-mail velho e o "Pronto!" mandava entrar com o novo.
   const normal = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
-  const trocouEmail = !!(guardado && email && normal(guardado.email) !== normal(email));
+  const trocouEmail = !!(guardado && ((email && normal(guardado.email) !== normal(email)) || (daOferta && !pixDaOferta(daOferta))));
   pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
   void carregarStripeCheckout().then((m) => {
@@ -2703,6 +2705,7 @@ function sugerirEmailOferta() {
   if (!campoOferta || !sugOfertaEl) return;
   const sg = sugestaoDeEmail(campoOferta.value);
   sugOfertaEl.hidden = !sg;
+  if (sg && sugOfertaEl.dataset.v === sg) return; // a mesma razão do atualizarSugestao
   sugOfertaEl.dataset.v = sg ?? "";
   sugOfertaEl.innerHTML = sg ? `Você quis dizer <b>${esc(sg)}</b>?` : "";
 }

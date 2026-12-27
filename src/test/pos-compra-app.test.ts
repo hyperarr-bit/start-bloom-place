@@ -222,6 +222,7 @@ describe("o pós-pago da /oferta com POS_COMPRA_APP", () => {
     expect(dos("landing_loja")).toHaveLength(0); expect(dos("pos_compra_loja")).toHaveLength(0); // ver a folha não conta como ir pra loja
     expect(folha.textContent).toContain("Quando o app abrir, toque em “Já tenho conta? Entrar”");
     expect(folha.textContent).toContain("bia@exemplo.com");
+    expect(folha.textContent).toContain("Não use “Continuar com a Apple”"); // abre outra conta, sem a compra
     expect(folha.textContent).not.toMatch(/R\$|\d+,\d{2}/);
     // Esc e X fecham SÓ a folha (a camada do pagamento continua)
     folha.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));

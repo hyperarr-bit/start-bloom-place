@@ -697,7 +697,7 @@ describe("23/11 /2027: linha própria 'p2027' (R$ 27,90, stripe-lp27-criar)", ()
     expect(m.saida.emails).toHaveLength(1);
     const h = m.saida.emails[0].html;
     expect(h).toContain('data-bloco="como-entrar-app"');
-    for (const t of ["“Já tenho conta? Entrar”", "“Receber código”", "8 números", "Você já pagou. Não compre de novo no app."]) expect(h).toContain(t);
+    for (const t of ["“Já tenho conta? Entrar”", "“Receber código”", "8 números", "Não use “Continuar com a Apple” nem “Continuar com Google”", "Você já pagou. Não compre de novo no app."]) expect(h).toContain(t);
     expect(h).not.toContain('data-bloco="entrar"'); // o bloco velho ("toque em Entrar sem senha… que chega neste e-mail")
     expect(h).not.toContain('data-bloco="guia"'); // nem o guia em PDF (anterior ao login por código)
     expect(h).not.toMatch(/R\$|indique/i);

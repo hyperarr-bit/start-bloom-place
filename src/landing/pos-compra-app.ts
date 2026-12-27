@@ -18,6 +18,9 @@
  * 26/12, no iPhone: o selo da App Store do passo 1 abre antes uma folha com UMA coisa, onde tocar no app. O selo vinha antes dessa
  * explicação (passo 2, abaixo da dobra) e muita gente ia pra loja sem ler, tocava em "Começar" e caía na tela de preço. O app do iPhone não
  * tem como saber que a pessoa veio daqui (no Android tem). O link de verdade fica dentro da folha.
+ *
+ * 27/12: "não use Continuar com a Apple/Google". Eles entram pelo e-mail do aparelho; se a compra foi com outro, abrem uma conta nova e
+ * vazia, e o app mostra o preço.
  */
 import { URL_APP_STORE, urlPlay } from "./regras";
 
@@ -204,13 +207,14 @@ export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta"
         <p class="pc-nao">Não toque em “Começar”. Ele é pra quem ainda não comprou e leva pra tela de planos.</p>`)
       : passo(2, `<h3>Abra o app e toque em “Entrar na minha conta”</h3><p>Se o botão preto disser <b>“Começar”</b>, toque em <b>“Já tenho conta? Entrar”</b>, logo embaixo dele.</p>${img("android-1-abrir", "Primeira tela do app com “Entrar na minha conta” destacado")}
         <p class="pc-nao">Não toque em “Começar”. Ele é pra quem ainda não comprou e leva pra tela de planos.</p>`)}
-    ${passo(3, `<h3>Digite seu e-mail e toque em “Receber código”</h3><p>Use ${e}, o mesmo da compra.</p>${chip}${img(`${ap}-2-email`, "Tela Entrar no seu CORE com o e-mail e o botão Receber código destacados")}`)}
+    ${passo(3, `<h3>Digite seu e-mail e toque em “Receber código”</h3><p>Use ${e}, o mesmo da compra.</p>${chip}${img(`${ap}-2-email`, "Tela Entrar no seu CORE com o e-mail e o botão Receber código destacados")}
+      <p class="pc-nao">Não use ${ios ? "“Continuar com a Apple” nem “Continuar com Google”: eles podem" : "“Continuar com Google”: ele pode"} abrir outra conta, sem a sua compra.</p>`)}
     ${codigo(ap)}
     ${pronto}
   </ol>
   <div class="pc-planos" data-testid="pos-planos"><h3>Apareceu uma tela de planos ou de preço?</h3>
     <p><b>Não pague: você já pagou.</b> ${ios
-      ? "Role até o fim dessa tela e toque em <b>“Já é cliente? Entre com seu e-mail”</b>. Aí é só seguir do passo 3."
+      ? "Role até o fim dessa tela e toque em <b>“Já é cliente? Entre com seu e-mail”</b> ou <b>“Entrar com outra conta”</b>. Aí é só seguir do passo 3."
       : "Toque no <b>X</b> lá em cima (ou no Voltar do celular) até voltar pra primeira tela, e toque em <b>“Já tenho conta? Entrar”</b>."}</p>
     ${img(`${ap}-4-planos`, ios ? "Fim da tela de planos com “Já é cliente? Entre com seu e-mail” destacado" : "Tela de planos com o X de fechar destacado")}
   </div>`;
@@ -222,7 +226,8 @@ export function htmlAntes(email: string | null): string {
     <button type="button" class="pc-antes-x" aria-label="Fechar" data-testid="pos-antes-fechar">×</button>
     <h3 id="pc-antes-t" tabindex="-1">Quando o app abrir, toque em “Já tenho conta? Entrar”</h3>
     <div class="pc-antes-img"><img src="${IMG}/ios-1-abrir.webp" alt="Primeira tela do app: toque em “Já tenho conta? Entrar”, e não em “Começar”" width="600" height="846" decoding="async" /></div>
-    <p>Entre com ${email ? `<b>${esc(email)}</b>` : "<b>o e-mail da compra</b>"}. “Começar” é pra quem ainda não comprou e mostra preço.</p>
+    <p>“Começar” é pra quem ainda não comprou e mostra preço.</p>
+    <p>Depois, digite ${email ? `<b>${esc(email)}</b>` : "<b>o e-mail da compra</b>"}. Não use “Continuar com a Apple”: pode abrir outra conta, sem a sua compra.</p>
     <a class="pc-btn pc-btn-cheio" href="${URL_APP_STORE}" data-loja="ios" data-testid="pos-loja-ios">Entendi, abrir a App Store</a>
   </div></div>`;
 }

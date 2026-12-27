@@ -151,11 +151,11 @@ export const blocoComoEntrarApp = (e: string): string => {
         <td style="padding:0 8px 0 0;"><a href="${URL_APP_STORE_EMAIL}" style="display:inline-block;background:#16121c;color:#fff;text-decoration:none;font-size:14px;font-weight:700;padding:11px 16px;border-radius:10px;">&#63743; App Store</a></td>
         <td><a href="${URL_PLAY_EMAIL}" style="display:inline-block;background:#16121c;color:#fff;text-decoration:none;font-size:14px;font-weight:700;padding:11px 16px;border-radius:10px;">&#9654; Google Play</a></td></tr></table>`)}
     ${passo(2, `Abra o app e toque em <b>“Já tenho conta? Entrar”</b>. No Android pode aparecer <b>“Entrar na minha conta”</b>: é o mesmo. <span style="color:#b42318;font-weight:700;">Não toque em “Começar”.</span>`)}
-    ${passo(3, `Digite <b>${e}</b> e toque em <b>“Receber código”</b>. Não precisa de senha.`)}
+    ${passo(3, `Digite <b>${e}</b> e toque em <b>“Receber código”</b>. Não precisa de senha. <span style="color:#b42318;font-weight:700;">Não use “Continuar com a Apple” nem “Continuar com Google”</span>: eles podem abrir outra conta, sem a sua compra.`)}
     ${passo(4, `Chega <b>outro e-mail do CORE com um código de 8 números</b>. Digite no app e toque em <b>“Entrar”</b>. Não achou? Olhe em Spam ou Promoções. O código vale 1 hora.`)}
   </table>
   <div style="margin:2px 0 0;padding:13px 14px;border-radius:12px;background:#fff6e5;border:1.5px solid #f3d28c;color:#6b4200;font-size:14px;line-height:1.5;">
-    <b style="color:#4a2e00;">⚠️ Você já pagou. Não compre de novo no app.</b><br>Se aparecer uma tela de planos ou de preço, não pague. No iPhone, role até o fim e toque em <b>“Já é cliente? Entre com seu e-mail”</b>. No Android, toque no <b>X</b> até voltar pra primeira tela e toque em <b>“Já tenho conta? Entrar”</b>.
+    <b style="color:#4a2e00;">⚠️ Você já pagou. Não compre de novo no app.</b><br>Se aparecer uma tela de planos ou de preço, não pague. No iPhone, role até o fim e toque em <b>“Já é cliente? Entre com seu e-mail”</b> ou <b>“Entrar com outra conta”</b>. No Android, toque no <b>X</b> até voltar pra primeira tela e toque em <b>“Já tenho conta? Entrar”</b>.
   </div>
   <div style="margin:12px 0 0;font-size:14px;line-height:1.5;color:#3d3742;">Quer ver com as fotos das telas? <a href="${URL_COMO_ENTRAR}?utm_source=email&amp;utm_medium=compra" style="color:#d22d80;font-weight:800;">Passo a passo com fotos</a></div>
 </td></tr></table>`;

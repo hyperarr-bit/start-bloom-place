@@ -24,6 +24,7 @@ describe("e-mail pra quem pagou e nunca entrou", () => {
     for (const t of [html, texto]) {
       expect(t).toMatch(/Já tenho conta\? Entrar/);
       expect(t).toMatch(/código de 8 números/);
+      expect(t).toMatch(/Não use ["“]Continuar com a Apple["”] nem ["“]Continuar com Google["”]/); // abrem outra conta, sem a compra
       expect(t).toMatch(/não (compre|pague) de novo/i);
       expect(t).toContain("responder este e-mail");
       expect(t).not.toMatch(/R\$|desconto|avalia|estrela|reembols/i);

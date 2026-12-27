@@ -133,6 +133,8 @@ export const EtiquetasDasMetas = ({ onFiltrar }: { onFiltrar?: (ids: Set<string>
   const [filtro, setFiltro] = useState<string | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
   const [novaTag, setNovaTag] = useState("");
+  // (26/12) o ano enquanto é digitado: "202" ainda não é ano, e gravar na hora fazia o campo voltar sozinho pra 2026
+  const [anoDigitado, setAnoDigitado] = useState<string | null>(null);
 
   const salvar = (id: string, patch: Partial<EtiquetaDeMeta>) =>
     setEtiquetas(prev => ({ ...(prev ?? {}), [id]: { ...etiquetaDe(prev, id), ...patch } }));
@@ -191,7 +193,7 @@ export const EtiquetasDasMetas = ({ onFiltrar }: { onFiltrar?: (ids: Set<string>
                     {e.notas && <span className="text-[9px] text-muted-foreground">📝</span>}
                   </div>
                 </div>
-                <button onClick={() => { setEditando(aberta ? null : m.id); setNovaTag(""); }}
+                <button onClick={() => { setEditando(aberta ? null : m.id); setNovaTag(""); setAnoDigitado(null); }}
                   aria-label={`${aberta ? "Fechar" : "Editar"} etiquetas de ${m.title}`}
                   className="w-9 h-9 flex items-center justify-center rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10">
                   {aberta ? <Check className="w-4 h-4" /> : <Edit3 className="w-3.5 h-3.5" />}
@@ -208,8 +210,13 @@ export const EtiquetasDasMetas = ({ onFiltrar }: { onFiltrar?: (ids: Set<string>
                   <div className="flex gap-2">
                     <Input value={novaTag} onChange={ev => setNovaTag(ev.target.value)} placeholder="Outra etiqueta..." className="text-xs h-8"
                       onKeyDown={ev => { if (ev.key === "Enter" && novaTag.trim()) { alternarTag(m.id, novaTag.trim()); setNovaTag(""); } }} />
-                    <Input type="number" min={2000} max={2100} value={e.ano} aria-label="Ano da meta" className="text-xs h-8 w-24"
-                      onChange={ev => salvar(m.id, { ano: anoDaMeta(m.id, Number(ev.target.value)) })} />
+                    <Input type="number" min={2000} max={2100} value={anoDigitado ?? e.ano} aria-label="Ano da meta" className="text-xs h-8 w-24"
+                      onChange={ev => {
+                        const ano = Number(ev.target.value);
+                        setAnoDigitado(ev.target.value);
+                        if (ano >= 2000 && ano <= 2100) salvar(m.id, { ano });
+                      }}
+                      onBlur={() => setAnoDigitado(null)} />
                   </div>
                   <Textarea value={e.notas} onChange={ev => salvar(m.id, { notas: ev.target.value })}
                     placeholder="Documentar: contexto, decisões, o que aprendeu..." className="text-xs min-h-[60px]" />

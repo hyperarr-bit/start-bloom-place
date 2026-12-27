@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { chaveLigada, conferirPixAoAbrir } from "../_shared/pix-recuperacao.ts";
+import { liberarCompraParecida } from "../_shared/compra-parecida.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -146,7 +147,10 @@ serve(async (req) => {
         return r.ok && Array.isArray(out?.creditados) && out.creditados.length > 0;
       },
     });
-    if (creditouAgora) {
+    /* 27/12: comprou no site errando o e-mail por uma letra e entrou com o certo → a compra vale aqui também (regras em
+     * _shared/compra-parecida.ts). COMPRA_PARECIDA=off desliga; erro ou demora (4 s) nunca derruba o gate. */
+    const achouParecida = !creditouAgora && await liberarCompraParecida(supabaseClient, user, { ligado: (Deno.env.get("COMPRA_PARECIDA") ?? "on") !== "off" });
+    if (creditouAgora || achouParecida) {
       const { data: nova } = await supabaseClient
         .from("subscriptions")
         .select("current_period_end, billing_period, payment_method")
@@ -156,7 +160,7 @@ serve(async (req) => {
         .limit(1)
         .maybeSingle();
       if (nova && (!nova.current_period_end || new Date(nova.current_period_end) > new Date())) {
-        logStep("Pix creditado ao abrir", { end: nova.current_period_end });
+        logStep(creditouAgora ? "Pix creditado ao abrir" : "Compra com e-mail parecido", { end: nova.current_period_end });
         return new Response(
           JSON.stringify({
             subscribed: true,

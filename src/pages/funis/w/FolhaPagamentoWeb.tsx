@@ -338,7 +338,7 @@ export function FolhaPagamentoWeb({ plano, onPlano, onFechar, onPago, voltaDoBan
                       className="w-full h-[50px] rounded-xl border-[1.5px] border-black/15 px-3.5 text-[16px] bg-white focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15"
                     />
                     {trocandoEmail && <p className="mt-1.5 text-[12.5px] text-black/55">O mesmo Pix continua valendo: o acesso vai pro e-mail novo.</p>}
-                    {sugestao && <button type="button" className="mt-1.5 text-[13.5px] font-bold text-accent" onClick={() => setEmail(sugestao)}>Você quis dizer {sugestao}?</button>}
+                    {sugestao && <button type="button" className="mt-1.5 text-[13.5px] font-bold text-accent" onClick={() => { setEmail(sugestao); setErroEmail(null); }}>Você quis dizer {sugestao}?</button>}
                     {erroEmail && <p className="mt-1.5 text-[13.5px] font-semibold text-[#b42318]" role="alert" data-testid="appweb-erro-email">{erroEmail}</p>}
                   </>
                 )}

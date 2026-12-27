@@ -303,7 +303,7 @@ function telaForm() {
   const atualizarSug = () => { const s = sugestaoDeEmail(campo.value); if (s) { sug.hidden = false; sug.textContent = `Você quis dizer ${s}?`; sug.dataset.s = s; } else { sug.hidden = true; delete sug.dataset.s; } };
   campo.addEventListener("input", () => { e.email = campo.value; erroEmail(null); atualizarSug(); medirEmail(); });
   campo.addEventListener("blur", atualizarSug);
-  sug.addEventListener("click", () => { campo.value = sug.dataset.s ?? campo.value; e.email = campo.value; sug.hidden = true; o.evento("landing_email_antes_sugestao", { onde: "planos" }); medirEmail(); });
+  sug.addEventListener("click", () => { campo.value = sug.dataset.s ?? campo.value; e.email = campo.value; sug.hidden = true; erroEmail(null); o.evento("landing_email_antes_sugestao", { onde: "planos" }); medirEmail(); });
   a.querySelectorAll<HTMLButtonElement>("[data-pc-plano]").forEach((b) => b.addEventListener("click", () => trocarPlano(b.dataset.pcPlano as Plano)));
   a.querySelectorAll<HTMLButtonElement>("[data-metodo]").forEach((b) => b.addEventListener("click", () => tocouMetodo(b.dataset.metodo as Metodo)));
   a.querySelector<HTMLSelectElement>("#pc-parcelas-sel")?.addEventListener("change", (ev) => { e.parcelas = Number((ev.target as HTMLSelectElement).value) || 1; o.evento("landing_stripe_parcelas", { plano: e.plano, parcelas: e.parcelas }); atualizarPagar(); });

@@ -1352,6 +1352,7 @@ function atualizarSugestao() {
   if (!sugEl || !campo) return;
   const s = sugestaoDeEmail(campo.value);
   sugEl.hidden = !s;
+  if (s && sugEl.dataset.v === s) return; // igual: não reescreve (o blur do próprio toque na sugestão trocava o <b> debaixo do dedo e o clique sumia)
   sugEl.dataset.v = s ?? "";
   sugEl.innerHTML = s ? `Você quis dizer <b>${esc(s)}</b>?` : "";
 }
@@ -1516,6 +1517,7 @@ if (brCheckout === "email" && campoAntes) {
     const v = sugestaoEl.dataset.v;
     if (!v) return;
     campoAntes.value = v;
+    mostrarErroAntes(null);
     atualizarSugestao();
     evento("landing_email_antes_sugestao", {});
     if (emailSegurado) { emailSegurado = null; evento("landing_email_sugestao", { aceitou: true }); } // rodada 4: o toque segurado deu certo
@@ -2209,6 +2211,7 @@ function ligarCampoCko(campo: HTMLInputElement | null, sug: HTMLButtonElement | 
     if (!v) return;
     campo.value = v;
     ckoMod?.definirEmail(v);
+    mostrarErroAntes(null);
     atualizarSugestao();
     evento("landing_email_antes_sugestao", {});
     if (emailSegurado) { emailSegurado = null; evento("landing_email_sugestao", { aceitou: true }); } // rodada 4 (a mesma regra do cartão)

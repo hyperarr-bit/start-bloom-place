@@ -537,7 +537,7 @@ function telaForm() {
   // (o "Sim" nunca manda uma sugestão calculada pra um e-mail que não está mais no campo)
   campo.addEventListener("input", () => { est!.email = campo.value; erroEmail(null); atualizarSug(); medirEmail(); if (o.layout === "cartao") fecharPergunta(); });
   campo.addEventListener("blur", atualizarSug);
-  sug.addEventListener("click", () => { campo.value = sug.dataset.s ?? campo.value; est!.email = campo.value; sug.hidden = true; o.evento("landing_email_antes_sugestao", { onde: "stripe" }); medirEmail(); });
+  sug.addEventListener("click", () => { campo.value = sug.dataset.s ?? campo.value; est!.email = campo.value; sug.hidden = true; erroEmail(null); o.evento("landing_email_antes_sugestao", { onde: "stripe" }); medirEmail(); });
   alvo.querySelector("#oc-email-trocar")?.addEventListener("click", () => { o.evento("landing_stripe_email_trocar", {}); mostrarCampoEmail(); campo.focus(); });
   if (emailPronto) medirEmail();
   // 23/11 (layout "cakto"): o nome e o nome no cartão ficam SÓ na memória da página (nada de storage/evento) e vão só pra Stripe
@@ -977,7 +977,7 @@ async function pagar() {
   est.email = email;
   // rodada 4 (T3-M2): o e-mail só fica gravado na aba DEPOIS de o servidor dizer que o pedido não está pago (guardarEmail: só no "cartao")
   // rodada 2 (T-M1, layout "cartao"): ela voltou do Pix e corrigiu o e-mail → o Pix velho (que ainda vale) passa a liberar no e-mail novo
-  if (o.layout === "cartao") atualizarEmailDoPixVelho(email);
+  if (o.layout === "cartao" || pixVelho?.pedido) atualizarEmailDoPixVelho(email);
   try {
     o.evento("landing_stripe_pagar", { metodo });
     if (metodo === "pix") {

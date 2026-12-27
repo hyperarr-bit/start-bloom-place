@@ -52,8 +52,9 @@ describe("/indique (perdi meu link)", () => {
 });
 
 describe("entrada no menu Você", () => {
-  it("só no site: iPhone e Android da loja nunca, nem forçando; chave LIGADA no site (17/11), off desliga", () => {
-    expect(entradaIndiqueAqui({ plataforma: "web", forca: null })).toBe(true); // INDIQUE_ENTRADA = "web" (ligada na subida)
+  it("desligada desde 27/12: ninguém vê, nem no site; iPhone e Android da loja nunca, nem forçando", () => {
+    expect(entradaIndiqueAqui({ plataforma: "web", forca: null })).toBe(false); // INDIQUE_ENTRADA = "off"
+    expect(entradaIndiqueAqui({ plataforma: "web", forca: null, modo: "web" })).toBe(true); // religar = "web"
     expect(entradaIndiqueAqui({ plataforma: "web", forca: null, modo: "off" })).toBe(false); // rollback "off"
     expect(entradaIndiqueAqui({ plataforma: "web", forca: "off" })).toBe(false);
     expect(entradaIndiqueAqui({ plataforma: "ios", forca: null })).toBe(false);

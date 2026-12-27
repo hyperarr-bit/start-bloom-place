@@ -19,7 +19,8 @@ import { plataformaApp, type PlataformaApp } from "@/lib/native-shell";
 import { ehPagante, type LinhaAssinatura } from "../../supabase/functions/_shared/indique";
 
 export type ModoEntradaIndique = "off" | "web";
-export const INDIQUE_ENTRADA: ModoEntradaIndique = "web";
+// 27/12: desligada. Link já mandado e o painel (/indique, pelo e-mail) continuam funcionando.
+export const INDIQUE_ENTRADA: ModoEntradaIndique = "off";
 export const TEXTO_ENTRADA_INDIQUE = "Indique e ganhe";
 const CHAVE_FORCA = "indique-entrada-force";
 

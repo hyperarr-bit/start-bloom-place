@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { acharCompraParecida, distancia, emailParecido, liberarCompraParecida } from "../../supabase/functions/_shared/compra-parecida";
+import { acharCompraParecida, distancia, emailParecido, emailProvado, liberarCompraParecida } from "../../supabase/functions/_shared/compra-parecida";
 import { vendaPix } from "../../supabase/functions/_shared/aviso-venda";
 
 const AGORA = Date.parse("2026-12-27T15:00:00Z");
@@ -15,23 +15,27 @@ const OUTRA = "33333333-3333-4333-8333-333333333333";
 type Row = Record<string, unknown>;
 
 /** banco de mentira: só o que a regra usa, com a chave primária de webhook_events de verdade */
-function banco(op?: { falhaAoGravar?: boolean; demora?: number }) {
+function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; cheio?: boolean; demora?: number; aoGravar?: (db: Record<string, Row[]>) => void }) {
   const db: Record<string, Row[]> = { subscriptions: [], webhook_events: [], analytics_events: [] };
-  const users: Array<{ id: string; last_sign_in_at?: string | null }> = [];
+  const users: Array<{ id: string; created_at?: string | null; last_sign_in_at?: string | null }> = [];
   const consultas: string[] = [];
   const from = (tabela: string) => {
     const filtros: Array<(r: Row) => boolean> = [];
-    let acao: "ler" | "gravar" | "apagar" = "ler", dado: Row = {}, um = false, max = Infinity;
+    let acao: "ler" | "gravar" | "mudar" | "apagar" = "ler", dado: Row = {}, um = false, max = Infinity, porPadrao = false;
     const exec = async () => {
       if (op?.demora) await new Promise((ok) => setTimeout(ok, op.demora));
       consultas.push(`${acao} ${tabela}`);
       if (acao === "gravar") {
         if (tabela === "webhook_events" && db[tabela].some((r) => r.id === dado.id)) return { data: null, error: { code: "23505" } };
         if (tabela === "subscriptions" && op?.falhaAoGravar) return { data: null, error: { message: "banco fora" } };
-        db[tabela].push({ id: `linha-${db[tabela].length + 1}`, created_at: new Date(AGORA).toISOString(), ...dado });
+        db[tabela].push({ id: `linha-${db[tabela].length + 1}`, created_at: new Date(AGORA).toISOString(), ...(tabela === "webhook_events" ? { processed_at: new Date(AGORA).toISOString() } : {}), ...dado });
+        if (tabela === "subscriptions") op?.aoGravar?.(db);
         return { data: null, error: null };
       }
+      if (acao === "ler" && porPadrao && op?.falhaAoLer) return { data: null, error: { message: "banco fora" } };
       const achadas = db[tabela].filter((r) => filtros.every((f) => f(r)));
+      if (acao === "mudar") { achadas.forEach((r) => Object.assign(r, dado)); return { data: null, error: null }; }
+      if (acao === "ler" && porPadrao && op?.cheio) return { data: Array.from({ length: 1000 }, () => ({ ...achadas[0] })), error: null };
       if (acao === "apagar") { db[tabela] = db[tabela].filter((r) => !achadas.includes(r)); return { data: null, error: null }; }
       const l = achadas.slice(0, max).map((r) => ({ ...r }));
       return { data: um ? l[0] ?? null : l, error: null };
@@ -39,14 +43,12 @@ function banco(op?: { falhaAoGravar?: boolean; demora?: number }) {
     const q = {
       select: () => q,
       insert: (d: Row) => { acao = "gravar"; dado = d; return q; },
+      update: (d: Row) => { acao = "mudar"; dado = d; return q; },
       delete: () => { acao = "apagar"; return q; },
       eq: (k: string, v: unknown) => { filtros.push((r) => r[k] === v); return q; },
       gte: (k: string, v: string) => { filtros.push((r) => String(r[k]) >= v); return q; },
-      ilike: (k: string, v: string) => {
-        // como o Postgres: % = qualquer coisa, _ = uma letra, \ = o caractere em si
-        const re = v.replace(/\\(.)|([%_])|([.+?^${}()|[\]*/-])/g, (_m, lit, cur, esp) => (lit ? `\\u{${lit.codePointAt(0).toString(16)}}` : cur === "%" ? ".*" : cur === "_" ? "." : `\\${esp}`));
-        filtros.push((r) => new RegExp(`^${re}$`, "iu").test(String(r[k] ?? ""))); return q;
-      },
+      // o padrão que a regra monta quer dizer a mesma coisa no Postgres e no JavaScript
+      filter: (k: string, op2: string, v: string) => { expect(op2).toBe("imatch"); porPadrao = true; filtros.push((r) => new RegExp(v, "i").test(String(r[k] ?? ""))); return q; },
       limit: (n: number) => { max = n; return q; },
       maybeSingle: () => { um = true; return q; },
       then: (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => exec().then(ok, erro),
@@ -60,7 +62,9 @@ const compra = (extra: Row): Row => ({
   id: "s1", user_id: ERRADA, customer_email: "marianasouz@gmail.com", status: "active", payment_method: "stripe", plan: "lifetime", billing_period: "lifetime",
   abacatepay_billing_id: "pi_teste_1", amount_cents: 2790, created_at: "2026-12-27T13:27:00.000Z", current_period_start: "2026-12-27T13:27:00.000Z", current_period_end: "2126-12-27T13:27:00.000Z", ...extra,
 });
-const eu = (email: string, extra: Row = {}) => ({ id: EU, email, email_confirmed_at: "2026-12-27T13:35:00Z", ...extra });
+const google = (email: string) => [{ provider: "google", identity_data: { email } }];
+const eu = (email: string, extra: Row = {}) => ({ id: EU, email, email_confirmed_at: "2026-12-27T13:35:00Z", identities: google(email), ...extra });
+const token = (...metodos: string[]) => `x.${Buffer.from(JSON.stringify({ nome: "José", amr: metodos.map((method) => ({ method, timestamp: 1 })) })).toString("base64url")}.x`;
 const cenario = (...compras: Row[]) => { const b = banco(); b.db.subscriptions.push(...(compras.length ? compras : [compra({})])); b.users.push({ id: ERRADA, last_sign_in_at: null }, { id: OUTRA, last_sign_in_at: null }); return b; };
 const minhas = (b: ReturnType<typeof banco>) => b.db.subscriptions.filter((s) => s.user_id === EU);
 const LIGADO = { ligado: true, agora: AGORA, esperaMs: 1 };
@@ -72,6 +76,7 @@ describe("emailParecido", () => {
     ["marianasouza@gmail.com", "marianasuoza@gmail.com", "letra"],         // duas trocadas de lugar
     ["mariana.souza@gmail.com", "marianasouza@gmail.com", "mesma_caixa"],  // o Gmail ignora os pontos
     ["mariana.souza+core@gmail.com", "marianasouza@gmail.com", "mesma_caixa"],
+    ["marianasouza@gmail.com", "marianasouza@gmail.com.br", "mesma_caixa"],
     ["marianasouza@gmail.com", "marianasouza@gmail.comg", "dominio"],
     ["marianasouza@gmail.com", "marianasouza@gmaik.com", "dominio"],
     ["mari.souza@clinicaflor.com.br", "mari.souza@clinicaflro.com.br", "dominio"],
@@ -94,6 +99,19 @@ describe("emailParecido", () => {
 
   it("distância: conta letra a mais, a menos, trocada e invertida; acima de 2 devolve 3", () => {
     expect([distancia("ana", "ana"), distancia("ana", "anna"), distancia("ana", "naa"), distancia("casa", "caso"), distancia("casa", "cosmo"), distancia("abcdef", "ghijkl")]).toEqual([0, 1, 1, 1, 3, 3]);
+  });
+});
+
+describe("emailProvado", () => {
+  const conta = (extra: Row) => ({ id: EU, email: "Mariana@gmail.com", ...extra });
+  it("Google, Apple e código provam; senha, e-mail diferente do Google e token estranho não", () => {
+    expect(emailProvado(conta({ identities: google("mariana@gmail.com") }))).toBe(true);
+    expect(emailProvado(conta({ identities: [{ provider: "apple", identity_data: { email: "mariana@gmail.com" } }] }))).toBe(true);
+    expect(emailProvado(conta({ identities: [{ provider: "email", identity_data: { email: "mariana@gmail.com" } }] }), token("otp"))).toBe(true);
+    expect(emailProvado(conta({ identities: [{ provider: "email", identity_data: { email: "mariana@gmail.com" } }] }), token("password"))).toBe(false);
+    expect(emailProvado(conta({ identities: google("outra@gmail.com") }))).toBe(false);
+    for (const ruim of ["", "x", "a.b.c", `x.${Buffer.from("null").toString("base64url")}.x`, token()]) expect(emailProvado(conta({}), ruim)).toBe(false);
+    expect(emailProvado({ id: EU, email: null, identities: google("mariana@gmail.com") }, token("otp"))).toBe(false);
   });
 });
 
@@ -128,15 +146,48 @@ describe("liberarCompraParecida", () => {
   it("uma compra libera UMA conta a mais: a segunda conta parecida não ganha nada", async () => {
     const b = cenario();
     await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO);
-    expect(await liberarCompraParecida(b.admin, { ...eu("marianasousz@gmail.com"), id: OUTRA }, LIGADO)).toBe(false);
+    // parecida só com o e-mail da compra (e não com o de quem já ganhou): quem segura é a trava
+    const segunda = { ...eu("rianasouz@gmail.com"), id: OUTRA };
+    expect(await acharCompraParecida(b.admin, segunda, AGORA)).toMatchObject({ tipo: "letra" });
+    expect(await liberarCompraParecida(b.admin, segunda, LIGADO)).toBe(false);
     expect(b.db.subscriptions).toHaveLength(2);
   });
 
   it("a chamada anterior morreu depois da trava e antes da linha: a próxima grava", async () => {
     const b = cenario();
-    b.db.webhook_events.push({ id: "compra-parecida:pi_teste_1", source: "compra-parecida", event: EU });
+    b.db.webhook_events.push({ id: "compra-parecida:pi_teste_1", source: "compra-parecida", event: EU, processed_at: new Date(AGORA - 60_000).toISOString() });
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(true);
     expect(minhas(b)).toHaveLength(1);
+  });
+
+  it("a outra chamada desta conta ainda está gravando (trava nova, sem a linha): não grava uma segunda", async () => {
+    const b = cenario();
+    b.db.webhook_events.push({ id: "compra-parecida:pi_teste_1", source: "compra-parecida", event: EU, processed_at: new Date(AGORA - 2_000).toISOString() });
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(false);
+    expect(minhas(b)).toHaveLength(0);
+  });
+
+  it("estornaram a compra bem na hora de gravar: a linha nova não fica valendo", async () => {
+    const b = banco({ aoGravar: (db) => { db.subscriptions[0].status = "canceled"; } });
+    b.db.subscriptions.push(compra({})); b.users.push({ id: ERRADA, last_sign_in_at: null });
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(false);
+    expect(b.db.subscriptions.filter((s) => s.status === "active")).toHaveLength(0);
+    expect(b.db.analytics_events).toHaveLength(0);
+  });
+
+  it("a busca falhou ou veio cheia: não decide com metade", async () => {
+    for (const op of [{ falhaAoLer: true }, { cheio: true }]) {
+      const b = banco(op);
+      b.db.subscriptions.push(compra({})); b.users.push({ id: ERRADA, last_sign_in_at: null });
+      expect([op, await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)]).toEqual([op, false]);
+      expect(b.db.webhook_events).toHaveLength(0);
+    }
+  });
+
+  it("quem pagou já entrou naquele navegador logo depois da compra: ainda é a mesma pessoa, libera", async () => {
+    const b = cenario();
+    Object.assign(b.users[0], { created_at: "2026-12-27T13:26:58Z", last_sign_in_at: "2026-12-27T13:29:00Z" });
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(true);
   });
 
   it("não gravou a linha: solta a trava pra tentar de novo", async () => {
@@ -147,7 +198,8 @@ describe("liberarCompraParecida", () => {
   });
 
   it.each([
-    ["alguém já entrou na conta da compra", () => { const b = cenario(); b.users[0].last_sign_in_at = "2026-12-27T14:00:00Z"; return b; }],
+    ["alguém já entrou na conta da compra", () => { const b = cenario(); Object.assign(b.users[0], { created_at: "2026-12-27T13:26:58Z", last_sign_in_at: "2026-12-27T14:00:00Z" }); return b; }],
+    ["a conta da compra já era usada antes dela", () => { const b = cenario(); Object.assign(b.users[0], { created_at: "2026-10-01T10:00:00Z", last_sign_in_at: "2026-12-27T13:20:00Z" }); return b; }],
     ["duas compras parecidas de contas diferentes", () => cenario(compra({}), compra({ id: "s2", user_id: OUTRA, customer_email: "marianasouzaa@gmail.com", abacatepay_billing_id: "pi_teste_2" }))],
     ["compra devolvida", () => cenario(compra({ status: "canceled" }))],
     ["compra de mais de 30 dias", () => cenario(compra({ created_at: "2026-11-20T12:00:00.000Z" }))],
@@ -169,19 +221,23 @@ describe("liberarCompraParecida", () => {
   });
 
   it("acha com o erro no começo, no fim, com ponto e com sublinhado no nome", async () => {
-    for (const [certo, digitado] of [["marianasouza@gmail.com", "amrianasouza@gmail.com"], ["marianasouza@gmail.com", "marianasouaz@gmail.com"], ["m.arianasouza@gmail.com", "marianasouza@gmail.com"], ["mari_ana_souza@hotmail.com", "mari_ana_souz@hotmail.com"], ["marianasouza@gmail.com", "marianasouza@gmail.comg"]]) {
+    for (const [certo, digitado] of [["marianasouza@gmail.com", "amrianasouza@gmail.com"], ["marianasouza@gmail.com", "marianasouaz@gmail.com"], ["m.arianasouza@gmail.com", "marianasouza@gmail.com"], ["mari_ana_souza@hotmail.com", "mari_ana_souz@hotmail.com"], ["marianasouza@gmail.com", "marianasouza@gmail.comg"],
+      ["mariana.souza@gmail.com", "mariana.souz@gmail.com"], ["marianasouza@gmail.com", "mari.anasouz@gmail.com"], ["ma.souza@gmail.com", "ma.souz@gmail.com"], ["marianasouza@gmail.com", "mraiana.souza+core@gmail.com"],
+      ["mari-ana*souza@hotmail.com", "mari-ana*souz@hotmail.com"]]) {
       const b = cenario(compra({ customer_email: digitado }));
       expect([digitado, await liberarCompraParecida(b.admin, eu(certo), LIGADO)]).toEqual([digitado, true]);
     }
   });
 
-  it("nem consulta: chave desligada, e-mail não confirmado, sem e-mail, e-mail escondido da Apple", async () => {
+  it("nem consulta: chave desligada, conta de senha, e-mail não confirmado, sem e-mail, e-mail escondido da Apple", async () => {
     const b = cenario();
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), { ...LIGADO, ligado: false })).toBe(false);
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com", { email_confirmed_at: null }), LIGADO)).toBe(false);
     expect(await liberarCompraParecida(b.admin, { id: EU }, LIGADO)).toBe(false);
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com", { identities: [{ provider: "email", identity_data: { email: "marianasouza@gmail.com" } }] }), { ...LIGADO, token: token("password") })).toBe(false);
     expect(await liberarCompraParecida(b.admin, eu("abcd1234ef@privaterelay.appleid.com"), LIGADO)).toBe(false);
     expect(b.consultas).toEqual([]);
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com", { identities: [] }), { ...LIGADO, token: token("otp") })).toBe(true);
   });
 
   it("banco lento ou quebrado: devolve false no prazo e não lança", async () => {
@@ -201,6 +257,6 @@ describe("check-subscription", () => {
     const [ativo, procura, relê, sem] = ["Active subscription found", "await liberarCompraParecida(", "if (creditouAgora || achouParecida)", "No active subscription"].map((t) => fonte.indexOf(t));
     expect(ativo).toBeGreaterThan(0);
     expect([ativo, procura, relê, sem]).toEqual([...[ativo, procura, relê, sem]].sort((a, b) => a - b));
-    expect(fonte).toContain('(Deno.env.get("COMPRA_PARECIDA") ?? "on") !== "off"');
+    expect(fonte).toContain('liberarCompraParecida(supabaseClient, user, { token, ligado: (Deno.env.get("COMPRA_PARECIDA") ?? "on") !== "off" })');
   });
 });

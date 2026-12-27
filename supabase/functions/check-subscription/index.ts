@@ -149,7 +149,7 @@ serve(async (req) => {
     });
     /* 27/12: comprou no site errando o e-mail por uma letra e entrou com o certo → a compra vale aqui também (regras em
      * _shared/compra-parecida.ts). COMPRA_PARECIDA=off desliga; erro ou demora (4 s) nunca derruba o gate. */
-    const achouParecida = !creditouAgora && await liberarCompraParecida(supabaseClient, user, { ligado: (Deno.env.get("COMPRA_PARECIDA") ?? "on") !== "off" });
+    const achouParecida = !creditouAgora && await liberarCompraParecida(supabaseClient, user, { token, ligado: (Deno.env.get("COMPRA_PARECIDA") ?? "on") !== "off" });
     if (creditouAgora || achouParecida) {
       const { data: nova } = await supabaseClient
         .from("subscriptions")

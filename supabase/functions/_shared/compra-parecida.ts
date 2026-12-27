@@ -6,9 +6,9 @@
  * procura sozinho, na hora em que a conta sem acesso abre o app.
  *
  * Só libera quando TUDO isto vale:
- *   · a conta que abriu tem e-mail confirmado e nenhum acesso;
+ *   · a conta que abriu não tem nenhum acesso e PROVOU que o e-mail é dela (Google, Apple ou código; senha não prova: `emailProvado`);
  *   · existe UMA compra do site (Stripe, vitalício, ativa) dos últimos 30 dias com e-mail quase igual (`emailParecido`);
- *   · na conta dessa compra ninguém nunca entrou;
+ *   · na conta dessa compra ninguém entrou (ou só a própria pessoa, nos 10 min depois de pagar);
  *   · essa compra ainda não liberou outra conta (a trava em webhook_events: uma compra libera no máximo UMA conta a mais).
  * Achou duas compras, ou alguém já entrou na outra conta: não faz nada, fica pro suporte.
  *
@@ -21,7 +21,7 @@
  */
 export type Parecido = "mesma_caixa" | "letra" | "numero" | "dominio" | "outro_provedor";
 
-const GMAIL = new Set(["gmail.com", "googlemail.com"]);
+const GMAIL = new Set(["gmail.com", "googlemail.com", "gmail.com.br"]);
 const PROVEDORES = new Set([
   ...GMAIL, "hotmail.com", "hotmail.com.br", "outlook.com", "outlook.com.br", "live.com", "msn.com",
   "icloud.com", "me.com", "mac.com", "yahoo.com", "yahoo.com.br", "ymail.com", "bol.com.br", "uol.com.br", "terra.com.br",
@@ -74,6 +74,11 @@ const JANELA_MS = 30 * DIA;
 /** `numero` é o único caso em que duas pessoas de verdade se parecem: só vale pra compra recente */
 const JANELA_NUMERO_MS = 2 * DIA;
 const PRAZO_MS = 4000;
+const DEZ_MIN = 600_000;
+/** o banco não devolve mais que isto numa consulta: veio cheio, não dá pra saber se a compra achada é a única */
+const LIMITE = 1000;
+/** trava desta mesma conta, sem a linha: até aqui a outra chamada ainda pode estar gravando; depois disto ela morreu no meio */
+const TRAVA_VELHA_MS = 30_000;
 
 type Linha = {
   user_id?: string | null; customer_email?: string | null; created_at?: string | null; abacatepay_billing_id?: string | null;
@@ -82,24 +87,45 @@ type Linha = {
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Admin = { from: (t: string) => any; auth: { admin: any } };
-export type Conta = { id: string; email?: string | null; email_confirmed_at?: string | null };
+export type Conta = {
+  id: string; email?: string | null; email_confirmed_at?: string | null;
+  identities?: Array<{ provider?: string; identity_data?: { email?: string | null } | null }> | null;
+};
 
-const semCuringa = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+/**
+ * A pessoa provou que o e-mail é dela? Google e Apple provam; o código que chega na caixa também. Senha não prova: neste projeto o cadastro com
+ * senha não confirma o e-mail, e qualquer um poderia criar a conta com o e-mail parecido de outra pessoa. O token já foi conferido por quem chama.
+ */
+export function emailProvado(conta: Conta, token = ""): boolean {
+  const meu = (conta.email ?? "").trim().toLowerCase();
+  if (!meu) return false;
+  if ((conta.identities ?? []).some((i) => (i.provider === "google" || i.provider === "apple") && (i.identity_data?.email ?? "").trim().toLowerCase() === meu)) return true;
+  try {
+    const { amr } = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return Array.isArray(amr) && amr.some((m: { method?: string }) => m?.method === "otp");
+  } catch {
+    return false;
+  }
+}
+
+/** o trecho do nome como padrão de busca: caractere especial vale ele mesmo, e entre as letras pode ter um ponto (ana.silva = anasilva) */
+const padrao = (s: string) => [...s].map((c) => c.replace(/[\\^$.|?*+()[\]{}-]/, "\\$&")).join("\\.?");
+/** ninguém usa a conta da compra: nunca entraram, ou entrou só quem acabou de pagar (a conta nasceu junto com a compra) */
+const ninguemUsa = (u: { created_at?: string | null; last_sign_in_at?: string | null }, pago: number) =>
+  !u.last_sign_in_at || (Date.parse(u.created_at ?? "") >= pago - DEZ_MIN && Date.parse(u.last_sign_in_at) <= pago + DEZ_MIN);
 
 /** A compra desta pessoa, ou null. `jaLiberou` = outra chamada acabou de liberar esta conta (o app pergunta 2x ao entrar). */
 export async function acharCompraParecida(admin: Admin, conta: Conta, agora: number): Promise<{ linha: Linha; tipo: Parecido } | "jaLiberou" | null> {
   const eu = partes(conta.email ?? "");
   if (!eu || eu.nome.length < 6 || eu.dominio === "privaterelay.appleid.com") return null;
-  // o começo OU o fim do nome tem que bater (um erro de digitação não estraga os dois); a regra de verdade é a de cima
+  // o começo OU o fim do nome tem que bater (um erro só estraga os dois se for a inversão bem no meio de um nome curto); a regra de verdade é a de cima
   const k = eu.nome.length >= 8 ? 4 : 3;
-  const compras = () => admin.from("subscriptions")
+  const { data, error: naoLeu } = await admin.from("subscriptions")
     .select("user_id, customer_email, created_at, abacatepay_billing_id, plan, billing_period, current_period_start, current_period_end")
-    .eq("payment_method", "stripe").eq("status", "active").eq("plan", "lifetime").gte("created_at", new Date(agora - JANELA_MS).toISOString());
-  const respostas = await Promise.all([
-    compras().ilike("customer_email", `${semCuringa(eu.nome.slice(0, k))}%`).limit(1000),
-    compras().ilike("customer_email", `%${semCuringa(eu.nome.slice(-k))}@%`).limit(1000),
-  ]);
-  const linhas = respostas.flatMap((r) => (r?.error ? [] : (r?.data ?? []) as Linha[])).filter((l) => l.user_id && l.customer_email && l.abacatepay_billing_id);
+    .eq("payment_method", "stripe").eq("status", "active").eq("plan", "lifetime").gte("created_at", new Date(agora - JANELA_MS).toISOString())
+    .filter("customer_email", "imatch", `^${padrao(eu.nome.slice(0, k))}|${padrao(eu.nome.slice(-k))}(\\+[^@]*)?@`).limit(LIMITE);
+  if (naoLeu || !data || data.length >= LIMITE) return null;
+  const linhas = (data as Linha[]).filter((l) => l.user_id && l.customer_email && l.abacatepay_billing_id);
   if (linhas.some((l) => l.user_id === conta.id)) return "jaLiberou";
   const achadas = new Map<string, { linha: Linha; tipo: Parecido }>();
   for (const linha of linhas) {
@@ -109,15 +135,16 @@ export async function acharCompraParecida(admin: Admin, conta: Conta, agora: num
   }
   if (achadas.size !== 1) return null;
   const [achada] = achadas.values();
-  const { data, error } = await admin.auth.admin.getUserById(achada.linha.user_id);
-  return error || !data?.user || data.user.last_sign_in_at ? null : achada;
+  const { data: dona, error } = await admin.auth.admin.getUserById(achada.linha.user_id);
+  return error || !dona?.user || !ninguemUsa(dona.user, Date.parse(achada.linha.created_at ?? "")) ? null : achada;
 }
 
 /** true = vale reler a assinatura da conta (quem chama relê e decide). Erro ou demora = false: a tela segue como era. */
-export async function liberarCompraParecida(admin: Admin, conta: Conta, a: { ligado: boolean; agora?: number; prazoMs?: number; esperaMs?: number }): Promise<boolean> {
-  if (!a.ligado || !conta.email || !conta.email_confirmed_at) return false;
+export async function liberarCompraParecida(admin: Admin, conta: Conta, a: { ligado: boolean; token?: string; agora?: number; prazoMs?: number; esperaMs?: number }): Promise<boolean> {
+  if (!a.ligado || !conta.email || !conta.email_confirmed_at || !emailProvado(conta, a.token)) return false;
+  const agora = a.agora ?? Date.now();
   const fazer = async (): Promise<boolean> => {
-    const achada = await acharCompraParecida(admin, conta, a.agora ?? Date.now());
+    const achada = await acharCompraParecida(admin, conta, agora);
     if (!achada) return false;
     if (achada === "jaLiberou") return true;
     const { linha, tipo } = achada;
@@ -126,11 +153,12 @@ export async function liberarCompraParecida(admin: Admin, conta: Conta, a: { lig
     if (ocupada) {
       // a outra chamada desta mesma conta está gravando agora, ou a compra já liberou outra conta
       await new Promise((ok) => setTimeout(ok, a.esperaMs ?? 500));
-      const { data: dona } = await admin.from("webhook_events").select("event").eq("id", trava).maybeSingle();
+      const { data: dona } = await admin.from("webhook_events").select("event, processed_at").eq("id", trava).maybeSingle();
       if (dona?.event !== conta.id) return false;
       const { data: minha } = await admin.from("subscriptions").select("id").eq("user_id", conta.id).eq("abacatepay_billing_id", linha.abacatepay_billing_id).limit(1);
       if (minha?.length) return true;
-      // a trava é desta conta e a linha não saiu (a chamada anterior morreu no meio): grava agora
+      // trava nova sem a linha: a outra chamada ainda está gravando, e o app pergunta de novo. Velha: ela morreu no meio, grava agora
+      if (!(agora - Date.parse(dona.processed_at ?? "") > TRAVA_VELHA_MS)) return false;
     }
     const { error } = await admin.from("subscriptions").insert({
       user_id: conta.id, customer_email: conta.email!.trim().toLowerCase(), status: "active", payment_method: "stripe", amount_cents: 0,
@@ -139,6 +167,12 @@ export async function liberarCompraParecida(admin: Admin, conta: Conta, a: { lig
     });
     if (error) {
       await admin.from("webhook_events").delete().eq("id", trava).then(() => {}, () => {});
+      return false;
+    }
+    // estornaram a compra bem nesta hora? a linha nova sai junto
+    const { data: vale, error: naoSei } = await admin.from("subscriptions").select("id").eq("user_id", linha.user_id).eq("abacatepay_billing_id", linha.abacatepay_billing_id).eq("status", "active").limit(1);
+    if (!naoSei && !vale?.length) {
+      await admin.from("subscriptions").update({ status: "canceled" }).eq("user_id", conta.id).eq("abacatepay_billing_id", linha.abacatepay_billing_id);
       return false;
     }
     await admin.from("analytics_events").insert({ user_id: conta.id, event_name: "compra_parecida_liberou", event_data: { tipo, de: linha.user_id } }).then(() => {}, () => {});

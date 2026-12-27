@@ -24,8 +24,8 @@ vi.mock("@/components/app/RestaurarCompras", () => ({ RestaurarCompras: () => nu
 import Entrar from "@/pages/Entrar";
 import Auth from "@/pages/Auth";
 import ResetPassword from "@/pages/ResetPassword";
-import { sugestaoDeEmail } from "@/lib/email-sugestao";
-import { sugestaoDeEmail as daLanding } from "@/landing/regras";
+import { finalQueNaoExiste, sugestaoDeEmail } from "@/lib/email-sugestao";
+import { checarEmailAntes, erroDoFinal, sugestaoDeEmail as daLanding } from "@/landing/regras";
 
 afterEach(cleanup);
 
@@ -46,6 +46,33 @@ describe("a regra", () => {
     expect(sugestaoDeEmail("fulana@hotmail.con")).toBe("fulana@hotmail.com");
     expect(sugestaoDeEmail("fulana@gmail.com")).toBeNull();
     expect(sugestaoDeEmail("fulana")).toBeNull();
+  });
+});
+
+describe("26/12: a letra a mais no final (a compra ia pra uma conta que ninguém abre)", () => {
+  // os finais que apareceram de verdade nas compras do site
+  it.each([
+    ["ana@gmail.comg", "ana@gmail.com"], ["ana@gmail.coml", "ana@gmail.com"], ["ana@gmail.comm", "ana@gmail.com"], ["ana@gmail.comr", "ana@gmail.com"],
+    ["ana@gmail.con", "ana@gmail.com"], ["ana@yahoo.com.brv", "ana@yahoo.com.br"], ["ana@empresa.combr", "ana@empresa.com.br"], ["ana@gmail.combr", "ana@gmail.com"],
+    ["ana@gmial.comg", "ana@gmail.com"], ["ana@padaria.com.brr", "ana@padaria.com.br"],
+  ])("%s: não segue e sugere %s", (ruim, certo) => {
+    expect(finalQueNaoExiste(ruim)).not.toBeNull();
+    expect(erroDoFinal(ruim)).toMatch(/^O final “\.[a-z]+” não existe\. Confira seu e-mail\.$/);
+    expect(checarEmailAntes(ruim)).toMatchObject({ ok: false, motivo: "final" });
+    expect(sugestaoDeEmail(ruim)).toBe(certo);
+  });
+  it.each([["ana@gmaik.com", "ana@gmail.com"], ["ana@gmai.com", "ana@gmail.com"], ["ana@ail.com", "ana@gmail.com"], ["ana@hptmail.com", "ana@hotmail.com"], ["ana@otmail.com", "ana@hotmail.com"], ["ana@yhaoo.com.br", "ana@yahoo.com.br"], ["ana@oulook.com", "ana@outlook.com"]])(
+    "%s: só sugere %s (o domínio pode existir, então não barra)", (ruim, certo) => {
+      expect(sugestaoDeEmail(ruim)).toBe(certo);
+      expect(checarEmailAntes(ruim)).toMatchObject({ ok: true });
+    });
+  it("e-mail de verdade passa sem nada na tela", () => {
+    for (const d of ["gmail.com", "hotmail.com", "outlook.com", "outlook.com.br", "hotmail.com.br", "icloud.com", "me.com", "live.com", "yahoo.com", "yahoo.com.br", "yahoo.com.ar", "ymail.com", "mail.com", "email.com",
+      "bol.com.br", "uol.com.br", "terra.com.br", "ig.com.br", "globo.com", "proton.me", "usp.br", "edu.sp.gov.br", "empresa.co", "loja.cm", "site.om", "foto.cam", "x.company", "x.community", "x.computer", "x.coop", "x.cool", "x.broker", "x.net.br", "x.bom.br", "x.comsec", "cloud.com"]) {
+      expect([d, finalQueNaoExiste(`ana@${d}`)]).toEqual([d, null]);
+      expect([d, sugestaoDeEmail(`ana@${d}`)]).toEqual([d, null]);
+      expect(checarEmailAntes(`ana@${d}`)).toEqual({ ok: true, email: `ana@${d}` });
+    }
   });
 });
 

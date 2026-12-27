@@ -206,6 +206,61 @@ describe("a página do /organizar com a chave on é IDÊNTICA à de hoje (só o 
     expect(document.getElementById("lp-email-antes-sugestao")!.textContent).toContain("ana@gmail.com");
   });
 
+  it("26/12: final que não existe (.comg) → o checkout não abre e a página sugere; o toque corrige e a compra segue no e-mail certo", async () => {
+    await abrirPagina({ ua: IPHONE });
+    campoCartao().value = "ana@gmail.comg"; campoCartao().dispatchEvent(new Event("input"));
+    for (let i = 0; i < 2; i++) { (document.getElementById("lp-pagar") as HTMLButtonElement).click(); await dormir(30); } // insistir não passa
+    expect(document.querySelector("#oc")).toBeNull();
+    expect(document.getElementById("lp-email-antes-erro")!.textContent).toBe("O final “.comg” não existe. Confira seu e-mail.");
+    expect(eventos().find((e) => e.nome === "landing_email_antes_erro")).toMatchObject({ motivo: "final" });
+    const sug = document.getElementById("lp-email-antes-sugestao") as HTMLButtonElement;
+    expect(sug.hidden).toBe(false); expect(sug.textContent).toBe("Você quis dizer ana@gmail.com?");
+    sug.click(); await dormir(20);
+    expect(campoCartao().value).toBe("ana@gmail.com");
+    await pagarNoCartao("ana@gmail.com");
+    await gerarPix();
+    expect(criadas.at(-1)).toMatchObject({ email: "ana@gmail.com" });
+    expect(JSON.stringify(eventos())).not.toContain("@gmail");
+  });
+  it("26/12: dentro do pagamento (Trocar) o final que não existe também não segue, e a sugestão aparece", async () => {
+    await abrirPagina({ ua: IPHONE });
+    await pagarNoCartao("ana@exemplo.com");
+    (document.getElementById("oc-email-trocar") as HTMLButtonElement).click();
+    const c = document.getElementById("oc-email") as HTMLInputElement; c.value = "ana@gmail.con"; c.dispatchEvent(new Event("input"));
+    const antes = criadas.length;
+    pagar().click(); await dormir(60);
+    expect(criadas).toHaveLength(antes);
+    expect(document.getElementById("oc-email-erro")!.textContent).toBe("O final “.con” não existe. Confira seu e-mail.");
+    expect(document.getElementById("oc-sug")!.hidden).toBe(false);
+    document.getElementById("oc-sug")!.click();
+    await gerarPix();
+    expect(criadas.at(-1)).toMatchObject({ email: "ana@gmail.com" });
+  });
+  it("26/12: gerou o Pix, fechou, corrigiu o e-mail na página e tocou em Pagar → pedido novo no e-mail novo; o Pix antigo passa a liberar nele também", async () => {
+    await abrirPagina({ ua: IPHONE });
+    let n = 0;
+    const pis: Record<string, string> = {};
+    (window as unknown as { __ofertaApi: { criar: unknown } }).__ofertaApi.criar = async (c: Record<string, unknown>) => { criadas.push(c); const pi = (c.pi as string) || (pis[c.ref as string] ??= `pi_${++n}`); return { ok: true, clientSecret: `${pi}_secret_a`, pi, status: "requires_action", amount: 1990, currency: "brl", pagina: "organizar" }; };
+    await pagarNoCartao("ana@exemplo.con.br");
+    await gerarPix();
+    const refVelha = criadas.at(-1)!.ref;
+    (document.getElementById("oc-x") as HTMLButtonElement).click(); await dormir(60);
+    // o mesmo e-mail: reabre o MESMO Pix, como sempre
+    (document.getElementById("lp-pagar") as HTMLButtonElement).click(); await dormir(120);
+    expect(document.querySelector('[data-testid="oferta-pix"]')).not.toBeNull();
+    (document.getElementById("oc-x") as HTMLButtonElement).click(); await dormir(60);
+    // corrigiu
+    await pagarNoCartao("ana@exemplo.com.br");
+    expect(document.querySelector('[data-testid="oferta-pix"]')).toBeNull();
+    expect(document.querySelector('[data-testid="oferta-email-ok"]')!.textContent).toContain("ana@exemplo.com.br");
+    expect(document.querySelector('[data-testid="aviso-pix-velho"]')!.textContent).toMatch(/Se já pagou, não pague de novo/);
+    expect(criadas.find((c) => c.ref === refVelha && c.pi === "pi_1" && c.email === "ana@exemplo.com.br")).toBeTruthy(); // o Pix antigo trocou de e-mail
+    await gerarPix();
+    expect(criadas.at(-1)).toMatchObject({ email: "ana@exemplo.com.br" }); expect(criadas.at(-1)!.ref).not.toBe(refVelha);
+    expect(eventos().find((e) => e.nome === "landing_stripe_pix_voltou")).toMatchObject({ motivo: "email_trocado" });
+    expect(JSON.stringify(eventos())).not.toContain("@exemplo");
+  });
+
   it("e-mail válido no cartão → checkout Stripe já com o e-mail (sem pedir de novo), Pix marcado, cartão à vista, sem CPF; R$ 19,90; Purchase = PI", async () => {
     await abrirPagina({ ua: IPHONE });
     await pagarNoCartao("ana@exemplo.com");

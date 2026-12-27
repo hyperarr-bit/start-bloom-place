@@ -11,9 +11,13 @@
  * compra_dupla_web_app_16_11). Por isso o aviso grande "você já pagou, não compre de novo" e a saída da tela de planos.
  *
  * Nada aqui fala de preço (o valor pago pode variar), nada oferece outra compra, e nenhum evento leva o e-mail.
- * Eventos: pos_compra_view {aparelho, tem_email, via}, pos_compra_aba {aba}, pos_compra_loja {loja}, pos_compra_copiar_email {ok},
- *          pos_compra_ajuda {}, pos_compra_navegador {}.
+ * Eventos: pos_compra_view {aparelho, tem_email, via}, pos_compra_aba {aba}, pos_compra_loja {loja, onde}, pos_compra_copiar_email {ok},
+ *          pos_compra_ajuda {}, pos_compra_navegador {}, pos_compra_antes_view {}, pos_compra_antes_fechou {por}.
  * As lojas ficam em <a data-loja> dentro de [data-testid="oferta-pago"]: a atribuição de sempre (landing.ts → atribuicao.ts) vale.
+ *
+ * 26/12, no iPhone: o selo da App Store do passo 1 abre antes uma folha com UMA coisa, onde tocar no app. O selo vinha antes dessa
+ * explicação (passo 2, abaixo da dobra) e muita gente ia pra loja sem ler, tocava em "Começar" e caía na tela de preço. O app do iPhone não
+ * tem como saber que a pessoa veio daqui (no Android tem). O link de verdade fica dentro da folha.
  */
 import { URL_APP_STORE, urlPlay } from "./regras";
 
@@ -129,7 +133,22 @@ export const CSS_POS = `
 .pc-cheia-barra button{width:44px;height:44px;border:0;background:none;font-size:26px;color:var(--pc-tx);cursor:pointer}
 .pc-cheia-corpo{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px calc(28px + env(safe-area-inset-bottom))}
 .pc-cheia-in{max-width:440px;margin:0 auto}
-@media (max-width:350px){.pc-topo h2{font-size:23px}.pc-selos img{height:44px}.pc-selos a[data-principal] img{height:48px}.pc-aba{font-size:13px}.pc-passo{gap:9px}}
+.pc-selo-btn{display:inline-block;padding:0;border:0;background:none;border-radius:10px;line-height:0;cursor:pointer}
+.pc-selo-btn img{display:block;height:56px;width:auto}
+.pc-antes{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,12,20,.55);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--pc-tx);text-align:left;-webkit-font-smoothing:antialiased}
+.pc-antes *{box-sizing:border-box}
+.pc-antes-in{position:relative;width:100%;max-width:480px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:22px 20px calc(18px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:var(--pc-bg);animation:pc-antes-sobe .22s ease}
+@keyframes pc-antes-sobe{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pc-antes-in{animation:none}}
+.pc-antes-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:26px;line-height:1;color:var(--pc-suave);cursor:pointer}
+.pc-antes h3{margin:0;padding-right:36px;font-size:22px;line-height:1.2;font-weight:850;letter-spacing:-.02em;text-wrap:balance}
+.pc-antes-img{margin:14px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--pc-borda);padding-bottom:6px;background:#f7fbfe;line-height:0}
+.pc-antes-img img{display:block;width:100%;height:auto;aspect-ratio:600/320;object-fit:cover;object-position:50% 98.1%;-webkit-mask-image:linear-gradient(#000 96%,transparent);mask-image:linear-gradient(#000 96%,transparent)}
+.pc-antes p{margin:12px 0 0;font-size:14.5px;line-height:1.45;color:var(--pc-suave)}
+.pc-antes p b{color:var(--pc-tx);overflow-wrap:anywhere}
+.pc-antes .pc-btn{margin-top:16px;min-height:56px;font-size:16.5px}
+@media (min-width:560px){.pc-antes{align-items:center}.pc-antes-in{border-radius:24px}}
+@media (max-width:350px){.pc-selo-btn img{height:48px}.pc-antes h3{font-size:20px}.pc-topo h2{font-size:23px}.pc-selos img{height:44px}.pc-selos a[data-principal] img{height:48px}.pc-aba{font-size:13px}.pc-passo{gap:9px}}
 `;
 function garantirCss() {
   if (document.getElementById("pc-estilo")) return;
@@ -138,6 +157,8 @@ function garantirCss() {
 
 const ICO_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const seloApple = (principal: boolean) => `<a href="${URL_APP_STORE}" data-loja="ios" data-testid="pos-loja-ios"${principal ? " data-principal" : ""}><img src="/selos/app-store.svg" alt="Baixar na App Store" width="150" height="50" /></a>`;
+/** 26/12: no pós-compra do iPhone o selo do passo 1 é um botão que abre a folha "onde tocar no app" (o link de verdade fica nela) */
+const seloAppleAntes = () => `<button type="button" class="pc-selo-btn" data-antes data-testid="pos-antes-abrir" aria-haspopup="dialog"><img src="/selos/app-store.svg" alt="Baixar na App Store" width="150" height="50" /></button>`;
 let origemPlay = "oferta";
 const seloPlay = (principal: boolean) => `<a href="${esc(urlPlay(origemPlay))}" data-loja="android" data-testid="pos-loja-android"${principal ? " data-principal" : ""}><img src="/selos/google-play.png" alt="Disponível no Google Play" width="129" height="50" /></a>`;
 const print = (arq: string, alt: string, w: number, h: number) =>
@@ -152,8 +173,8 @@ const img = (arq: string, alt: string) => print(arq, alt, TAM[arq][0], TAM[arq][
 const passo = (n: number | string, corpo: string, fim = false) =>
   `<li class="pc-passo"${fim ? " data-fim" : ""} data-testid="pos-passo-${n}"><span class="pc-n" aria-hidden="true">${fim ? "✓" : n}</span><div class="pc-cartao">${corpo}</div></li>`;
 
-/** o passo a passo de um aparelho (texto puro + imagens reais) */
-export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta"): string {
+/** o passo a passo de um aparelho (texto puro + imagens reais). `comAntes` = o selo do iPhone abre a folha (só quem chama htmlAntes liga). */
+export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta", comAntes = false): string {
   origemPlay = origem; // o utm do Google Play (o /como-entrar mede como "como_entrar")
   const e = email ? `<b>${esc(email)}</b>` : "<b>o e-mail que você usou na compra</b>";
   const chip = email ? `<span class="pc-chip" data-testid="pos-email-chip">✉️ ${esc(email)}</span>` : "";
@@ -175,7 +196,7 @@ export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta"
   const loja = ios ? "App Store" : "Google Play";
   return `<ol class="pc-passos" data-testid="pos-passos" data-aparelho="${ap}">
     ${passo(1, `<h3>Baixe o CORE na ${loja}</h3><p>Toque no selo e depois em <b>${ios ? "“Obter”" : "“Instalar”"}</b>.</p>
-      <div class="pc-selos">${ios ? seloApple(true) : seloPlay(true)}</div>
+      <div class="pc-selos">${ios ? (comAntes ? seloAppleAntes() : seloApple(true)) : seloPlay(true)}</div>
       <p class="pc-selos-outro">${ios ? "Tem Android?" : "Tem iPhone?"} O CORE também está ${ios ? "no Google Play" : "na App Store"}:</p>
       <div class="pc-selos">${ios ? seloPlay(false) : seloApple(false)}</div>`)}
     ${ios
@@ -195,6 +216,17 @@ export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta"
   </div>`;
 }
 
+/** 26/12: a folha antes da App Store (iPhone). Uma coisa só: onde tocar quando o app abrir. */
+export function htmlAntes(email: string | null): string {
+  return `<div class="pc-antes" role="dialog" aria-modal="true" aria-labelledby="pc-antes-t" data-testid="pos-antes"><div class="pc-antes-in">
+    <button type="button" class="pc-antes-x" aria-label="Fechar" data-testid="pos-antes-fechar">×</button>
+    <h3 id="pc-antes-t" tabindex="-1">Quando o app abrir, toque em “Já tenho conta? Entrar”</h3>
+    <div class="pc-antes-img"><img src="${IMG}/ios-1-abrir.webp" alt="Primeira tela do app: toque em “Já tenho conta? Entrar”, e não em “Começar”" width="600" height="846" decoding="async" /></div>
+    <p>Entre com ${email ? `<b>${esc(email)}</b>` : "<b>o e-mail da compra</b>"}. “Começar” é pra quem ainda não comprou e mostra preço.</p>
+    <a class="pc-btn pc-btn-cheio" href="${URL_APP_STORE}" data-loja="ios" data-testid="pos-loja-ios">Entendi, abrir a App Store</a>
+  </div></div>`;
+}
+
 /** a tela inteira (sem os eventos) */
 export function htmlPosCompra(email: string | null, ap: Aparelho): string {
   const abas: Array<[Aparelho, string]> = [["ios", "iPhone"], ["android", "Android"], ["computador", "Computador"]];
@@ -208,7 +240,7 @@ export function htmlPosCompra(email: string | null, ap: Aparelho): string {
     <div class="pc-aviso" role="note" data-testid="pos-nao-compre"><i aria-hidden="true">⚠️</i><div><b>Você já pagou. Não compre de novo no app.</b><span>No app, toque em <b>Entrar</b> e use o seu <i class="pc-nw">e-mail</i>. Viu uma tela de preço? Não pague: no fim desta página mostramos como sair dela.</span></div></div>
     <p class="pc-abas-t" id="pc-abas-t">Como entrar, passo a passo:</p>
     <div class="pc-abas" role="tablist" aria-labelledby="pc-abas-t">${abas.map(([k, r]) => `<button type="button" class="pc-aba" role="tab" data-aba="${k}" aria-selected="${k === ap}" data-testid="pos-aba-${k}">${r}</button>`).join("")}</div>
-    <div id="pc-conteudo" role="tabpanel">${htmlPassos(ap, email)}</div>
+    <div id="pc-conteudo" role="tabpanel">${htmlPassos(ap, email, "oferta", true)}</div>
     <a class="pc-btn" href="${URL_NAVEGADOR}" data-testid="pos-navegador" data-navegador>Prefere usar no navegador agora?</a>
     <div class="pc-ajuda" data-testid="pos-ajuda"><b>Travou em algum passo?</b>Fale com a gente: <a href="mailto:${EMAIL_SUPORTE}" data-ajuda>${EMAIL_SUPORTE}</a>. A gente libera pra você.</div>
   </div>`;
@@ -220,6 +252,30 @@ async function copiar(t: string): Promise<boolean> {
     const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0";
     document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok;
   } catch { return false; }
+}
+
+/** abre a folha "onde tocar no app" por cima da tela de depois da compra. O link da loja é um <a> normal: abrir a loja nunca depende de JS. */
+function abrirAntes(raiz: HTMLElement, quem: HTMLElement, email: string | null, evento: EventoPos): void {
+  if (raiz.querySelector("[data-testid='pos-antes']")) return;
+  raiz.insertAdjacentHTML("beforeend", htmlAntes(email));
+  const f = raiz.querySelector<HTMLElement>("[data-testid='pos-antes']")!;
+  const fechar = (por: string) => { f.remove(); evento("pos_compra_antes_fechou", { por }); try { quem.focus({ preventScroll: true }); } catch { /* noop */ } };
+  const x = f.querySelector<HTMLButtonElement>("[data-testid='pos-antes-fechar']")!, ir = f.querySelector<HTMLAnchorElement>("a[data-loja]")!;
+  x.addEventListener("click", () => fechar("x"));
+  f.addEventListener("click", (ev) => { if (ev.target === f) fechar("fora"); });
+  f.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fechar("esc"); return; } // só a folha: o Esc da camada fecharia tudo
+    if (ev.key !== "Tab") return;
+    ev.preventDefault(); ev.stopPropagation();
+    (document.activeElement === ir ? x : ir).focus();
+  });
+  ir.addEventListener("click", () => {
+    evento("pos_compra_loja", { loja: "ios", onde: "antes" });
+    // quem volta da loja encontra o passo a passo, não a folha de novo (depois do toque: o link já saiu)
+    window.setTimeout(() => f.remove(), 1200);
+  });
+  evento("pos_compra_antes_view", {});
+  try { f.querySelector<HTMLElement>("#pc-antes-t")!.focus({ preventScroll: true }); } catch { /* noop */ }
 }
 
 /**
@@ -237,6 +293,7 @@ export function montarPosCompra(alvo: HTMLElement, ctx: CtxPosCompra, o: { pele?
   const raiz = alvo.querySelector<HTMLElement>("[data-testid='pos-compra']")!;
   const ligarPassos = () => {
     raiz.querySelectorAll<HTMLAnchorElement>("#pc-conteudo a[data-loja]").forEach((a) => a.addEventListener("click", () => ctx.evento("pos_compra_loja", { loja: a.dataset.loja })));
+    raiz.querySelectorAll<HTMLButtonElement>("#pc-conteudo [data-antes]").forEach((b) => b.addEventListener("click", () => abrirAntes(raiz, b, email, ctx.evento)));
     raiz.querySelectorAll<HTMLAnchorElement>("#pc-conteudo a[data-navegador]").forEach((a) => a.addEventListener("click", () => ctx.evento("pos_compra_navegador", { onde: "passo" })));
   };
   ligarPassos();
@@ -244,7 +301,7 @@ export function montarPosCompra(alvo: HTMLElement, ctx: CtxPosCompra, o: { pele?
     const k = b.dataset.aba as Aparelho;
     if (b.getAttribute("aria-selected") === "true") return;
     raiz.querySelectorAll("[data-aba]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-    raiz.querySelector("#pc-conteudo")!.innerHTML = htmlPassos(k, email);
+    raiz.querySelector("#pc-conteudo")!.innerHTML = htmlPassos(k, email, "oferta", true);
     ligarPassos();
     ctx.evento("pos_compra_aba", { aba: k, aparelho: ap });
   }));

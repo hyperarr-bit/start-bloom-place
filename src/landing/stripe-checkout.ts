@@ -41,7 +41,7 @@
  * Testes e QA: window.__ofertaApi (no lugar das funções) e window.__stripeFalso (no lugar do Stripe.js). Fora do domínio de
  * produção, sem eles, tudo é SIMULADO (um Element de cartão de mentira) — nada sai pra Stripe.
  */
-import { EMAIL_OK, URL_APP_STORE, sugestaoDeEmail, urlPlay } from "./regras";
+import { EMAIL_OK, URL_APP_STORE, erroDoFinal, sugestaoDeEmail, urlPlay } from "./regras";
 import { reaisDeCentavos } from "./hotmart";
 import { faixaPosCompra, montarPosCompra } from "./pos-compra-app";
 import { cpfValido, mascararCpf, soDigitosCpf } from "../../supabase/functions/_shared/cpf";
@@ -949,6 +949,9 @@ async function pagar() {
   const email = campo.value.trim().toLowerCase();
   if (!email) { erroEmail("Digite seu e-mail: é por ele que você entra no CORE."); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "vazio", onde: "stripe" }); return; }
   if (!EMAIL_OK.test(email)) { erroEmail("Confira o e-mail: parece que falta alguma coisa."); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "invalido", onde: "stripe" }); return; }
+  // 26/12: ".comg", ".con": o acesso iria pra uma conta que ninguém abre. O blur mostra o "Você quis dizer…?" (o campo pode ter vindo da página)
+  const final = erroDoFinal(email);
+  if (final) { erroEmail(final); campo.dispatchEvent(new Event("blur")); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "final", onde: "stripe" }); return; }
   // rodada 2 (/2027, layout "cartao"): e-mail com cara de erro de digitação ("@gmial.com") → pergunta UMA vez antes de pagar
   if (o.layout === "cartao") {
     const s = sugestaoDeEmail(email);
@@ -1086,20 +1089,24 @@ function telaPix() {
 
 /** 23/11 (montarEm): "Voltar" na tela do Pix — esquece a ref e o PI desta aba e volta pro formulário com uma ref NOVA (outro PI no
  *  servidor). Não cancela o Pix antigo (a lp27 não tem trocar_pix): ele vence sozinho em 30 min; se for pago, o webhook libera igual. */
-function voltarDoPix() {
+const voltarDoPix = () => pedidoNovoDepoisDoPix(null);
+/** 26/12: `emailNovo` = ela fechou com o Pix gerado, corrigiu o e-mail NA PÁGINA e tocou em Pagar de novo. O pedido novo nasce no e-mail novo,
+ *  e o Pix velho (o código pode estar copiado no banco) passa a liberar nele também. */
+function pedidoNovoDepoisDoPix(emailNovo: string | null) {
   if (!opc || !est || est.fase !== "pix") return;
   pararVigia();
   try { sessionStorage.removeItem(chaveRef()); sessionStorage.removeItem(chavePi()); } catch { /* noop */ }
   const antigo = est;
-  est = { fase: "form", ref: refDaAba(), pi: null, clientSecret: null, metodo: "pix", pix: null, email: antigo.email, cpf: antigo.cpf, nome: antigo.nome, titular: antigo.titular };
+  est = { fase: "form", ref: refDaAba(), pi: null, clientSecret: null, metodo: "pix", pix: null, email: emailNovo ?? antigo.email, cpf: antigo.cpf, nome: antigo.nome, titular: antigo.titular };
   ultimaCriacao = null;
-  guardarEmail(est.ref, antigo.email.trim().toLowerCase()); // rodada 2: só no layout "cartao" (a recarga volta com o campo preenchido)
-  opc.evento("landing_stripe_pix_voltou", { pi_antigo: antigo.pi });
+  guardarEmail(est.ref, est.email.trim().toLowerCase()); // rodada 2: só no layout "cartao" (a recarga volta com o campo preenchido)
+  opc.evento("landing_stripe_pix_voltou", { pi_antigo: antigo.pi, ...(emailNovo ? { motivo: "email_trocado" } : {}) });
   // rodada 2 (T-M1): o Pix velho guarda o e-mail que está no PI dele (o que a tela de pago mostra se ele for o pago)
   // rodada 3 (T2, layout "cartao"): até quando vigiar = 30 min DESDE QUE O QR CHEGOU (tempo decorrido no relógio do aparelho), não a hora absoluta
   const cartao = opc.layout === "cartao";
   const ateVelho = cartao ? (antigo.pixDesde ?? Date.now()) + 30 * 60_000 : (antigo.pix?.expires_at ? antigo.pix.expires_at * 1000 : Date.now() + 30 * 60_000);
   if (antigo.pi) vigiarPixVelho({ ref: antigo.ref, pi: antigo.pi, ate: ateVelho + 60_000, email: antigo.email.trim().toLowerCase() });
+  if (emailNovo) atualizarEmailDoPixVelho(emailNovo);
   telaForm();
   // rodada 2/3/4 (/2027, layout "cartao", W2-B4 + cliente fria): o aviso diz pra que e-mail o Pix anterior libera e até que horas (no relógio
   // do aparelho): "O Pix anterior libera o acesso em x@y e vale até 01h13."
@@ -1153,7 +1160,7 @@ function vigiarPixVelho(v: PixVelho) {
     if (Date.now() > velho.ate) { pararPixVelho(); return; }
     const r = await api.status({ ref: velho.ref, pi: velho.pi }).catch(() => null);
     if (!r?.pago || pixVelho !== velho || !est || (est.fase !== "form" && est.fase !== "pix")) return;
-    const cartao = opc?.layout === "cartao";
+    const cartao = opc?.layout === "cartao" || !!velho.pedido; // 26/12: fora do "cartao", só quando a página pediu a troca do e-mail
     // rodada 4 (layout "cartao"): com uma troca de e-mail a caminho, espera a resposta dela (tem teto) antes da tela de pago
     if (cartao && velho.pendente) return;
     pararVigia();
@@ -1391,6 +1398,9 @@ export async function abrirCheckout(o: OpcoesCheckout): Promise<void> {
   if (!est) { const ref = refDaAba(); est = { fase: "form", ref, pi: piDaAba(ref), clientSecret: null, metodo: "pix", pix: null, email: emailDaAba(ref), cpf: "" }; }
   // só quando o e-mail do cartão da oferta mudou: quem trocou o e-mail aqui dentro, fechou e reabriu continua com o que escolheu
   if (o.emailInicial && est.fase === "form" && o.emailInicial !== ultimoEmailInicial) { est.email = o.emailInicial; ultimoEmailInicial = o.emailInicial; }
+  // 26/12: com o Pix gerado, o e-mail corrigido na página era ignorado: reabria o Pix antigo e o acesso ia pro e-mail errado, sem nada na tela dizer
+  const corrigido = !inline && !o.voltaDoBanco && est.fase === "pix" && o.emailInicial !== ultimoEmailInicial ? (o.emailInicial ?? "").trim().toLowerCase() : "";
+  const trocouNoPix = EMAIL_OK.test(corrigido) && corrigido !== est.email.trim().toLowerCase();
   if (o.voltaDoBanco) {
     est.pi = o.voltaDoBanco.pi;
     est.fase = "aguardando"; telaAguardando();
@@ -1399,7 +1409,8 @@ export async function abrirCheckout(o: OpcoesCheckout): Promise<void> {
     else if (o.voltaDoBanco.status === "failed") { est.fase = "form"; est.metodo = "card"; telaForm(); erroGeral("O banco não aprovou. Tente de novo ou use o Pix."); }
     else if (!r || r.ok === false) telaRecebido(); // ref perdida / outro navegador: não dá pra conferir daqui
     else vigiar();
-  } else if (est.fase === "pix" && est.pix) telaPix();
+  } else if (trocouNoPix) { ultimoEmailInicial = o.emailInicial!; pedidoNovoDepoisDoPix(corrigido); }
+  else if (est.fase === "pix" && est.pix) telaPix();
   else if (est.fase === "pago") telaPago();
   else if (est.fase === "aguardando") { telaAguardando(); vigiar(); }
   else telaForm();

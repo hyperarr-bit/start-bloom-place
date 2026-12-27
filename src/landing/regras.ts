@@ -294,7 +294,13 @@ export function bracoCkoDoHtml(el: { getAttribute(n: string): string | null } = 
 
 /** A sugestão de e-mail digitado errado ("gmial.com" → "gmail.com") mora em lib/email-sugestao (v1029): o app usa a
  *  mesma nas telas de entrar/criar conta. Daqui só reexporta — a landing segue importando de "./regras". */
-export { sugestaoDeEmail } from "@/lib/email-sugestao";
+import { finalQueNaoExiste, sugestaoDeEmail } from "@/lib/email-sugestao";
+export { sugestaoDeEmail };
+/** 26/12: o final do e-mail não existe (".comg"): a compra não segue com ele. null = pode seguir. A sugestão tocável aparece embaixo do campo. */
+export function erroDoFinal(email: string): string | null {
+  const fim = finalQueNaoExiste(email);
+  return fim ? `O final “.${fim}” não existe. Confira seu e-mail.` : null;
+}
 
 /** 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o que fazer com o Pix da Stripe guardado no aparelho, pela resposta do stripe-status.
  *  O Pix da Stripe vence em 30 min e aí o PI volta pra "requires_payment_method" (doc da Stripe); "requires_action" = o QR ainda vale. */
@@ -307,12 +313,14 @@ export function estadoDoPixGuardado(r: { ok: boolean; status?: string; pago?: bo
   return "vencido";
 }
 
-export type ChecagemEmail = { ok: true; email: string } | { ok: false; motivo: "vazio" | "invalido"; msg: string };
+export type ChecagemEmail = { ok: true; email: string } | { ok: false; motivo: "vazio" | "invalido" | "final"; msg: string };
 /** A validação leve do campo antes do Pix (o servidor confere de novo). */
 export function checarEmailAntes(bruto: string): ChecagemEmail {
   const e = bruto.trim().toLowerCase();
   if (!e) return { ok: false, motivo: "vazio", msg: "Coloque seu e-mail: é por onde você entra no CORE." };
   if (!EMAIL_OK.test(e) || e.length > 254) return { ok: false, motivo: "invalido", msg: "Esse e-mail parece errado. Confere?" };
+  const final = erroDoFinal(e);
+  if (final) return { ok: false, motivo: "final", msg: final };
   return { ok: true, email: e };
 }
 

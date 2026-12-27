@@ -447,7 +447,11 @@ describe("o checkout da /dia (o caminho padrão do stripe-checkout)", () => {
     expect(pos.querySelector("[data-testid='pos-nao-compre']")!.textContent).toContain("Você já pagou. Não compre de novo no app.");
     (pos.querySelector("[data-testid='pos-aba-ios']") as HTMLElement).click();
     const lojas = () => [...pos.querySelectorAll<HTMLAnchorElement>("#pc-conteudo a[data-loja]")].map((a) => a.href);
-    expect(lojas().some((h) => h.includes("apps.apple.com"))).toBe(true);
+    // 26/12: no iPhone o selo abre antes a folha "onde tocar no app"; o link da App Store fica nela
+    (pos.querySelector("[data-testid='pos-antes-abrir']") as HTMLElement).click();
+    expect(pos.querySelector<HTMLAnchorElement>("[data-testid='pos-antes'] a[data-loja='ios']")!.href).toContain("apps.apple.com");
+    (pos.querySelector("[data-testid='pos-antes-fechar']") as HTMLElement).click();
+    expect(pos.querySelector("[data-testid='pos-antes']")).toBeNull();
     expect(lojas().some((h) => h.includes("play.google.com"))).toBe(true);
     (pos.querySelector("[data-testid='pos-aba-android']") as HTMLElement).click();
     expect(lojas().some((h) => h.includes("apps.apple.com"))).toBe(true);

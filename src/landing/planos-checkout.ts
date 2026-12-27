@@ -21,7 +21,7 @@
  * Testes e QA: window.__planosApi (no lugar das funções) e window.__planosStripe (no lugar do Stripe.js). Fora do domínio de produção,
  * sem eles, tudo é SIMULADO (nada sai pra Stripe): o Pix "cai" com window.__planosSimPagar() ou sozinho em 8 s; cartão = pago.
  */
-import { EMAIL_OK, URL_APP_STORE, sugestaoDeEmail, urlPlay } from "./regras";
+import { EMAIL_OK, URL_APP_STORE, erroDoFinal, sugestaoDeEmail, urlPlay } from "./regras";
 import { CSS } from "./stripe-checkout";
 import { eventIdDaCompra, reaisPlanos, textoParcela, valorDoPlano, type Plano } from "./planos-regras";
 
@@ -436,6 +436,8 @@ async function tocouPagar() {
   const email = campo.value.trim().toLowerCase();
   if (!email) { erroEmail("Digite seu e-mail: é por ele que você entra no CORE."); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "vazio", onde: "planos" }); return; }
   if (!EMAIL_OK.test(email)) { erroEmail("Confira o e-mail: parece que falta alguma coisa."); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "invalido", onde: "planos" }); return; }
+  const final = erroDoFinal(email); // 26/12: ".comg", ".con"
+  if (final) { erroEmail(final); campo.focus(); o.evento("landing_email_antes_erro", { motivo: "final", onde: "planos" }); return; }
   e.email = email;
   const metodo = metodoAtual();
   pagando = true;

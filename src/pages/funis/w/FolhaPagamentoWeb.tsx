@@ -20,7 +20,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { trackEvent, getAttributionParams } from "@/lib/analytics";
 import { fireMetaEvent } from "@/lib/meta-pixel";
 import { garantirSessao } from "@/lib/sessao-anonima";
-import { EMAIL_OK, sugestaoDeEmail } from "@/landing/regras";
+import { EMAIL_OK, erroDoFinal, sugestaoDeEmail } from "@/landing/regras";
 import { JORNADA_APP_WEB, PARCELAS_MAX, PRECO_MENSAL_CENTAVOS, PRECO_VITALICIO_CENTAVOS, reaisDe } from "@/lib/funil-app-web";
 import {
   api, aparenciaStripe, carregarStripe, emProducao, gravarPedido, lerCookie, lerPedido, pedidoNovo, valorDoPlano,
@@ -164,6 +164,8 @@ export function FolhaPagamentoWeb({ plano, onPlano, onFechar, onPago, voltaDoBan
     const e = email.trim().toLowerCase();
     if (!e) { setErroEmail("Coloque seu e-mail: é por ele que você entra no CORE."); return null; }
     if (!EMAIL_OK.test(e) || e.length > 254) { setErroEmail("Esse e-mail parece errado. Confere?"); return null; }
+    const final = erroDoFinal(e); // 26/12: ".comg", ".con"
+    if (final) { setErroEmail(final); return null; }
     setErroEmail(null);
     if (pedidoRef.current.email !== e) { setPedido((x) => ({ ...x, email: e })); trackEvent("appweb_email_ok", { ...F, plano }); }
     return e;

@@ -91,7 +91,7 @@
 import {
 
   EMAIL_OK, MODULO_DA_AREA, NOME_DO_MODULO, ROTULO_OFERTA, VALOR_OFERTA, URL_APP_STORE,
-  bracoCheckoutDoHtml, bracoLpDoHtml, bracoLpOfertaDoHtml, bracoCkoDoHtml, bracoEmailOfertaDoHtml, bracoTopoOfertaDoHtml, bracoPixDoHtml, motivoPixDoHtml, NOME_NO_BANCO, CNPJ_NO_BANCO, checarEmailAntes, sugestaoDeEmail, voltaDoLembrete, upsell2027DoHtml, voltaDoEmailU2027, upsellPosDoHtml, ehPraSempreOferta,
+  bracoCheckoutDoHtml, bracoLpDoHtml, bracoLpOfertaDoHtml, bracoCkoDoHtml, bracoEmailOfertaDoHtml, bracoTopoOfertaDoHtml, bracoPixDoHtml, motivoPixDoHtml, NOME_NO_BANCO, CNPJ_NO_BANCO, checarEmailAntes, erroDoFinal, sugestaoDeEmail, voltaDoLembrete, upsell2027DoHtml, voltaDoEmailU2027, upsellPosDoHtml, ehPraSempreOferta,
   ESTADO_VAZIO, bracoOfertaDoHtml, bracoTituloDoHtml, ehArea, ehModuloLanding, estadoQueVolta, mmss, ofertaEscolhida, reais, urlPlay, venceEm,
   ehBracoPreco, type BracoPrecoOferta, estadoDoPixGuardado,
   type Area, type EstadoLanding, type MensagemDaDemo, type ModuloLanding, type OfertaLanding, type PixLanding, type PixU2027,
@@ -1409,6 +1409,7 @@ async function gerar(comCodigo: string | null = null): Promise<void> {
         // 08/11: na camada do checkout novo o rótulo é o mesmo nos 2 braços do AB_LP — a mesma frase curta nos 2
         mostrarErroAntes((V2 || ckoAberto()) && ch.motivo === "vazio" ? "Falta o seu e-mail pra gerar o Pix." : ch.msg);
         evento("landing_email_antes_erro", { motivo: ch.motivo });
+        if (ch.motivo === "final") atualizarSugestao(); // 26/12: ".comg" não segue; o "Você quis dizer…?" embaixo do campo corrige num toque
         try { campoEmailAgora()?.focus(); } catch { /* noop */ }
         return;
       }
@@ -2716,9 +2717,10 @@ function medirEmailOferta() {
 function emailDaOferta(): string | null {
   if (!campoOferta) return null;
   const email = campoOferta.value.trim().toLowerCase();
-  const motivo = !email ? "vazio" : !EMAIL_OK.test(email) ? "invalido" : null;
+  const final = erroDoFinal(email); // 26/12: ".comg", ".con"
+  const motivo = !email ? "vazio" : !EMAIL_OK.test(email) ? "invalido" : final ? "final" : null;
   if (!motivo) { erroEmailOferta(null); return email; }
-  erroEmailOferta(motivo === "vazio" ? "Digite seu e-mail pra continuar: é por ele que você entra no CORE." : "Confira o e-mail: parece que falta alguma coisa.");
+  erroEmailOferta(motivo === "vazio" ? "Digite seu e-mail pra continuar: é por ele que você entra no CORE." : final ?? "Confira o e-mail: parece que falta alguma coisa.");
   evento("landing_email_antes_erro", { motivo, onde: "oferta_pagina" });
   try { campoOferta.focus({ preventScroll: true }); campoOferta.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { /* jsdom */ }
   return null;

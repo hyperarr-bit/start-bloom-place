@@ -85,6 +85,13 @@ describe("o conteúdo do passo a passo", () => {
     expect(ios.indexOf('data-loja="ios"')).toBeLessThan(ios.indexOf('data-loja="android"'));
     expect(and.indexOf('data-loja="android"')).toBeLessThan(and.indexOf('data-loja="ios"'));
   });
+  it("26/12: a folha antes da loja é só do pós-compra do iPhone; o Android, o computador e o /como-entrar seguem com o link direto", () => {
+    expect(htmlPassos("ios", null, "como_entrar")).not.toContain("data-antes");
+    expect(htmlPassos("android", null, "oferta", true)).not.toContain("data-antes");
+    expect(htmlPassos("computador", null, "oferta", true)).not.toContain("data-antes");
+    const ios = htmlPassos("ios", null, "oferta", true);
+    expect(ios).toContain("data-antes"); expect(ios).not.toContain('data-loja="ios"');
+  });
   it("as imagens citadas existem", () => {
     const h = ["ios", "android"].map((a) => htmlPassos(a as "ios", null)).join("");
     for (const m of h.matchAll(/\/como-entrar\/v2\/([a-z0-9-]+\.webp)/g)) expect(() => readFileSync(resolve(raiz, "public/como-entrar/v2", m[1]))).not.toThrow();
@@ -206,10 +213,33 @@ describe("o pós-pago da /oferta com POS_COMPRA_APP", () => {
     document.querySelector<HTMLButtonElement>('[data-testid="pos-aba-ios"]')!.click();
     expect(document.querySelector('[data-testid="pos-passos"]')!.getAttribute("data-aparelho")).toBe("ios");
     expect(dos("pos_compra_aba")[0]).toMatchObject({ aba: "ios" });
-    const ios = document.querySelector<HTMLAnchorElement>('#pc-conteudo a[data-loja="ios"]')!;
+    // 26/12: no iPhone o selo abre antes a folha "onde tocar no app"; o link da loja é o de dentro dela
+    expect(document.querySelector('#pc-conteudo a[data-loja="ios"]')).toBeNull();
+    const selo = document.querySelector<HTMLButtonElement>('[data-testid="pos-antes-abrir"]')!;
+    const abrir = () => { selo.click(); return document.querySelector<HTMLElement>('[data-testid="pos-antes"]')!; };
+    let folha = abrir();
+    expect(dos("pos_compra_antes_view")).toHaveLength(1);
+    expect(dos("landing_loja")).toHaveLength(0); expect(dos("pos_compra_loja")).toHaveLength(0); // ver a folha não conta como ir pra loja
+    expect(folha.textContent).toContain("Quando o app abrir, toque em “Já tenho conta? Entrar”");
+    expect(folha.textContent).toContain("bia@exemplo.com");
+    expect(folha.textContent).not.toMatch(/R\$|\d+,\d{2}/);
+    // Esc e X fecham SÓ a folha (a camada do pagamento continua)
+    folha.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector('[data-testid="pos-antes"]')).toBeNull();
+    expect(document.querySelector('[data-testid="pos-compra"]')).not.toBeNull();
+    folha = abrir(); folha.querySelector<HTMLButtonElement>('[data-testid="pos-antes-fechar"]')!.click();
+    expect(document.querySelector('[data-testid="pos-antes"]')).toBeNull();
+    expect(dos("pos_compra_antes_fechou").map((e) => e.por)).toEqual(["esc", "x"]);
+    folha = abrir();
+    const ios = folha.querySelector<HTMLAnchorElement>('a[data-loja="ios"]')!;
+    expect(ios.getAttribute("href")).toMatch(/^https:\/\/apps\.apple\.com\/br\/app\/id6806913181/);
+    expect(ios.closest('[data-testid="oferta-pago"]')).not.toBeNull(); // a atribuição de sempre vale
     ios.addEventListener("click", (e) => e.preventDefault());
     ios.click();
-    expect(dos("pos_compra_loja")[0]).toMatchObject({ loja: "ios" });
+    expect(dos("pos_compra_loja")).toHaveLength(1);
+    expect(dos("pos_compra_loja")[0]).toMatchObject({ loja: "ios", onde: "antes" });
+    expect(dos("landing_loja")).toHaveLength(1);
+    expect(dos("landing_loja")[0]).toMatchObject({ loja: "ios", onde: "stripe_pago" });
     Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn(async () => {}) }, configurable: true });
     document.querySelector<HTMLButtonElement>('[data-testid="pos-copiar"]')!.click();
     await vi.waitFor(() => { if (!dos("pos_compra_copiar_email").length) throw new Error("sem cópia"); });

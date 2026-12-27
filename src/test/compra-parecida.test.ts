@@ -15,10 +15,11 @@ const OUTRA = "33333333-3333-4333-8333-333333333333";
 type Row = Record<string, unknown>;
 
 /** banco de mentira: só o que a regra usa, com a chave primária de webhook_events de verdade */
-function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; cheio?: boolean; demora?: number; aoGravar?: (db: Record<string, Row[]>) => void }) {
-  const db: Record<string, Row[]> = { subscriptions: [], webhook_events: [], analytics_events: [] };
+function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; falhaAoReler?: boolean; cheio?: boolean; demora?: number; aoGravar?: (db: Record<string, Row[]>) => void }) {
+  const db: Record<string, Row[]> = { subscriptions: [], webhook_events: [], analytics_events: [], porta_handoff: [] };
   const users: Array<{ id: string; created_at?: string | null; last_sign_in_at?: string | null }> = [];
   const consultas: string[] = [];
+  let gravou = false;
   const from = (tabela: string) => {
     const filtros: Array<(r: Row) => boolean> = [];
     let acao: "ler" | "gravar" | "mudar" | "apagar" = "ler", dado: Row = {}, um = false, max = Infinity, porPadrao = false;
@@ -29,12 +30,12 @@ function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; cheio?: boo
         if (tabela === "webhook_events" && db[tabela].some((r) => r.id === dado.id)) return { data: null, error: { code: "23505" } };
         if (tabela === "subscriptions" && op?.falhaAoGravar) return { data: null, error: { message: "banco fora" } };
         db[tabela].push({ id: `linha-${db[tabela].length + 1}`, created_at: new Date(AGORA).toISOString(), ...(tabela === "webhook_events" ? { processed_at: new Date(AGORA).toISOString() } : {}), ...dado });
-        if (tabela === "subscriptions") op?.aoGravar?.(db);
+        if (tabela === "subscriptions") { gravou = true; op?.aoGravar?.(db); }
         return { data: null, error: null };
       }
-      if (acao === "ler" && porPadrao && op?.falhaAoLer) return { data: null, error: { message: "banco fora" } };
+      if (acao === "ler" && ((porPadrao && op?.falhaAoLer) || (gravou && op?.falhaAoReler))) return { data: null, error: { message: "banco fora" } };
       const achadas = db[tabela].filter((r) => filtros.every((f) => f(r)));
-      if (acao === "mudar") { achadas.forEach((r) => Object.assign(r, dado)); return { data: null, error: null }; }
+      if (acao === "mudar") { achadas.forEach((r) => Object.assign(r, dado)); return { data: achadas.map((r) => ({ ...r })), error: null }; }
       if (acao === "ler" && porPadrao && op?.cheio) return { data: Array.from({ length: 1000 }, () => ({ ...achadas[0] })), error: null };
       if (acao === "apagar") { db[tabela] = db[tabela].filter((r) => !achadas.includes(r)); return { data: null, error: null }; }
       const l = achadas.slice(0, max).map((r) => ({ ...r }));
@@ -46,6 +47,7 @@ function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; cheio?: boo
       update: (d: Row) => { acao = "mudar"; dado = d; return q; },
       delete: () => { acao = "apagar"; return q; },
       eq: (k: string, v: unknown) => { filtros.push((r) => r[k] === v); return q; },
+      like: (k: string, v: string) => { filtros.push((r) => String(r[k] ?? "").startsWith(v.replace(/%$/, ""))); return q; },
       gte: (k: string, v: string) => { filtros.push((r) => String(r[k]) >= v); return q; },
       // o padrão que a regra monta quer dizer a mesma coisa no Postgres e no JavaScript
       filter: (k: string, op2: string, v: string) => { expect(op2).toBe("imatch"); porPadrao = true; filtros.push((r) => new RegExp(v, "i").test(String(r[k] ?? ""))); return q; },
@@ -149,7 +151,8 @@ describe("liberarCompraParecida", () => {
     // parecida só com o e-mail da compra (e não com o de quem já ganhou): quem segura é a trava
     const segunda = { ...eu("rianasouz@gmail.com"), id: OUTRA };
     expect(await acharCompraParecida(b.admin, segunda, AGORA)).toMatchObject({ tipo: "letra" });
-    expect(await liberarCompraParecida(b.admin, segunda, LIGADO)).toBe(false);
+    // 1 minuto depois a trava já é "velha": continua sendo da outra conta
+    for (const agora of [AGORA, AGORA + 60_000]) expect(await liberarCompraParecida(b.admin, segunda, { ...LIGADO, agora })).toBe(false);
     expect(b.db.subscriptions).toHaveLength(2);
   });
 
@@ -157,6 +160,15 @@ describe("liberarCompraParecida", () => {
     const b = cenario();
     b.db.webhook_events.push({ id: "compra-parecida:pi_teste_1", source: "compra-parecida", event: EU, processed_at: new Date(AGORA - 60_000).toISOString() });
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(true);
+    expect(minhas(b)).toHaveLength(1);
+  });
+
+  it("duas chamadas acham a mesma trava velha ao mesmo tempo: só uma grava", async () => {
+    const b = banco({ demora: 5 }); // com demora, as duas leem a trava antes de qualquer uma gravar
+    b.db.subscriptions.push(compra({})); b.users.push({ id: ERRADA, last_sign_in_at: null });
+    b.db.webhook_events.push({ id: "compra-parecida:pi_teste_1", source: "compra-parecida", event: EU, processed_at: new Date(AGORA - 60_000).toISOString() });
+    const r = await Promise.all([1, 2].map(() => liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)));
+    expect(r.filter(Boolean)).toHaveLength(1);
     expect(minhas(b)).toHaveLength(1);
   });
 
@@ -175,6 +187,13 @@ describe("liberarCompraParecida", () => {
     expect(b.db.analytics_events).toHaveLength(0);
   });
 
+  it("não deu pra reler a compra depois de gravar: o acesso fica (o estorno corta as duas linhas de qualquer jeito)", async () => {
+    const b = banco({ falhaAoReler: true });
+    b.db.subscriptions.push(compra({})); b.users.push({ id: ERRADA, last_sign_in_at: null });
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(true);
+    expect(minhas(b)).toEqual([expect.objectContaining({ status: "active" })]);
+  });
+
   it("a busca falhou ou veio cheia: não decide com metade", async () => {
     for (const op of [{ falhaAoLer: true }, { cheio: true }]) {
       const b = banco(op);
@@ -184,9 +203,9 @@ describe("liberarCompraParecida", () => {
     }
   });
 
-  it("quem pagou já entrou naquele navegador logo depois da compra: ainda é a mesma pessoa, libera", async () => {
+  it("a sessão que o próprio site abriu pra cobrar, antes de pagar, não é alguém usando: libera", async () => {
     const b = cenario();
-    Object.assign(b.users[0], { created_at: "2026-12-27T13:26:58Z", last_sign_in_at: "2026-12-27T13:29:00Z" });
+    Object.assign(b.users[0], { created_at: "2026-12-27T13:22:00Z", last_sign_in_at: "2026-12-27T13:22:00Z" });
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com"), LIGADO)).toBe(true);
   });
 
@@ -198,6 +217,7 @@ describe("liberarCompraParecida", () => {
   });
 
   it.each([
+    ["quem comprou entrou 4 min depois de pagar e segue usando (a data do login não muda mais)", () => { const b = cenario(); Object.assign(b.users[0], { created_at: "2026-12-27T13:26:58Z", last_sign_in_at: "2026-12-27T13:31:00Z" }); return b; }],
     ["alguém já entrou na conta da compra", () => { const b = cenario(); Object.assign(b.users[0], { created_at: "2026-12-27T13:26:58Z", last_sign_in_at: "2026-12-27T14:00:00Z" }); return b; }],
     ["a conta da compra já era usada antes dela", () => { const b = cenario(); Object.assign(b.users[0], { created_at: "2026-10-01T10:00:00Z", last_sign_in_at: "2026-12-27T13:20:00Z" }); return b; }],
     ["duas compras parecidas de contas diferentes", () => cenario(compra({}), compra({ id: "s2", user_id: OUTRA, customer_email: "marianasouzaa@gmail.com", abacatepay_billing_id: "pi_teste_2" }))],
@@ -223,7 +243,7 @@ describe("liberarCompraParecida", () => {
   it("acha com o erro no começo, no fim, com ponto e com sublinhado no nome", async () => {
     for (const [certo, digitado] of [["marianasouza@gmail.com", "amrianasouza@gmail.com"], ["marianasouza@gmail.com", "marianasouaz@gmail.com"], ["m.arianasouza@gmail.com", "marianasouza@gmail.com"], ["mari_ana_souza@hotmail.com", "mari_ana_souz@hotmail.com"], ["marianasouza@gmail.com", "marianasouza@gmail.comg"],
       ["mariana.souza@gmail.com", "mariana.souz@gmail.com"], ["marianasouza@gmail.com", "mari.anasouz@gmail.com"], ["ma.souza@gmail.com", "ma.souz@gmail.com"], ["marianasouza@gmail.com", "mraiana.souza+core@gmail.com"],
-      ["mari-ana*souza@hotmail.com", "mari-ana*souz@hotmail.com"]]) {
+      ["mari-ana*souza@hotmail.com", "mari-ana*souz@hotmail.com"], ["m*arianasouza@hotmail.com", "m*arianasouz@hotmail.com"]]) {
       const b = cenario(compra({ customer_email: digitado }));
       expect([digitado, await liberarCompraParecida(b.admin, eu(certo), LIGADO)]).toEqual([digitado, true]);
     }
@@ -238,6 +258,17 @@ describe("liberarCompraParecida", () => {
     expect(await liberarCompraParecida(b.admin, eu("abcd1234ef@privaterelay.appleid.com"), LIGADO)).toBe(false);
     expect(b.consultas).toEqual([]);
     expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com", { identities: [] }), { ...LIGADO, token: token("otp") })).toBe(true);
+  });
+
+  it("sessão de código que veio do botão \"Abrir o CORE\" não prova o e-mail; a do código recebido e a do Google sim", async () => {
+    const link = { codigo_hash: "x", user_id: EU, usado_por: "app:link" }, porCodigo = { ...LIGADO, token: token("otp") }, soSenha = { identities: [] };
+    for (const [conta, linhas, deu] of [[eu("marianasouza@gmail.com", soSenha), [link], false], [eu("marianasouza@gmail.com", soSenha), [{ ...link, usado_por: "substituido" }, { ...link, user_id: OUTRA }], true], [eu("marianasouza@gmail.com"), [link], true]] as const) {
+      const b = cenario();
+      b.db.porta_handoff.push(...linhas);
+      expect(await liberarCompraParecida(b.admin, conta, porCodigo)).toBe(deu);
+      expect(minhas(b)).toHaveLength(deu ? 1 : 0);
+      expect(b.db.webhook_events).toHaveLength(deu ? 1 : 0);
+    }
   });
 
   it("banco lento ou quebrado: devolve false no prazo e não lança", async () => {

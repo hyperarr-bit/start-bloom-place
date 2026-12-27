@@ -15,7 +15,7 @@ const OUTRA = "33333333-3333-4333-8333-333333333333";
 type Row = Record<string, unknown>;
 
 /** banco de mentira: só o que a regra usa, com a chave primária de webhook_events de verdade */
-function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; falhaAoReler?: boolean; cheio?: boolean; demora?: number; aoGravar?: (db: Record<string, Row[]>) => void }) {
+function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; falhaAoReler?: boolean; semPorta?: boolean; cheio?: boolean; demora?: number; aoGravar?: (db: Record<string, Row[]>) => void }) {
   const db: Record<string, Row[]> = { subscriptions: [], webhook_events: [], analytics_events: [], porta_handoff: [] };
   const users: Array<{ id: string; created_at?: string | null; last_sign_in_at?: string | null }> = [];
   const consultas: string[] = [];
@@ -34,6 +34,7 @@ function banco(op?: { falhaAoGravar?: boolean; falhaAoLer?: boolean; falhaAoRele
         return { data: null, error: null };
       }
       if (acao === "ler" && ((porPadrao && op?.falhaAoLer) || (gravou && op?.falhaAoReler))) return { data: null, error: { message: "banco fora" } };
+      if (tabela === "porta_handoff" && op?.semPorta) return { data: null, error: { message: "banco fora" } };
       const achadas = db[tabela].filter((r) => filtros.every((f) => f(r)));
       if (acao === "mudar") { achadas.forEach((r) => Object.assign(r, dado)); return { data: achadas.map((r) => ({ ...r })), error: null }; }
       if (acao === "ler" && porPadrao && op?.cheio) return { data: Array.from({ length: 1000 }, () => ({ ...achadas[0] })), error: null };
@@ -269,6 +270,14 @@ describe("liberarCompraParecida", () => {
       expect(minhas(b)).toHaveLength(deu ? 1 : 0);
       expect(b.db.webhook_events).toHaveLength(deu ? 1 : 0);
     }
+  });
+
+  it("não deu pra saber se a sessão de código veio do botão do site: não libera e não prende a compra", async () => {
+    const b = banco({ semPorta: true });
+    b.db.subscriptions.push(compra({})); b.users.push({ id: ERRADA, last_sign_in_at: null });
+    expect(await liberarCompraParecida(b.admin, eu("marianasouza@gmail.com", { identities: [] }), { ...LIGADO, token: token("otp") })).toBe(false);
+    expect(minhas(b)).toHaveLength(0);
+    expect(b.db.webhook_events).toHaveLength(0);
   });
 
   it("banco lento ou quebrado: devolve false no prazo e não lança", async () => {

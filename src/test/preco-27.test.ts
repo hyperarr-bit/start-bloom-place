@@ -51,7 +51,7 @@ describe("o HTML da troca", () => {
 });
 
 /* ───────── 2. o <head> ───────── */
-const script = HTML.match(RE_PRECO27_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1];
+const script = HTML.match(RE_PRECO27_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1].replace(/var PRAZO = "\w+";/, 'var PRAZO = "off";'); // 26/12: o PRAZO tem os testes dele (5c), que ligam a chave
 type Guarda = Record<string, string>;
 function rodar(url: string, o: { agora?: string; id?: string | null; cookie?: string; sessao?: Guarda; natal?: boolean; bf?: boolean; fonte?: string; landing?: Record<string, unknown> } = {}) {
   const u = new URL(url, "https://www.coreaplicativo.com.br");
@@ -172,8 +172,8 @@ describe("o <head>: quem paga 27,90 e desde quando", () => {
 /* ───────── 3–5. a página no jsdom ───────── */
 const ESC = [...estilos(HTML).matchAll(/([^{}]+)\{\s*display:\s*none\s*!important;\s*\}/g)].flatMap((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, "").split(",").map((x) => x.trim()).filter(Boolean));
 const VALE = (nome: string) => `[data-${nome}="on"][data-lp="atual"][data-oferta="sempre"]`;
-const OPCIONAIS = [["[data-so-natal]", "natal"], ["[data-so-ano-novo]", "ano-novo"]] as const;
-const escondido = (el: Element) => OPCIONAIS.some(([s, n]) => el.matches(s) && !document.documentElement.matches(VALE(n))) || ESC.filter((s) => !OPCIONAIS.some(([x]) => x === s)).some((sel) => { try { return el.matches(sel); } catch { return false; } });
+const OPCIONAIS = [["[data-so-natal]", VALE("natal")], ["[data-so-ano-novo]", VALE("ano-novo")], ["[data-so-prazo]", `[data-prazo="antes"]${VALE("ano-novo")}`], ["[data-so-ultimo]", '[data-prazo="ultimo"][data-lp="atual"][data-oferta="sempre"]']] as const;
+const escondido = (el: Element) => OPCIONAIS.some(([s, vale]) => el.matches(s) && !document.documentElement.matches(vale)) || ESC.filter((s) => !OPCIONAIS.some(([x]) => x === s)).some((sel) => { try { return el.matches(sel); } catch { return false; } });
 function textoVisivel(el: Element): string {
   if (el.hasAttribute("hidden") || escondido(el) || getComputedStyle(el).display === "none" || el.tagName === "SCRIPT" || el.tagName === "STYLE" || el.tagName === "TEMPLATE") return "";
   let t = "";
@@ -213,8 +213,9 @@ const stripeFalso = {
   confirmPayment: async (o: { clientSecret: string }) => { const x = srv.pis.get(piDoSegredo(o.clientSecret))!; x.status = "succeeded"; return { paymentIntent: { id: x.id, status: "succeeded" } }; },
   confirmPixPayment: async (s: string) => { const x = srv.pis.get(piDoSegredo(s))!; x.pix = true; x.status = "requires_action"; return { paymentIntent: { id: x.id, status: "requires_action", next_action: { type: "pix_display_qr_code", pix_display_qr_code: qr(x.amount) } } }; },
 };
-/** as visitas: "hoje" (antes de 26/12), "27" e "19" (o termômetro), "anonovo", "natal" (até NATAL_ATE) */
-type Visita = "hoje" | "27" | "19" | "anonovo" | "natal";
+/** as visitas: "hoje" (antes de 26/12), "27" e "19" (o termômetro), "anonovo", "natal" (até NATAL_ATE); com o PRAZO ligado: "prazo" (o link de Ano
+ *  Novo antes do último dia), "ultimo" (o último dia sem link nenhum), "ultimoano" (o último dia pelo link de Ano Novo) e "34" (depois) */
+type Visita = "hoje" | "27" | "19" | "anonovo" | "natal" | "prazo" | "ultimo" | "ultimoano" | "34";
 /** apaga tudo que o navegador guardou (o que o Instagram faz com a página viva) */
 const apagarTudo = () => {
   localStorage.clear(); sessionStorage.clear();
@@ -228,7 +229,8 @@ async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: bo
   if (o.outraAba) sessionStorage.clear();
   else if (!o.recarga) apagarTudo();
   usarUa(IPHONE);
-  const url = visita === "anonovo" ? "/organizar?ano-novo=1&utm_campaign=anonovo&fbclid=abc" : visita === "natal" ? "/organizar?natal=1&fbclid=abc" : "/organizar?utm_content=c7&fbclid=abc";
+  const ultimo = visita === "ultimo" || visita === "ultimoano", linkAno = visita === "anonovo" || visita === "prazo" || visita === "ultimoano", a27 = visita === "27" || linkAno || ultimo;
+  const url = linkAno ? "/organizar?ano-novo=1&utm_campaign=anonovo&fbclid=abc" : visita === "natal" ? "/organizar?natal=1&fbclid=abc" : "/organizar?utm_content=c7&fbclid=abc";
   window.history.replaceState(null, "", o.volta ? `${url}&payment_intent=${o.volta.pi}&payment_intent_client_secret=${o.volta.pi}_secret_abc&redirect_status=${o.volta.status}` : url);
   (window as unknown as { __eventosLanding?: Ev[] }).__eventosLanding = [];
   criadas = [];
@@ -238,10 +240,12 @@ async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: bo
   for (const a of [...d.attributes]) if (a.name.startsWith("data-")) d.removeAttribute(a.name);
   for (const [k, v] of Object.entries({ t: "a", oferta: "sempre", checkout: "email", lp: "atual", cko: "atual", pix: "atual" })) d.setAttribute(`data-${k}`, v);
   if (visita === "natal") d.setAttribute("data-natal", "on");
-  if (visita === "27" || visita === "anonovo") d.setAttribute("data-p27", "on");
-  if (visita === "anonovo") d.setAttribute("data-ano-novo", "on");
+  if (a27) d.setAttribute("data-p27", "on");
+  if (linkAno) d.setAttribute("data-ano-novo", "on");
+  if (visita === "prazo" || ultimo) d.setAttribute("data-prazo", ultimo ? "ultimo" : "antes");
+  if (visita === "34") d.setAttribute("data-p34", "on");
   (window as unknown as { __landing?: unknown }).__landing = { t: "a", oferta: "sempre", checkout: "email", lp: "atual", pix: "atual", cko: "atual", org_stripe: "on", org_stripe_forcado: false, ab_org_stripe: "on", stripe_pk: "pk_test_EXEMPLO123",
-    ...(visita === "27" ? { preco_org: "2790", preco_org_termometro: true } : visita === "19" ? { preco_org: "1990", preco_org_termometro: true } : visita === "anonovo" ? { preco_org: "2790", preco_org_termometro: false } : {}), ...(o.idDoHead ? { preco_org_id: o.idDoHead } : {}) };
+    ...(visita === "27" ? { preco_org: "2790", preco_org_termometro: true } : visita === "19" ? { preco_org: "1990", preco_org_termometro: true } : visita === "34" ? { preco_org: "3490", preco_org_termometro: false } : a27 ? { preco_org: "2790", preco_org_termometro: false, ...(visita === "anonovo" ? {} : { prazo: ultimo ? "ultimo" : "antes" }) } : {}), ...(o.idDoHead ? { preco_org_id: o.idDoHead } : {}) };
   document.head.querySelectorAll("style[data-teste-p27]").forEach((s) => s.remove());
   const st = document.createElement("style"); st.setAttribute("data-teste-p27", ""); st.textContent = estilos(HTML); document.head.appendChild(st);
   document.body.removeAttribute("style");
@@ -581,7 +585,8 @@ describe("o Pix de 19,90 ainda vivo com a página de 27,90 aberta", { timeout: 1
 
 describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 240000 }, () => {
   // [de que página saiu, em que página voltou, valor, linha, começo da ref]
-  const travessias = [["hoje", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["19", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["natal", "27", 2790, "p2027", /^natal-/], ["natal", "anonovo", 2790, "p2027", /^natal-/], ["anonovo", "27", 2790, "p2027", /^anonovo-/], ["27", "27", 2790, "p2027", /^vintesete-/]] as const;
+  const travessias = [["hoje", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["19", "27", 1990, "organizar", /^[0-9a-f]{8}-/], ["natal", "27", 2790, "p2027", /^natal-/], ["natal", "anonovo", 2790, "p2027", /^natal-/], ["anonovo", "27", 2790, "p2027", /^anonovo-/], ["27", "27", 2790, "p2027", /^vintesete-/], ["ultimo", "34", 2790, "p2027", /^vintesete-/], ["ultimoano", "34", 2790, "p2027", /^anonovo-/], ["34", "27", 3490, "org34", /^trintaquatro-/]] as const;
+  const emReais = (valor: number) => (valor / 100).toFixed(2).replace(".", ",");
   const sairProBanco = async (de: Visita) => {
     zerarSrv();
     await abrirPagina(de);
@@ -604,7 +609,7 @@ describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 
   });
   it("recusado: o formulário volta no MESMO pedido, com o preço dele, e deixa pagar — também se ela fechar e tocar em Pagar de novo", async () => {
     for (const [de, para, valor, linha] of travessias) {
-      const pi = await sairProBanco(de), nome = `${de} → ${para}`, preco = `Pagar R$ ${valor === 1990 ? "19,90" : "27,90"}`;
+      const pi = await sairProBanco(de), nome = `${de} → ${para}`, preco = `Pagar R$ ${emReais(valor)}`;
       await abrirPagina(para, { recarga: true, volta: { pi: pi.id, status: "failed" } });
       await formularioPronto();
       expect(sp(document.querySelector("#oc")!.textContent), nome).toContain("O banco não aprovou.");
@@ -625,7 +630,7 @@ describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 
   });
   it("recusado e ela troca pro Pix: o Pix sai no preço do pedido e fica guardado com a linha DELE (a próxima visita reconhece)", async () => {
     for (const [de, para, valor, linha] of travessias) {
-      const pi = await sairProBanco(de), nome = `${de} → ${para}`, preco = `Gerar Pix de R$ ${valor === 1990 ? "19,90" : "27,90"}`;
+      const pi = await sairProBanco(de), nome = `${de} → ${para}`, preco = `Gerar Pix de R$ ${emReais(valor)}`;
       await abrirPagina(para, { recarga: true, volta: { pi: pi.id, status: "failed" } });
       await formularioPronto();
       (document.querySelector('[data-metodo="pix"]') as HTMLButtonElement).click();
@@ -636,7 +641,7 @@ describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 
       await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 30000, interval: 20 });
       const guardado = JSON.parse(localStorage.getItem("landing-pix-stripe-v1")!);
       expect(guardado, nome).toMatchObject({ ref: pi.ref, pi: pi.id });
-      expect(guardado.pagina, nome).toBe(linha === "p2027" ? "p2027" : undefined);
+      expect(guardado.pagina, nome).toBe(linha === "organizar" ? undefined : linha);
       expect([...srv.pis.values()].map((x) => [x.id, x.amount]), nome).toEqual([[pi.id, valor]]);
       await paginaSumiu();
     }
@@ -664,6 +669,264 @@ describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 
     await vi.waitFor(() => { if (!/recebido/i.test(document.querySelector("#oc")?.textContent ?? "")) throw new Error("sem a tela"); }, { timeout: 30000, interval: 20 });
     expect(document.querySelector('[data-testid="oferta-pago"]')).toBeNull();
     expect(doFbq("Purchase")).toHaveLength(0);
+  });
+});
+
+/* ───────── 5c. a oferta com último dia (26/12, PRAZO) ───────── */
+describe("PRAZO: quem vê a data, quem paga R$ 34,90 e desde quando", () => {
+  const cte = (n: string) => HTML.match(new RegExp(`var ${n} = "([^"]*)";`))![1];
+  const ligado = (de: string, ate: string) => {
+    const f = script.replace(/var PRAZO = "\w+";/, 'var PRAZO = "on";').replace(/var PRAZO_DE = "[\d-]+";/, `var PRAZO_DE = "${de}";`).replace(/var PRAZO_ATE = "[\d-]+";/, `var PRAZO_ATE = "${ate}";`);
+    expect(f).toContain(`var PRAZO = "on";`); expect(f).toContain(`var PRAZO_DE = "${de}";`); expect(f).toContain(`var PRAZO_ATE = "${ate}";`);
+    return f;
+  };
+  const links = ["/organizar", "/organizar?utm_content=7", "/organizar?ano-novo=1", "/organizar?natal=1", "/organizar?bf=1", "/organizar?preco27=27", "/organizar?preco27=19", "/organizar?prazo=antes", "/organizar?prazo=ultimo", "/organizar?ano-novo=1&prazo=antes&preco27=27"];
+  it("a chave: desligada = o <head> de antes em qualquer dia; as datas fazem sentido (o Natal acaba antes; começo antes do último dia, até 7 dias)", () => {
+    const [de, ate] = [cte("PRAZO_DE"), cte("PRAZO_ATE")];
+    expect(["on", "off"]).toContain(cte("PRAZO"));
+    expect(de < ate && ate > cte("NATAL_ATE")).toBe(true);
+    expect((Date.parse(ate) - Date.parse(de)) / 86400e3).toBeLessThanOrEqual(6);
+    const off = script;
+    for (const agora of [`${de}T10:00:00-03:00`, `${ate}T20:00:00-03:00`, "2027-03-01T10:00:00-03:00"]) for (const url of ["/organizar", "/organizar?ano-novo=1", "/organizar?natal=1"]) for (const id of [ID_19, ID_27]) {
+      const r = rodar(url, { agora, id, fonte: off });
+      expect(r.attrs["data-prazo"] ?? r.attrs["data-p34"]).toBeUndefined();
+      expect(r.L!.preco_org).not.toBe("3490");
+      expect(r.L).not.toHaveProperty("prazo");
+    }
+  });
+  it("na véspera do começo: a página de hoje; do começo até a véspera do fim: ninguém mais a 19,90, a data só pro link de Ano Novo", () => {
+    const f = ligado("2027-01-04", "2027-01-10");
+    expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2027-01-03T23:59:50-03:00" })).toMatchObject({ attrs: {}, L: { preco_org: "1990", preco_org_termometro: true } });
+    for (const agora of ["2027-01-04T00:00:10-03:00", "2027-01-09T23:59:50-03:00"]) for (const id of [ID_19, ID_27, null]) {
+      const r = rodar("/organizar", { fonte: f, id, agora });
+      expect(r, agora).toMatchObject({ attrs: { "data-p27": "on", "data-prazo": "antes" }, L: { preco_org: "2790", preco_org_termometro: false, prazo: "antes" } });
+      expect(r.attrs).not.toHaveProperty("data-ano-novo");
+      expect(r.L).not.toHaveProperty("preco_org_forcado");
+      expect(rodar("/organizar?ano-novo=1", { fonte: f, id, agora }).attrs).toEqual({ "data-p27": "on", "data-ano-novo": "on", "data-prazo": "antes" });
+    }
+  });
+  it("o último dia vai até 23h59 de Brasília, em qualquer link; à meia-noite, R$ 34,90 em TODO link, sem volta por parâmetro nem pelo que a aba guardou", () => {
+    const f = ligado("2027-01-04", "2027-01-10");
+    for (const agora of ["2027-01-10T00:00:10-03:00", "2027-01-11T02:59:50Z"]) for (const url of links.filter((u) => !/prazo=|natal/.test(u))) for (const id of [ID_19, ID_27, null])
+      expect(rodar(url, { fonte: f, id, agora }), `${agora} ${url}`).toMatchObject({ attrs: { "data-p27": "on", "data-prazo": "ultimo" }, L: { preco_org: "2790", preco_org_termometro: false, prazo: "ultimo" } });
+    for (const agora of ["2027-01-11T03:00:10Z", "2027-01-20T12:00:00-03:00", "2027-06-01T12:00:00-03:00"]) for (const url of links) for (const id of [ID_19, ID_27, null])
+      for (const sessao of [{}, { "lp-ano-novo": "1" }, { "lp-natal": "1" }, { "lp-preco27": "27" }, { "lp-preco27": "19" }, { "lp-prazo": "ultimo" }] as Guarda[]) {
+        const r = rodar(url, { fonte: f, id, agora, sessao: { ...sessao }, bf: true, landing: { org_stripe: "on" } });
+        expect(r.attrs, `${agora} ${url} ${JSON.stringify(sessao)}`).toEqual({ "data-p34": "on" });
+        expect(r.L).toEqual({ org_stripe: "on", preco_org: "3490", preco_org_termometro: false });
+      }
+  });
+  it("com a Stripe desligada, depois do último dia a página segue a 27,90 (o caminho antigo só cobra 27,90): nunca dois preços na tela", () => {
+    const f = ligado("2026-12-27", "2027-01-01"), agora = "2027-01-02T10:00:00-03:00";
+    for (const landing of [undefined, { org_stripe: "off" }]) for (const url of ["/organizar", "/organizar?ano-novo=1"]) {
+      const r = rodar(url, { fonte: f, id: ID_19, agora, landing });
+      expect(r.attrs).toMatchObject({ "data-p27": "on" });
+      expect(r.attrs).not.toHaveProperty("data-p34");
+      expect(r.L!.preco_org).toBe("2790");
+    }
+  });
+  it("27/12 a 01/01: o 19,90 para no dia 27, o Natal segue até 31/12, o dia 01/01 é o último em todo link e 02/01 é 34,90", () => {
+    const f = ligado("2026-12-27", "2027-01-01"), landing = () => ({ org_stripe: "on" });
+    expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2026-12-26T23:59:50-03:00", landing: landing() }).L!.preco_org).toBe("1990");
+    for (const agora of ["2026-12-27T00:00:10-03:00", "2026-12-31T23:59:50-03:00"]) {
+      expect(rodar("/organizar", { fonte: f, id: ID_19, agora, landing: landing() })).toMatchObject({ attrs: { "data-p27": "on", "data-prazo": "antes" }, L: { preco_org: "2790" } });
+      expect(rodar("/organizar?ano-novo=1", { fonte: f, id: ID_19, agora, landing: landing() }).attrs).toEqual({ "data-p27": "on", "data-ano-novo": "on", "data-prazo": "antes" });
+      expect(rodar("/organizar?natal=1", { fonte: f, natal: true, agora, landing: landing() }).attrs).toEqual({ "data-natal": "on" });
+    }
+    for (const agora of ["2027-01-01T00:00:10-03:00", "2027-01-01T23:59:50-03:00"]) for (const url of ["/organizar", "/organizar?ano-novo=1", "/organizar?natal=1"])
+      expect(rodar(url, { fonte: f, id: ID_19, agora, landing: landing() })).toMatchObject({ attrs: { "data-p27": "on", "data-prazo": "ultimo" }, L: { preco_org: "2790" } });
+    for (const url of ["/organizar", "/organizar?ano-novo=1", "/organizar?natal=1"]) expect(rodar(url, { fonte: f, id: ID_19, agora: "2027-01-02T00:00:10-03:00", landing: landing() }).attrs).toEqual({ "data-p34": "on" });
+  });
+  it("adiantado (30/12 a 03/01): o termômetro para no dia 30, o Natal segue até 31/12 e o preço sobe em 04/01, com o termômetro ainda no prazo dele", () => {
+    const f = ligado("2026-12-30", "2027-01-03");
+    expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2026-12-29T12:00:00-03:00" }).L!.preco_org).toBe("1990");
+    expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2026-12-30T12:00:00-03:00" })).toMatchObject({ attrs: { "data-p27": "on", "data-prazo": "antes" }, L: { preco_org: "2790" } });
+    expect(rodar("/organizar?natal=1", { fonte: f, natal: true, agora: "2026-12-31T12:00:00-03:00" }).attrs).toEqual({ "data-natal": "on" });
+    expect(rodar("/organizar?natal=1", { fonte: f, agora: "2027-01-01T12:00:00-03:00" }).attrs).toEqual({ "data-p27": "on", "data-prazo": "antes" });
+    expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2027-01-04T00:00:10-03:00", landing: { org_stripe: "on" } }).attrs).toEqual({ "data-p34": "on" });
+  });
+  it("a data escrita sai de PRAZO_ATE, na faixa, no selo e na linha do cartão", () => {
+    for (const [ate, texto] of [["2027-01-10", "10/01"], ["2027-01-03", "03/01"], ["2027-02-09", "09/02"]]) {
+      const w: Record<string, unknown> = {}, attrs: Guarda = {};
+      new Function("location", "document", "window", "sessionStorage", "localStorage", "URLSearchParams", "Date", ligado("2027-01-01", ate))({ pathname: "/organizar", search: "?ano-novo=1" },
+        { cookie: "", documentElement: { getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: () => {} } }, w,
+        { getItem: () => null, setItem: () => {}, removeItem: () => {} }, { getItem: () => null }, URLSearchParams, class extends Date { constructor(...a: unknown[]) { super(...(a as [])); } static now() { return Date.parse("2027-01-02T12:00:00-03:00"); } });
+      expect(w.__prazoAte).toBe(texto);
+      document.body.innerHTML = corpoDe(HTML);
+      const s = [...HTML.matchAll(/<script>(try \{ if \(window\.__prazoAte\)[^\n]*?)<\/script>/g)].map((m) => m[1]);
+      expect(s).toHaveLength(2); expect(s[0]).toBe(s[1]); // logo depois das faixas e logo depois do cartão: a data não pisca
+      new Function("window", "document", s[0])(w, document);
+      expect([...document.querySelectorAll("[data-so-prazo]")].map((e) => sp(e.textContent))).toEqual([`OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até ${texto}`, `Ano Novo ✨ · até ${texto}`, `De R$ 97,90 por ano Só até ${texto}`]);
+    }
+  });
+  it("a prévia do dono (?prazo=) funciona com a chave desligada, fica na aba, sai com ?prazo=auto e marca a visita como forçada", () => {
+    const off = script, agora = "2026-12-27T10:00:00-03:00", landing = () => ({ org_stripe: "on" });
+    const d = rodar("/organizar?prazo=depois", { fonte: off, agora, id: ID_19, landing: landing() });
+    expect(d).toMatchObject({ attrs: { "data-p34": "on" }, L: { preco_org: "3490", preco_org_forcado: true }, ss: { "lp-prazo": "depois" } });
+    expect(rodar("/organizar", { fonte: off, agora, id: ID_19, sessao: { ...d.ss }, landing: landing() }).attrs).toEqual({ "data-p34": "on" });
+    expect(rodar("/organizar?prazo=auto", { fonte: off, agora, id: ID_27, sessao: { ...d.ss }, landing: landing() })).toMatchObject({ attrs: { "data-p27": "on" }, ss: {} });
+    for (const p of ["antes", "ultimo"]) expect(rodar(`/organizar?prazo=${p}&ano-novo=1`, { fonte: off, agora, id: ID_19 })).toMatchObject({ attrs: { "data-p27": "on", "data-ano-novo": "on", "data-prazo": p }, L: { preco_org: "2790", preco_org_forcado: true } });
+    for (const p of ["lixo", ""]) expect(rodar(`/organizar?prazo=${p}`, { fonte: off, agora, id: ID_27 }).attrs).toEqual({ "data-p27": "on" });
+    for (const url of ["/oferta?prazo=depois", "/simples?prazo=depois", "/tudo?prazo=depois", "/vida?prazo=ultimo"]) expect(rodar(url, { fonte: off, agora, landing: landing() }).attrs).toEqual({});
+  });
+  it("a linha de 34,90 do servidor existe e a de 27,90 não mudou; antes do dia, o preço novo não aparece em lugar nenhum", () => {
+    expect(OFERTAS_STRIPE.org34).toMatchObject({ pagina: "org34", centavos: 3490, idem: "org34", parcelasMax: 1, offer: "ST_org34" });
+    expect(OFERTAS_STRIPE.org34.aceitaTambem).toBeUndefined();
+    expect(OFERTAS_STRIPE.p2027).toMatchObject({ centavos: 2790, idem: "p2027" });
+    const d = document.createElement("div"); d.innerHTML = corpoDe(HTML);
+    const textos = [...d.querySelectorAll("[data-so-prazo], [data-so-ultimo]")].map((e) => sp(e.textContent));
+    expect(textos).toEqual(["OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até o último dia", "ÚLTIMO DIA ⏰De R$ 97,90 por R$ 27,90 · só até meia-noite", "Ano Novo ✨ · até o último dia", "Último dia ⏰", "De R$ 97,90 por ano Só até o último dia", "De R$ 97,90 por ano Só até meia-noite"]);
+    // escondidos por padrão: sem esta regra, as faixas da data apareceriam pra todo mundo
+    expect(HTML).toContain("[data-so-prazo], [data-so-ultimo] { display: none !important; }");
+  });
+  it("sem esperar o landing.js: com html[data-p34] o HTML já troca 27,90 por 34,90; sem ele, não encosta em nada", () => {
+    const s = HTML.match(/<script>(if \(document\.documentElement\.getAttribute\("data-p34"\)[^\n]*?)<\/script>/)![1];
+    for (const p34 of [false, true]) {
+      document.documentElement.toggleAttribute("data-p34", false);
+      if (p34) document.documentElement.setAttribute("data-p34", "on");
+      document.body.innerHTML = corpoDe(HTML);
+      const antes = document.body.innerHTML;
+      new Function("document", s)(document);
+      if (p34) {
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) expect(n.nodeValue).not.toContain("27,90");
+        expect(document.getElementById("lp-pagar-txt")!.textContent).toBe("Pagar R$ 34,90 no Pix");
+      }
+      else expect(document.body.innerHTML).toBe(antes);
+    }
+    document.documentElement.removeAttribute("data-p34");
+  });
+});
+
+describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
+  it("o link de Ano Novo antes do último dia: a data na faixa, no selo e na linha do cartão; o resto é a página de Ano Novo", async () => {
+    await abrirPagina("anonovo");
+    const semData = visivel();
+    await abrirPagina("prazo");
+    const t = visivel();
+    const esperado = semData.replace("Vitalício de R$ 97,90 por R$ 27,90 · paga uma vez", "Vitalício de R$ 97,90 por R$ 27,90 · só até o último dia").replace("Oferta de Ano Novo ✨", "Ano Novo ✨ · até o último dia").replace("De R$ 97,90 por ano Agora", "De R$ 97,90 por ano Só até o último dia");
+    expect(esperado.match(/o último dia/g)).toHaveLength(3);
+    expect(t).toBe(esperado);
+    for (const e of eventos().filter((x) => x.nome.startsWith("landing_"))) expect(e).toMatchObject({ pagina: "anonovo", preco_org: 2790, prazo: "antes" });
+  });
+  it("o último dia, com e sem o link de Ano Novo: a faixa, o selo e a linha do cartão dizem que acaba hoje; 27,90 em tudo; nenhuma outra faixa", async () => {
+    for (const visita of ["ultimo", "ultimoano"] as const) {
+      await abrirPagina(visita);
+      const t = visivel();
+      expect(t, visita).toContain("ÚLTIMO DIA ⏰ De R$ 97,90 por R$ 27,90 · só até meia-noite");
+      expect(sp(textoVisivel(document.querySelector(".lp-card-faixa")!)), visita).toBe("Último dia ⏰ pagamento único");
+      expect(sp(textoVisivel(document.querySelector("#lp-card")!)), visita).toContain("De R$ 97,90 por ano Só até meia-noite Pra sempre por R$ 27,90");
+      expect(t, visita).not.toMatch(/34,90|19,90|só hoje|Oferta especial|ACESSO VITALÍCIO|ANO NOVO|Natal/i);
+      expect([...document.querySelectorAll(".lp-promo")].filter((el) => textoVisivel(el).trim()), visita).toHaveLength(1);
+      expect(sp(textoVisivel(document.getElementById("lp-pagar")!)), visita).toBe("Pagar R$ 27,90 no Pix");
+    }
+  });
+  it("depois: a página de sempre a R$ 34,90 em todo lugar; nenhum 27,90 nem 19,90, nem oferta com data", async () => {
+    await abrirPagina("hoje");
+    const hoje = visivel();
+    await abrirPagina("34");
+    const t = visivel();
+    expect(t).toBe(hoje.replace(/19,90/g, "34,90"));
+    expect(t).not.toMatch(/27,90|19,90|último dia|ano novo|natal/i);
+    expect(sp(textoVisivel(document.getElementById("lp-fixo")!))).toBe("Quero organizar tudo · R$ 34,90");
+  });
+  it("o pagamento a 34,90: pedido 'org34' com ref trintaquatro-<uuid>, Pix de 3490, Purchase 34,90; no cartão também; eventos com preco_org 3490", async () => {
+    for (const metodo of ["pix", "card"] as const) {
+      zerarSrv();
+      await abrirPagina("34");
+      await abrirCamada();
+      expect(sp(document.querySelector("#oc")!.textContent)).not.toMatch(/27,90|19,90|67,90/);
+      if (metodo === "card") (document.querySelector('[data-metodo="card"]') as HTMLButtonElement).click();
+      expect(sp(pagar().textContent)).toBe(metodo === "pix" ? "Gerar Pix de R$ 34,90" : "Pagar R$ 34,90");
+      pagar().click();
+      if (metodo === "pix") await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem pix"); }, { timeout: 30000, interval: 20 });
+      const c = criadas.at(-1)!, pi = [...srv.pis.values()].at(-1)!;
+      expect(criadas.every((x) => x.pagina === "org34")).toBe(true);
+      expect(String(c.ref)).toMatch(/^trintaquatro-[0-9a-f]{8}-/);
+      expect(String(c.ref).length).toBeLessThanOrEqual(64);
+      expect(pi).toMatchObject({ amount: 3490, pagina: "org34", ref: c.ref });
+      if (metodo === "pix") expect(JSON.parse(localStorage.getItem("landing-pix-stripe-v1")!)).toMatchObject({ ref: c.ref, pi: pi.id, pagina: "org34" });
+      pi.status = "succeeded";
+      await esperarPago();
+      expect(fbq).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: 34.9, currency: "BRL" }), { eventID: pi.id });
+      for (const n of ["InitiateCheckout", "ViewContent"]) { expect(doFbq(n).length, n).toBeGreaterThan(0); for (const x of doFbq(n)) expect(x[2].value, n).toBe(34.9); }
+      for (const e of eventos().filter((x) => x.nome.startsWith("landing_"))) expect(e).toMatchObject({ pagina: "organizar", preco_org: 3490, preco_org_termometro: false, preco_org_forcado: false });
+      await paginaSumiu();
+    }
+  });
+  it("em produção: o servidor que não conhece a linha nova (ou devolve outro valor) → nada é cobrado", async () => {
+    for (const [resp, para] of [[{ amount: 2790, pagina: "p2027" }, true], [{ amount: 2790, pagina: "org34" }, true], [{ amount: 6790, pagina: "oferta" }, true], [{ amount: 3490, pagina: "org34" }, false]] as const) {
+      await dormir(20); vi.resetModules(); sessionStorage.clear(); document.body.innerHTML = "";
+      const evs: Array<[string, Record<string, unknown> | undefined]> = [], confirmPixPayment = vi.fn(async () => ({ paymentIntent: { id: "pi_x", status: "requires_action" } }));
+      Object.assign(window as unknown as Record<string, unknown>, { __stripeFalso: { ...stripeFalso, confirmPixPayment }, __ofertaApi: { ...api, criar: async () => ({ ok: true, clientSecret: "pi_x_secret_abc", pi: "pi_x", currency: "brl", status: "requires_payment_method", ...resp }) } });
+      const m = await import("@/landing/stripe-checkout"); m._zerar();
+      await m.abrirCheckout({ pk: "pk_test_EXEMPLO123", precoCentavos: 3490, pagina: "org34", storagePrefix: "trintaquatro", prefixoRef: "trintaquatro", parcelasMax: 1, producao: true, evento: (n: string, x?: Record<string, unknown>) => { evs.push([n, x]); }, pixel: () => {}, atrib: {}, sessao: "s", aparelho: "a", urlChegada: "/organizar", fbclid: null, emailInicial: "ana@exemplo.com" } as never);
+      await formularioPronto();
+      pagar().click();
+      await dormir(300);
+      expect(evs.some(([n, x]) => n === "landing_erro" && x?.onde === "stripe_preco_divergente"), JSON.stringify(resp)).toBe(para);
+      expect(confirmPixPayment.mock.calls.length > 0, JSON.stringify(resp)).toBe(!para);
+      m._zerar();
+    }
+  });
+  /** gera um Pix de 27,90 no último dia e abre a página em outra aba, já no dia seguinte (a 34,90) */
+  async function viradaComPix(visita: "ultimo" | "ultimoano") {
+    zerarSrv();
+    await abrirPagina(visita);
+    await gerarPix();
+    const velho = [...srv.pis.values()][0];
+    expect(velho).toMatchObject({ amount: 2790, pagina: "p2027" });
+    await paginaSumiu();
+    await abrirPagina("34", { outraAba: true });
+    await vi.waitFor(() => { if (!eventos().some((e) => e.nome === "landing_stripe_volta")) throw new Error("sem volta"); }, { timeout: 30000, interval: 50 });
+    criadas = [];
+    return velho;
+  }
+  it("o Pix de 27,90 gerado no último dia ainda vale depois da virada: a faixa diz que ele está esperando e o Pagar abre o MESMO Pix; pago, a página reconhece", async () => {
+    for (const [visita, prefixo] of [["ultimo", "vintesete"], ["ultimoano", "anonovo"]] as const) {
+      const velho = await viradaComPix(visita);
+      expect(eventos().find((e) => e.nome === "landing_stripe_volta"), visita).toMatchObject({ estado: "esperando" });
+      expect(eventos().find((e) => e.nome === "landing_stripe_volta")).not.toHaveProperty("outro_preco");
+      await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+      expect(sp(faixaPix()!.textContent), visita).toContain("R$ 27,90");
+      expect(sp(faixaPix()!.textContent), visita).not.toContain("34,90");
+      expect(sessionStorage.getItem(`${prefixo}-stripe-ref`), visita).toBe(velho.ref);
+      (document.getElementById("lp-pagar") as HTMLButtonElement).click();
+      await vi.waitFor(() => { if (!document.querySelector('[data-testid="oferta-pix"]')) throw new Error("sem o pix"); }, { timeout: 30000, interval: 20 });
+      expect([...srv.pis.values()], visita).toHaveLength(1); // nenhum pedido novo
+      expect(criadas.every((c) => c.pagina === "p2027" && c.ref === velho.ref), visita).toBe(true);
+      expect(sp(document.querySelector("#oc")!.textContent), visita).not.toContain("34,90");
+      velho.status = "succeeded";
+      await esperarPago();
+      expect(fbq, visita).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: 27.9, currency: "BRL" }), { eventID: velho.id });
+      await paginaSumiu();
+    }
+  });
+  it("sem abrir a camada: se ela pagar o Pix de 27,90 no banco, a página de 34,90 vira 'você já tem o CORE'", async () => {
+    const velho = await viradaComPix("ultimo");
+    velho.status = "succeeded";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => { if (!document.querySelector('[data-testid="pos-tela-cheia"] [data-testid="pos-compra"]')) throw new Error("sem o pronto"); }, { timeout: 30000, interval: 50 });
+    await paginaSumiu();
+  });
+  it("venceu com a página aberta: a faixa some e o pedido novo é o da página, a 34,90", async () => {
+    const velho = await viradaComPix("ultimo");
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+    velho.status = "canceled";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => { if (faixaPix()) throw new Error("a faixa ficou"); }, { timeout: 30000, interval: 50 });
+    await gerarPix();
+    expect(criadas.every((c) => c.pagina === "org34")).toBe(true);
+    expect([...srv.pis.values()].map((p) => p.amount)).toEqual([2790, 3490]);
+    await paginaSumiu();
+  });
+  it("com outro e-mail: o Pix guardado não reabre e o pedido novo é o da página, a 34,90", async () => {
+    const velho = await viradaComPix("ultimo");
+    await vi.waitFor(() => { if (!faixaPix()) throw new Error("sem a faixa"); }, { timeout: 30000, interval: 50 });
+    await gerarPix("bia@exemplo.com");
+    expect(criadas.every((c) => c.pagina === "org34" && c.ref !== velho.ref)).toBe(true);
+    expect([...srv.pis.values()].map((p) => p.amount)).toEqual([2790, 3490]);
+    await paginaSumiu();
   });
 });
 
@@ -722,7 +985,8 @@ describe("/tudo, /planner e /dia: 27,90 pela mesma linha do servidor", { timeout
 describe("o cartão do /organizar no painel conta as vendas de 27,90 (linha p2027)", () => {
   const uuid = "2792f4af-1b2c-4d3e-8f90-a1b2c3d4e5f6";
   it("a página vem do começo da ref: vintesete → organizar, natal, anonovo, tudo (e a planner), dia; ref de sempre (uuid) ou desconhecida → nenhuma", () => {
-    expect(["natal", "vintesete", "anonovo", "tudo", "planner", "dia"].map((p) => paginaDaRef(`${p}-${uuid}`))).toEqual(["natal", "organizar", "anonovo", "tudo", "tudo", "dia"]);
+    expect(["natal", "vintesete", "trintaquatro", "anonovo", "tudo", "planner", "dia"].map((p) => paginaDaRef(`${p}-${uuid}`))).toEqual(["natal", "organizar", "organizar", "anonovo", "tudo", "tudo", "dia"]);
+    expect(funilOferta([], [{ pi: "pi_34", valor_cents: 3490, metodo: "pix", pagina: "org34" }], new Set(["pi_34"]), "organizar", new Map([["pi_34", `trintaquatro-${uuid}`]]))).toMatchObject({ pagaram: 1, receita: 34.9 });
     for (const r of [uuid, `abcdefab-${uuid}`, "constructor-1", "", null, undefined, 7]) expect(paginaDaRef(r)).toBeNull();
   });
   it("visitas dos dois preços + vendas dos dois preços no mesmo cartão; a de Natal, a do Ano Novo e a da /tudo ficam fora dele", () => {

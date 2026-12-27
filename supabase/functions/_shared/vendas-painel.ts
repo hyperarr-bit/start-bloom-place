@@ -315,7 +315,7 @@ export function vidaPorBraco(eventos: EventoVida[], vendasBrutas: Array<{ braco?
 export type VendaStripe = { pi?: string | null; valor_cents?: number | string | null; metodo?: string | null; pagina?: string | null };
 /** 22/12: a venda de R$ 27,90 do Natal, do /organizar novo, do Ano Novo, da /tudo, da /planner e da /dia sai na MESMA linha do servidor
  *  ("p2027"). A página que vendeu vem do começo da ref do pedido (stripe_order_created), com o nome que os eventos dela usam. */
-const PAGINA_DA_REF: Record<string, string> = { natal: "natal", vintesete: "organizar", anonovo: "anonovo", tudo: "tudo", planner: "tudo", dia: "dia" };
+const PAGINA_DA_REF: Record<string, string> = { natal: "natal", vintesete: "organizar", trintaquatro: "organizar", anonovo: "anonovo", tudo: "tudo", planner: "tudo", dia: "dia" };
 export function paginaDaRef(ref: unknown): string | null {
   const m = /^([a-z]{1,12})-/.exec(typeof ref === "string" ? ref : "");
   return m && Object.prototype.hasOwnProperty.call(PAGINA_DA_REF, m[1]) ? PAGINA_DA_REF[m[1]] : null;
@@ -324,7 +324,7 @@ export function paginaDaRef(ref: unknown): string | null {
  *  pagina (stripe_venda.pagina) só conta na página dela; venda sem o campo conta na "oferta" (como antes). 22/12: `refDoPi` = a ref de cada
  *  pedido; só a venda da linha "p2027" olha pra ela (paginaDaRef). Sem ele, ou sem ref conhecida, conta na "p2027", como antes. */
 export function funilOferta(eventos: EventoLanding[], vendasBrutas: VendaStripe[], piValidos: Set<string>, pagina = "oferta", refDoPi?: Map<string, string>) {
-  const paginaDaVenda = (v: VendaStripe, pi: string) => (v.pagina === "p2027" ? paginaDaRef(refDoPi?.get(pi)) : null) ?? (v.pagina || "oferta");
+  const paginaDaVenda = (v: VendaStripe, pi: string) => (v.pagina === "p2027" || v.pagina === "org34" ? paginaDaRef(refDoPi?.get(pi)) : null) ?? (v.pagina || "oferta");
   const robos = new Set<string>();
   for (const e of eventos) if (e.sid && /right_column/i.test(e.termo ?? "")) robos.add(e.sid);
   const visitas = new Set<string>(), abriram = new Set<string>();

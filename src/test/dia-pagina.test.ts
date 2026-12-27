@@ -116,7 +116,7 @@ describe("as chaves do <head>", () => {
     // por que a trava de valor do 67 não cabe só na página: o servidor só devolve o valor em lp27, organizar ou com braço de preço
     const servidor = ler("supabase/functions/_shared/stripe-criar.ts");
     // (junção com o ramo lp-2027: a linha "p2027" da /2027 também devolve o valor)
-    expect(servidor).toContain('...(oferta.pagina === "lp27" || oferta.pagina === "tudo" || oferta.pagina === "dia" || oferta.pagina === "p2027" || oferta.pagina === "organizar" ? { amount: j.amount, currency: j.currency, pagina: oferta.pagina } : {})');
+    expect(servidor).toContain('...(oferta.pagina === "lp27" || oferta.pagina === "tudo" || oferta.pagina === "dia" || oferta.pagina === "p2027" || oferta.pagina === "org34" || oferta.pagina === "organizar" ? { amount: j.amount, currency: j.currency, pagina: oferta.pagina } : {})');
   });
   it("a ordem do topo é só CSS (html[data-topo='gesto']) e o noindex está lá", () => {
     expect(HTML).toContain('html[data-topo="gesto"] .pg .troca .gesto { order: 1;');
@@ -936,7 +936,7 @@ describe("rotas, build e o que NÃO mudou", () => {
   it("o checkout compartilhado e as outras páginas não sabem da /dia (nenhuma opção nova, nenhum comportamento novo)", () => {
     const ck = ler("src/landing/stripe-checkout.ts");
     // (junção com o ramo lp-2027: a /2027 acrescentou a página "p2027" e o layout "cartao", só dela)
-    expect(ck).toContain('pagina?: "oferta" | "lp27" | "tudo" | "dia" | "organizar" | "p2027";');
+    expect(ck).toContain('pagina?: "oferta" | "lp27" | "tudo" | "dia" | "organizar" | "p2027" | "org34";');
     expect(ck).toContain('layout?: "novo" | "cakto" | "cartao";');
     for (const arq of ["src/landing/stripe-checkout.ts", "src/landing/pos-compra-app.ts", "src/tudo/main.ts", "src/tudo/payment.ts", "src/pra-sempre/main.ts", "src/pra-sempre/payment.ts", "src/completo/payment.ts", "tudo.html", "pra-sempre.html", "pra-sempre-67.html", "completo.html", "landing.html"]) {
       const f = ler(arq);

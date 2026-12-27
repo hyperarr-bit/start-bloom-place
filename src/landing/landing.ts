@@ -124,7 +124,7 @@ const agora = () => Math.round(performance.now());
 type Janela = Window & {
   __landingCliqueLoja?: (e: MouseEvent) => void;
   __landingSimularJaTem?: boolean;
-  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_id?: string; preco_org_forcado?: boolean; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
+  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_id?: string; preco_org_forcado?: boolean; prazo?: string; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
   __eventosLanding?: Record<string, unknown>[];
   /** 02/11 (dev/testes): voltou() = "voltei do banco" (≥ 5 s fora) sem trocar de aba; vencer() = o QR vence em 1,5 s */
   __landingSimular?: { pagar: () => void; pagarU2027?: () => void; voltou?: () => void; vencer?: () => void };
@@ -202,29 +202,34 @@ const NATAL = ORG_STRIPE && document.documentElement.getAttribute("data-natal") 
  *  a página de sempre. A venda se separa pela ref ("vintesete-<uuid>"; no Ano Novo, "anonovo-<uuid>"). ANO_NOVO = ?ano-novo=1, a faixa do anúncio.
  *  Nos eventos, a pagina segue "organizar" nos dois preços (é a mesma página) e o preço vai em preco_org; no Ano Novo, pagina "anonovo". */
 const P27 = ORG_STRIPE && !NATAL && document.documentElement.getAttribute("data-p27") === "on";
+/** 26/12 (PRAZO no <head>): passou o último dia da oferta de 27,90 → html[data-p34="on"], R$ 34,90 pra todo mundo, na linha "org34" do servidor,
+ *  com a ref "trintaquatro-<uuid>". A página é a de sempre, só o preço muda (o HTML diz 27,90: a troca do texto é a de baixo). */
+const P34 = ORG_STRIPE && !NATAL && !P27 && document.documentElement.getAttribute("data-p34") === "on";
 const ANO_NOVO = P27 && document.documentElement.getAttribute("data-ano-novo") === "on";
 /** o /organizar que cobra R$ 27,90 (o Natal, o preço novo e o Ano Novo) */
 const A_27 = NATAL || P27;
-const PRECO_ORG_CENTAVOS = A_27 ? 2790 : 1990;
+const PRECO_ORG_CENTAVOS = P34 ? 3490 : A_27 ? 2790 : 1990;
 /** a linha da tabela de ofertas do servidor (supabase/functions/_shared/stripe-ofertas.ts) que cobra este pedido */
-const PAGINA_ORG: "organizar" | "p2027" = A_27 ? "p2027" : "organizar";
+type PaginaOrg = "organizar" | "p2027" | "org34";
+const PAGINA_ORG: PaginaOrg = P34 ? "org34" : A_27 ? "p2027" : "organizar";
 /** o prefixo das chaves do pedido NA ABA (sessionStorage <prefixo>-stripe-ref / -pi) */
-const PREFIXO_ORG = NATAL ? "natal" : ANO_NOVO ? "anonovo" : P27 ? "vintesete" : "organizar";
+const PREFIXO_ORG = NATAL ? "natal" : ANO_NOVO ? "anonovo" : P27 ? "vintesete" : P34 ? "trintaquatro" : "organizar";
 /** 22/12: o preço do /organizar nos eventos (só existe do dia da troca em diante; antes dele nenhum campo novo): o que a visita viu, se ela está
  *  na conta do termômetro (o sorteio por aparelho valeu) e se foi a prévia forçada do dono (?preco27=) */
-const PRECO_ORG_EVENTO = ORG_STRIPE && !NATAL && (w.__landing?.preco_org === "2790" || w.__landing?.preco_org === "1990")
-  ? { preco_org: PRECO_ORG_CENTAVOS, preco_org_termometro: w.__landing?.preco_org_termometro === true, preco_org_forcado: w.__landing?.preco_org_forcado === true } : {};
+const PRECO_ORG_EVENTO = ORG_STRIPE && !NATAL && ["1990", "2790", "3490"].includes(String(w.__landing?.preco_org))
+  ? { preco_org: PRECO_ORG_CENTAVOS, preco_org_termometro: w.__landing?.preco_org_termometro === true, preco_org_forcado: w.__landing?.preco_org_forcado === true, ...(w.__landing?.prazo ? { prazo: String(w.__landing.prazo) } : {}) } : {};
 if (document.documentElement.getAttribute("data-natal") === "on") {
   // a data do fim da promoção (NATAL_ATE do <head>) nas 3 linhas de Natal; o HTML já vem com a de hoje (25/12) se isto falhar
   try { const ate = String((window as unknown as { __natalAte?: unknown }).__natalAte ?? ""); if (/^\d{2}\/\d{2}$/.test(ate)) document.querySelectorAll("[data-natal-ate]").forEach((el) => { el.textContent = ate; }); } catch { /* noop */ }
 }
 if (ORG_STRIPE && !A_27) {
   VALOR_OFERTA.LN_sempre279 = PRECO_ORG_CENTAVOS / 100;
+  const precoNoTexto = P34 ? "34,90" : "19,90";
   try {
     const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = andar.nextNode(); n; n = andar.nextNode()) if (n.nodeValue && n.nodeValue.includes("27,90")) n.nodeValue = n.nodeValue.replace(/27,90/g, "19,90");
+    for (let n = andar.nextNode(); n; n = andar.nextNode()) if (n.nodeValue && n.nodeValue.includes("27,90")) n.nodeValue = n.nodeValue.replace(/27,90/g, precoNoTexto);
     const desc = document.querySelector('meta[name="description"]');
-    if (desc) desc.setAttribute("content", String(desc.getAttribute("content") ?? "").replace(/27,90/g, "19,90"));
+    if (desc) desc.setAttribute("content", String(desc.getAttribute("content") ?? "").replace(/27,90/g, precoNoTexto));
   } catch { /* noop */ }
 }
 const ST_PRECO = Number(w.__landing?.stripe_preco_centavos) > 0 ? Number(w.__landing?.stripe_preco_centavos) : 6790;
@@ -2604,13 +2609,21 @@ const eventoOrganizar: typeof evento = (nome, dados) => {
 /** 22/12 (revisor): o pedido que o checkout desta página abre — o preço, a linha do servidor e o prefixo das chaves na aba. É sempre o da
  *  página, menos na volta do banco (3DS) que atravessou uma troca de preço (saiu às 23h58 a 19,90, voltou às 00h01 numa página de 27,90):
  *  aí vale o pedido da SAÍDA, senão o cartão aprovado virava "Pagamento recebido?" e o recusado ficava preso no erro. */
-const pedidoOrg: { prefixo: string; pagina: "organizar" | "p2027"; centavos: number } = { prefixo: PREFIXO_ORG, pagina: PAGINA_ORG, centavos: PRECO_ORG_CENTAVOS };
+const pedidoOrg: { prefixo: string; pagina: PaginaOrg; centavos: number } = { prefixo: PREFIXO_ORG, pagina: PAGINA_ORG, centavos: PRECO_ORG_CENTAVOS };
+/** 26/12 (revisor): na página de 34,90, o Pix de 27,90 gerado antes da meia-noite ainda vale: enquanto ele viver, o pedido desta visita é ELE (faixa
+ *  "Seu Pix de R$ 27,90 está esperando" e o mesmo QR). Vencido, pago ou com outro e-mail: volta o pedido da página, a 34,90. */
+const pedidoDaPagina = (): void => { Object.assign(pedidoOrg, { prefixo: PREFIXO_ORG, pagina: PAGINA_ORG, centavos: PRECO_ORG_CENTAVOS }); };
+const pixDaOferta = (ped: { ref: string; pagina?: string }): boolean => P34 && ped.pagina === "p2027";
+function pedidoDoPixDaOferta(ref: string): void {
+  const prefixo = ["natal", "anonovo", "vintesete"].find((x) => ref.startsWith(`${x}-`)) ?? "vintesete";
+  Object.assign(pedidoOrg, { prefixo, pagina: "p2027", centavos: 2790 });
+}
 function pedidoDaVoltaDoBanco(pi: string): void {
-  for (const prefixo of ["organizar", "natal", "vintesete", "anonovo"]) {
+  for (const prefixo of ["organizar", "natal", "vintesete", "anonovo", "trintaquatro"]) {
     let guardado: unknown = null;
     try { guardado = (JSON.parse(sessionStorage.getItem(`${prefixo}-stripe-pi`) || "null") as { pi?: unknown } | null)?.pi; } catch { /* sem storage: fica o da página */ }
     if (guardado !== pi) continue;
-    Object.assign(pedidoOrg, prefixo === "organizar" ? { prefixo, pagina: "organizar", centavos: 1990 } : { prefixo, pagina: "p2027", centavos: 2790 });
+    Object.assign(pedidoOrg, prefixo === "organizar" ? { prefixo, pagina: "organizar", centavos: 1990 } : prefixo === "trintaquatro" ? { prefixo, pagina: "org34", centavos: 3490 } : { prefixo, pagina: "p2027", centavos: 2790 });
     return;
   }
 }
@@ -2618,11 +2631,11 @@ function pedidoDaVoltaDoBanco(pi: string): void {
  *  o Pix "copiar primeiro" no Android e a medição da carteira (Apple/Google Pay — só mede, nada aparece). Sem presente, sem indique. */
 const opcoesOrganizar = () => ({
   pk: String(w.__landing?.stripe_pk ?? ""), precoCentavos: pedidoOrg.centavos, pagina: pedidoOrg.pagina, storagePrefix: pedidoOrg.prefixo, parcelasMax: 1, pedeCpf: false,
-  ...(pedidoOrg.pagina === "p2027" ? { prefixoRef: pedidoOrg.prefixo } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); 22/12: "vintesete-" e "anonovo-"; a 19,90, a ref de sempre
+  ...(pedidoOrg.pagina !== "organizar" ? { prefixoRef: pedidoOrg.prefixo } : {}), // 14/12: a ref do Natal nasce "natal-<uuid>" (a marca no servidor); 22/12: "vintesete-" e "anonovo-"; a 19,90, a ref de sempre
   pixCopiaPrimeiro: true, medirCarteira: true, producao: PRODUCAO, posApp: true, // 22/11 (dono): pós-compra = só o caminho pro app
   evento: eventoOrganizar, pixel, atrib: { ...atrib }, sessao, aparelho, urlChegada: URL_DE_CHEGADA, fbclid: BUSCA.get("fbclid"),
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
-  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(pedidoOrg.pagina === "p2027" ? { ...p, pagina: pedidoOrg.pagina } : p), // 14/12: o de 27,90 leva a página
+  aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(pedidoOrg.pagina !== "organizar" ? { ...p, pagina: pedidoOrg.pagina } : p), // 14/12: o de 27,90 leva a página (26/12: e o de 34,90)
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
  *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na
@@ -2640,8 +2653,8 @@ function abrirStripeOrganizar(email: string | null): void {
   pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
   void carregarStripeCheckout().then((m) => {
-    if (guardado && trocouEmail) { m.esquecerPedidoNaAba(PREFIXO_ORG, guardado.ref); evento("landing_stripe_volta_email_trocado", {}); }
-    else if (guardado) m.semearPedidoNaAba(PREFIXO_ORG, guardado);
+    if (guardado && trocouEmail) { m.esquecerPedidoNaAba(pedidoOrg.prefixo, guardado.ref); pedidoDaPagina(); evento("landing_stripe_volta_email_trocado", {}); }
+    else if (guardado) m.semearPedidoNaAba(pedidoOrg.prefixo, guardado);
     return m.abrirCheckout(email ? { ...opcoesOrganizar(), emailInicial: email } : opcoesOrganizar());
   })
     .catch(() => { evento("landing_erro", { onde: "chunk_stripe_organizar" }); erroChunkOrg = true; erroPix = ERRO_CHUNK_ORG; render(); });
@@ -3102,7 +3115,7 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
       return;
     }
   } else if (primeira) {
-    let mesmaAba = false; try { mesmaAba = sessionStorage.getItem(`${PREFIXO_ORG}-stripe-ref`) === v.ped.ref; } catch { /* sem storage */ }
+    let mesmaAba = false; try { mesmaAba = sessionStorage.getItem(`${pedidoOrg.prefixo}-stripe-ref`) === v.ped.ref; } catch { /* sem storage */ }
     evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, min_desde_pix: Math.max(0, Math.round((Date.now() - v.ped.em) / 60e3)), mesma_aba: mesmaAba, tem_email: !!v.ped.email });
   } else if (e === "pago" || e === "vencido") evento("landing_stripe_volta", { estado: e, pi: v.ped.pi, depois_de_esperar: true });
   if (e === "pago") {
@@ -3114,13 +3127,14 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
   } else if (e === "vencido") {
     pararVoltaPix();
     esquecerPixStripe();
+    if (pedidoOrg.pagina !== PAGINA_ORG) { mod?.esquecerPedidoNaAba(pedidoOrg.prefixo, v.ped.ref); pedidoDaPagina(); } // o Pix da oferta venceu: o próximo pedido nasce novo, no preço da página
     document.getElementById("pc-faixa-pix")?.remove();
   } else if (e === "esperando" && primeira && mod) {
-    mod.semearPedidoNaAba(PREFIXO_ORG, v.ped); // o "Pagar" do cartão também cai neste Pix
+    mod.semearPedidoNaAba(pedidoOrg.prefixo, v.ped); // o "Pagar" do cartão também cai neste Pix
     const ped = v.ped;
     void import("./pos-compra-app").then((pc) => {
       if (voltaPix !== v || jaTem || estado.fase !== "oferta") return;
-      pc.faixaPixEsperando({ preco: reais(PRECO_ORG_CENTAVOS / 100), aoTocar: () => {
+      pc.faixaPixEsperando({ preco: reais(pedidoOrg.centavos / 100), aoTocar: () => {
         evento("landing_cta", { onde: "ver_meu_pix" });
         const noCampo = (document.getElementById("lp-email-antes") as HTMLInputElement | null)?.value.trim().toLowerCase() ?? "";
         abrirStripeOrganizar(EMAIL_OK.test(noCampo) ? noCampo : ped.email);
@@ -3138,7 +3152,8 @@ if (ORG_STRIPE && estado.fase === "oferta" && !jaTem && !jaTemDoLink && !u27Reto
   if (ped && !compraNaAba) {
     const campo = document.getElementById("lp-email-antes") as HTMLInputElement | null;
     if (campo && !campo.value && ped.email) campo.value = ped.email;
-    voltaPix = { ped, ate: ped.em + 35 * 60e3, timer: null, conferindo: false, ...((ped.pagina ?? "organizar") !== PAGINA_ORG ? { outroPreco: true } : {}) };
+    if (pixDaOferta(ped)) pedidoDoPixDaOferta(ped.ref);
+    voltaPix = { ped, ate: ped.em + 35 * 60e3, timer: null, conferindo: false, ...((ped.pagina ?? "organizar") !== pedidoOrg.pagina ? { outroPreco: true } : {}) };
     void conferirVoltaPix(true);
   }
 }

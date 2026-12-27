@@ -590,8 +590,44 @@ describe('LP 27,90 — catalog and signed webhook',()=>{
 });
 it('lp27 uses a dedicated creator without monthly subscription actions',()=>{
  const endpoint=readFileSync(resolve(__dirname,'../../supabase/functions/stripe-lp27-criar/index.ts'),'utf8');
- expect(endpoint).toContain('p.pagina !== "lp27" && p.pagina !== "tudo" && p.pagina !== "dia" && p.pagina !== "p2027"');expect(endpoint).not.toMatch(/assinarAppWeb|subscriptions|stripe-app-web/);
- const client=readFileSync(resolve(__dirname,'../landing/stripe-checkout.ts'),'utf8');expect(client).toContain('c.pagina === "lp27" || c.pagina === "tudo" || c.pagina === "dia" || c.pagina === "p2027" ? "stripe-lp27-criar" : "stripe-criar"');
+ expect(endpoint).toContain('p.pagina !== "lp27" && p.pagina !== "tudo" && p.pagina !== "dia" && p.pagina !== "p2027" && p.pagina !== "org34"');expect(endpoint).not.toMatch(/assinarAppWeb|subscriptions|stripe-app-web/);
+ const client=readFileSync(resolve(__dirname,'../landing/stripe-checkout.ts'),'utf8');expect(client).toContain('c.pagina === "lp27" || c.pagina === "tudo" || c.pagina === "dia" || c.pagina === "p2027" || c.pagina === "org34" ? "stripe-lp27-criar" : "stripe-criar"');
+});
+
+/* ───────── 26/12: o /organizar a R$ 34,90 (PRAZO) — linha própria "org34" ───────── */
+describe("26/12 /organizar a 34,90: linha própria 'org34' (stripe-lp27-criar)", () => {
+  const REF = "trintaquatro-0f8a5c2e-2027-4222-8333-944455556666";
+  it("o pedido e o criar: 3490 fixo no servidor (o valor do navegador não vale), chave org34-<ref>, devolve valor e página pra página conferir", async () => {
+    const p = validarPedidoStripe({ ref: REF, pagina: "org34", amount: 100, preco_centavos: 1, atrib: { indicador: "ANA7K2", utm_campaign: "x" } })!;
+    expect(p).toMatchObject({ pagina: "org34", atrib: { utm_campaign: "x" } });
+    expect(validarPedidoStripe({ ref: REF, pagina: "org34", braco_preco: "2790" })).toBeNull();
+    expect(paramsCriar(REF, OFERTAS_STRIPE.org34)).toEqual(expect.arrayContaining([["amount", "3490"], ["metadata[pagina]", "org34"], ["payment_method_types[]", "pix"], ["payment_method_types[]", "card"]]));
+    const m = montar(); const s = stripeFalsa();
+    const r = await criarOuReaproveitar({ admin: m.admin as never, stripe: s.f, log: () => {} }, p, metadataDoPedido(p, { userId: null, ip: null, ua: null, agoraIso: "x" }), { userId: null, ip: null });
+    expect(r.corpo).toMatchObject({ ok: true, amount: 3490, currency: "brl", pagina: "org34" });
+    expect(s.ctl.idems[0]).toBe(`org34-${REF}`);
+    // um pedido de 27,90 nunca é reaproveitado pra cobrar 34,90, nem o contrário
+    const outra = validarPedidoStripe({ ref: REF, pagina: "p2027", pi: String(r.corpo.pi) })!;
+    expect((await criarOuReaproveitar({ admin: m.admin as never, stripe: s.f, log: () => {} }, outra, {}, { userId: null, ip: null })).status).toBe(404);
+  });
+  it("o webhook: 3490 em 'org34' libera o vitalício 1×, com o mesmo e-mail da venda de 27,90, o Purchase de 34,90 e o stripe_venda; outro valor nela é ignorado; o Pix de 2790 da 'p2027' pago depois da virada segue liberando", async () => {
+    const base = pi({ amount: 3490, amount_received: 3490 });
+    const com = (pagina: string, valor: number) => evento("payment_intent.succeeded", { ...base, amount: valor, amount_received: valor, metadata: { ...base.metadata, user_id: "u_anon", pagina, url: undefined } });
+    const novo = () => { const m = montar(); m.db.users.set("u_anon", { id: "u_anon", email: null }); return m; };
+    const m = novo();
+    expect((await mandar(m, com("org34", 3490))).corpo).toMatchObject({ liberado: true });
+    await mandar(m, com("org34", 3490));
+    expect(m.db.subscriptions).toHaveLength(1);
+    expect(m.db.subscriptions[0]).toMatchObject({ plan: "lifetime", billing_period: "lifetime", amount_cents: 3490, payment_method: "stripe" });
+    const ev = (m.saida.capi[0].data as Linha[])[0];
+    expect(ev.custom_data).toMatchObject({ value: 34.9, currency: "BRL", content_name: "CORE vitalício (organizar 34,90)" });
+    expect(ev.event_source_url).toBe("https://www.coreaplicativo.com.br/organizar");
+    expect(m.db.analytics_events.find((e) => e.event_name === "stripe_venda")?.event_data).toMatchObject({ pagina: "org34", valor_cents: 3490, plano: "vitalicio" });
+    const m27 = novo();
+    expect((await mandar(m27, com("p2027", 2790))).corpo).toMatchObject({ liberado: true });
+    expect(m.saida.emails.map((e) => e.html)).toEqual(m27.saida.emails.map((e) => e.html));
+    for (const valor of [1990, 2790, 6790]) { const x = novo(); expect((await mandar(x, com("org34", valor))).corpo).toMatchObject({ ignorado: "valor" }); expect(x.db.subscriptions).toHaveLength(0); }
+  });
 });
 
 /* ───────── 23/11: a /2027 (página do carrossel 2027) — linha própria "p2027" ───────── */

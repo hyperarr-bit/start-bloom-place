@@ -134,7 +134,8 @@ describe("as rotas e o HTML", () => {
       // escondidas na /escolha: a dela aparece no mesmo lugar de antes. Toda outra peça continua com 1 alvo só.
       // 14/12: + a faixa do Natal (data-so-natal, entre as duas; escondida fora do /organizar?natal=1 — o <head> do Natal só roda no /organizar)
       // 22/12: + a do Ano Novo (data-so-ano-novo, depois da do Natal; escondida fora do /organizar?ano-novo=1, a partir de 26/12)
-      if (sel === '.lp-promo[data-so-lp="atual"]') { expect([...alvos].map((a) => ["data-so-bf", "data-so-natal", "data-so-ano-novo", "data-nao-bf"].filter((x) => a.hasAttribute(x)))).toEqual([["data-so-bf"], ["data-so-natal"], ["data-so-ano-novo"], ["data-nao-bf"]]); }
+      // 26/12: + as duas do PRAZO (a data e o último dia), só no /organizar
+      if (sel === '.lp-promo[data-so-lp="atual"]') { expect([...alvos].map((a) => ["data-so-bf", "data-so-natal", "data-so-ano-novo", "data-so-prazo", "data-so-ultimo", "data-nao-bf"].filter((x) => a.hasAttribute(x)))).toEqual([["data-so-bf"], ["data-so-natal"], ["data-so-ano-novo"], ["data-so-prazo"], ["data-so-ultimo"], ["data-nao-bf"]]); }
       else expect(alvos).toHaveLength(1);
       alvos[0].after(p.cloneNode(true)); // na ordem: uma peça pode ir depois da anterior
     }

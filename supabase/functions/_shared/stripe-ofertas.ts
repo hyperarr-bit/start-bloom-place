@@ -76,6 +76,13 @@ export const OFERTAS_STRIPE: Record<string, OfertaStripe> = {
     pagina: "p2027", centavos: 2790, idem: "p2027", descricao: "CORE vitalicio", parcelasMax: 1, offer: "ST_p2027",
     contentName: "CORE vitalício (/2027)", urlPadrao: "https://www.coreaplicativo.com.br/2027",
   },
+  /** 26/12 (PRAZO, chave do <head> do landing.html): o /organizar a R$ 34,90, do dia seguinte ao último dia da oferta de 27,90 em diante. Linha
+   *  PRÓPRIA: a "p2027" (2790) fica como está, senão o Pix de 27,90 gerado às 23h50 do último dia e pago depois da meia-noite não liberava.
+   *  Não confundir com o mensal de R$ 34,90 (MENSAL_APP_WEB): aqui é pagamento único. Pela stripe-lp27-criar, como a "p2027". */
+  org34: {
+    pagina: "org34", centavos: 3490, idem: "org34", descricao: "CORE vitalicio", parcelasMax: 1, offer: "ST_org34",
+    contentName: "CORE vitalício (organizar 34,90)", urlPadrao: "https://www.coreaplicativo.com.br/organizar",
+  },
   app_web: {
     pagina: "app_web", centavos: 9790, idem: "appweb", descricao: "CORE vitalicio", parcelasMax: 3, offer: "ST_app_web",
     contentName: "CORE vitalício (funil app web)", urlPadrao: "https://www.coreaplicativo.com.br/funil-app",

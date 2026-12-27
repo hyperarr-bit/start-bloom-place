@@ -9,9 +9,17 @@ export const RE_PRECO27_BLOCO = /\n {4}<script>\n {6}\/\/ 22\/12 \(dono: "Fechou
 export const ANO_NOVO_FAIXA = '      <div class="lp-promo" role="note" data-so-lp="atual" data-so-ano-novo><span class="lp-natal-1">OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>\n';
 export const ANO_NOVO_SELO = '<span data-so-lp="atual" data-so-ano-novo>Oferta de Ano Novo ✨</span>';
 export const ANO_NOVO_ANCORA = '              <p class="lp-ancora" data-so-lp="atual" data-so-ano-novo><s>De R$ 97,90 por ano</s> Agora</p>\n';
+/** 26/12, PRAZO (a oferta com último dia): as faixas, os selos e as linhas do cartão com a data e do último dia, o <script> que escreve a data (logo
+ *  depois das faixas e logo depois do cartão) e o que troca o preço sem esperar o landing.js. O resto do PRAZO mora no <script> e no <style> de cima. */
+export const PRAZO_FAIXAS = '      <div class="lp-promo" role="note" data-so-lp="atual" data-so-prazo><span class="lp-natal-1">OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-prazo-ate>o último dia</b></span></div>\n      <div class="lp-promo" role="note" data-so-lp="atual" data-so-ultimo><span class="lp-natal-1">ÚLTIMO <i>DIA</i> ⏰</span><span class="lp-natal-2">De <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até meia-noite</span></div>\n      <script>try { if (window.__prazoAte) document.querySelectorAll("[data-prazo-ate]").forEach(function (e) { e.textContent = window.__prazoAte; }); } catch (e) {}</script>\n';
+export const PRAZO_SELO = '<span data-so-lp="atual" data-so-prazo>Ano Novo ✨ · até <span data-prazo-ate>o último dia</span></span><span data-so-lp="atual" data-so-ultimo>Último dia ⏰</span>';
+export const PRAZO_ANCORA = '              <p class="lp-ancora" data-so-lp="atual" data-so-prazo><s>De R$ 97,90 por ano</s> Só até <span data-prazo-ate>o último dia</span></p>\n              <p class="lp-ancora" data-so-lp="atual" data-so-ultimo><s>De R$ 97,90 por ano</s> Só até meia-noite</p>\n              <script>try { if (window.__prazoAte) document.querySelectorAll("[data-prazo-ate]").forEach(function (e) { e.textContent = window.__prazoAte; }); } catch (e) {}</script>\n';
+export const RE_PRAZO_TROCA = /\n {4}<script>if \(document\.documentElement\.getAttribute\("data-p34"\) === "on"\) \{[^\n]*<\/script>/;
 /** o HTML sem nada da troca (cada trecho tem que existir 1 vez — senão devolve o HTML intacto e o teste de igualdade falha) */
 export function semPreco27(html: string): string {
   const uma = (s: string, t: string) => s.split(t).length === 2;
   if (!RE_PRECO27_BLOCO.test(html) || !uma(html, ANO_NOVO_FAIXA) || !uma(html, ANO_NOVO_SELO) || !uma(html, ANO_NOVO_ANCORA)) return html;
-  return html.replace(RE_PRECO27_BLOCO, "").replace(ANO_NOVO_FAIXA, "").replace(ANO_NOVO_SELO, "").replace(ANO_NOVO_ANCORA, "");
+  if (!RE_PRAZO_TROCA.test(html) || !uma(html, PRAZO_FAIXAS) || !uma(html, PRAZO_SELO) || !uma(html, PRAZO_ANCORA)) return html;
+  return html.replace(RE_PRECO27_BLOCO, "").replace(ANO_NOVO_FAIXA, "").replace(ANO_NOVO_SELO, "").replace(ANO_NOVO_ANCORA, "")
+    .replace(RE_PRAZO_TROCA, "").replace(PRAZO_FAIXAS, "").replace(PRAZO_SELO, "").replace(PRAZO_ANCORA, "");
 }

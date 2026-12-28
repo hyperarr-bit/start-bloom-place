@@ -1408,15 +1408,32 @@
       // Sem o parâmetro, ou depois de NATAL_ATE (inclusive, horário de Brasília): a página de hoje, IDÊNTICA (R$ 19,90).
       // Fica na aba (sessionStorage) pra voltar do banco com o mesmo preço. Rollback: NATAL = "off". Mudar o prazo: NATAL_ATE ("AAAA-MM-DD").
       // 26/12: os anúncios de Natal que não citam data seguem até 31/12, e a página do link deles também: a faixa, o selo e a âncora sem prazo nenhum.
+      // 28/12, NATAL_DATA_DE_10: de cada 10 aparelhos que chegam por este link, quantos veem a faixa de Ano Novo com o último dia (a mesma do
+      // link de Ano Novo, no <script> de baixo) no lugar da de Natal. Mesmo preço e mesma linha do servidor: só a faixa, o selo e a âncora mudam.
+      // Fixo por aparelho; todo evento leva braco_natal = "data" | "natal". 0 = todo mundo com a de Natal, sem o campo (a página de antes);
+      // 10 = todo mundo com a data. Sem o id do aparelho: a de Natal, fora da conta. Só com o preço e o prazo do <script> de baixo ligados.
       (function () {
         var NATAL = "on";
         var NATAL_ATE = "2026-12-31";
+        var NATAL_DATA_DE_10 = 5;
         if (NATAL !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3 (sem horário de verão desde 2019)
         if (!/^\d{4}-\d{2}-\d{2}$/.test(NATAL_ATE) || hoje > NATAL_ATE) return;
         var natal = false;
         try { natal = new URLSearchParams(location.search).get("natal") === "1"; if (natal) sessionStorage.setItem("lp-natal", "1"); else natal = sessionStorage.getItem("lp-natal") === "1"; } catch (e) {}
         if (!natal) return;
+        if (NATAL_DATA_DE_10 > 0 && hoje >= "2026-12-27") { // celular com o relógio atrasado: a de Natal (o <script> de baixo ainda não teria a data)
+          var ok = /^[A-Za-z0-9-]{8,64}$/, id = null;
+          try { id = localStorage.getItem("landing-device-id"); } catch (e1) {}
+          if (!ok.test(id || "")) { try { var m = /(?:^|;\s*)landing_device_id=([^;]+)/.exec(document.cookie || ""); id = m ? decodeURIComponent(m[1]) : null; } catch (e2) { id = null; } }
+          if (ok.test(id || "")) {
+            for (var h = 5381, s = "nat:" + id, k = 0; k < s.length; k++) h = ((h * 33) ^ s.charCodeAt(k)) >>> 0; // a mesma conta dos outros sorteios
+            var L = (window.__landing = window.__landing || {});
+            L.preco_org_id = id; // o Instagram pode apagar o guardado antes de o landing.js rodar: ele regrava ESTE id
+            L.braco_natal = Math.floor((h * 10) / 4294967296) < NATAL_DATA_DE_10 ? "data" : "natal";
+            if (L.braco_natal === "data") return; // o <script> de baixo trata esta visita como a do link de Ano Novo
+          }
+        }
         document.documentElement.setAttribute("data-natal", "on");
         document.documentElement.removeAttribute("data-bf"); // um ?bf=1 velho nesta aba: o Natal manda (a faixa da Black dizia 19,90)
         window.__natalAte = NATAL_ATE.slice(8, 10) + "/" + NATAL_ATE.slice(5, 7);
@@ -1500,6 +1517,7 @@
         if (f !== "27" && !(f === "19" && termometro)) f = null;
         if (!noAr && !f && !prazo && hoje < ANO_NOVO_DE) return;
         try { ano = !!q && q.get("ano-novo") === "1"; if (ano) sessionStorage.setItem("lp-ano-novo", "1"); else ano = sessionStorage.getItem("lp-ano-novo") === "1"; } catch (e2) {}
+        if ((window.__landing || {}).braco_natal === "data") ano = true; // o link de Natal, na metade que vê a data
         if (hoje > ANO_NOVO_ATE) ano = false;
         if (!noAr && !f && !ano && !prazo) return; // antes da troca, sem o link de Ano Novo: a página de hoje
         var natal = false;

@@ -4,7 +4,7 @@
 import { CATALOGO, CONTORNO } from './catalogo.js';
 
 export const CONTRATO = 1;
-export const VERSAO = 1;
+export const VERSAO = 2; // 28/12: quem usou pouco também ganha telas no meio
 const FIO = '#D42A80',
   TINTA = '#2A282E';
 let BASE = './objetos/',
@@ -1137,8 +1137,8 @@ const jeitoDe = (c, m) => (typeof c.jeito === 'function' ? c.jeito(m) : c.jeito)
 const grandesDe = (c, m) => (typeof c.grande === 'function' ? c.grande(m) : c.grande ? [c.grande] : []);
 /** quantos objetos caem na tela da campeã: 1 por gasto, mais o grande de trás, que não conta */
 const quedasDe = (m) => {
-  const c = CATEGORIAS[m.campea.categoria],
-    s = Math.min(MAXIMO, m.campea.vezes);
+  const c = CATEGORIAS[campeaDe(m).categoria],
+    s = Math.min(MAXIMO, campeaDe(m).vezes);
   return jeitoDe(c, m) === 'redor' ? s + grandesDe(c, m).length : s;
 };
 
@@ -1227,30 +1227,35 @@ function linhaDe(ctx, M, texto, y, t, cor = TINTA, forca = 1) {
   });
 }
 
+// ---- quem usou pouco: as mesmas telas, com 1 registro já valendo. A frase é a piada; a linha é o fato, do tamanho que ele tem
+const minimo = (m, n) => (m.poucoUso ? 1 : n);
+/** a categoria que mais apareceu; no pouco uso a primeira da lista já serve (a linha só diz quantas vezes, nunca "a maior") */
+const campeaDe = (m) => m.campea || (m.poucoUso && m.categorias && m.categorias.find((c) => CATEGORIAS[c.categoria])) || null;
+
 // ---- a campeã do mês: a piada que cresce
 T.campea = {
   area: 'dinheiro',
-  n: (m) => (m.campea ? m.campea.vezes : 0),
-  parede: (m) => CATEGORIAS[m.campea.categoria].parede,
+  n: (m) => (campeaDe(m) ? campeaDe(m).vezes : 0),
+  parede: (m) => CATEGORIAS[campeaDe(m).categoria].parede,
   imagens: (m) => {
-    const c = CATEGORIAS[m.campea.categoria];
-    return [...itensDe(m.campea.categoria, m), c.topo, ...grandesDe(c, m), c.primeiro && CATALOGO[c.primeiro[0]] && c.primeiro[0]].filter(Boolean);
+    const c = CATEGORIAS[campeaDe(m).categoria];
+    return [...itensDe(campeaDe(m).categoria, m), c.topo, ...grandesDe(c, m), c.primeiro && CATALOGO[c.primeiro[0]] && c.primeiro[0]].filter(Boolean);
   },
   frases: (m) => {
-    const f = CATEGORIAS[m.campea.categoria].frases;
+    const f = CATEGORIAS[campeaDe(m).categoria].frases;
     return typeof f === 'function' ? f(m) : f;
   },
-  linha: (m, k) => CATEGORIAS[m.campea.categoria].linha(k == null ? m.campea.vezes : k, m.mes),
+  linha: (m, k) => CATEGORIAS[campeaDe(m).categoria].linha(k == null ? campeaDe(m).vezes : k, m.mes),
   dur: (m) => T.campea.batidas(m).slice(-1)[0] + 2.2,
   batidas: (m) => horas(quedasDe(m)),
   desenha(ctx, M, d, est, t) {
     const m = d.mes,
-      c = CATEGORIAS[m.campea.categoria],
-      n = m.campea.vezes,
+      c = CATEGORIAS[campeaDe(m).categoria],
+      n = campeaDe(m).vezes,
       s = Math.min(MAXIMO, n),
       jeito = jeitoDe(c, m),
       fundo = jeito === 'redor' ? grandesDe(c, m) : [];
-    let [itens, escala1] = comDesculpa(gira(itensDe(m.campea.categoria, m), s), c);
+    let [itens, escala1] = comDesculpa(gira(itensDe(campeaDe(m).categoria, m), s), c);
     if (c.topo && s > 1) itens[s - 1] = c.topo;
     const y = cabeca(ctx, M, d, 'campea', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k),
@@ -1258,7 +1263,7 @@ T.campea = {
     const alt = Math.min(z0.h * 0.62, 210 * M.k);
     const ps =
       jeito === 'redor'
-        ? redor(fundo, itensDe(m.campea.categoria, m), s, z0, c)
+        ? redor(fundo, itensDe(campeaDe(m).categoria, m), s, z0, c)
         : jeito === 'torre'
         ? torre(itens, Math.min(z0.w * 0.74, 250 * M.k), c.topo ? 0.6 : 0.7)
         : monte(itens, alt, c.sobe || 0.5, z0, escala1, c.aperto);
@@ -1373,7 +1378,7 @@ T.azul = {
 // ---- o cartão que dormiu
 T.semgastar = {
   area: 'dinheiro',
-  n: (m) => (m.semGastar && m.semGastar.dias.length >= 3 ? m.semGastar.dias.length : 0),
+  n: (m) => (m.semGastar && m.semGastar.dias.length >= minimo(m, 3) ? m.semGastar.dias.length : 0),
   parede: () => 'lilas',
   imagens: () => ['cartao_dormindo'],
   frases: () => ['Shhh. *Meu cartão dormiu.*', 'Meu cartão *tirou folga.*'],
@@ -1406,11 +1411,13 @@ T.semgastar = {
 };
 // ---- hábito: a planta que cresce
 const estagio = (n) => (n >= 20 ? 4 : n >= 12 ? 3 : n >= 6 ? 2 : 1);
+/** no pouco uso a tela de antes pode ser o broto: aqui ele já cresce um tanto, pra não ser a mesma imagem duas vezes */
+const estagioDe = (m) => Math.max(m.poucoUso ? 2 : 1, estagio(m.rotina.habitoCampeao.vezes));
 T.habito = {
   area: 'habitos',
-  n: (m) => (m.rotina && m.rotina.habitoCampeao && m.rotina.habitoCampeao.vezes >= 4 ? m.rotina.habitoCampeao.vezes : 0),
+  n: (m) => (m.rotina && m.rotina.habitoCampeao && m.rotina.habitoCampeao.vezes >= minimo(m, 4) ? m.rotina.habitoCampeao.vezes : 0),
   parede: () => 'rosa',
-  imagens: (m) => [1, 2, 3, 4].slice(0, estagio(m.rotina.habitoCampeao.vezes)).map((i) => 'planta' + i),
+  imagens: (m) => [1, 2, 3, 4].slice(0, estagioDe(m)).map((i) => 'planta' + i),
   // "Dessa vez eu não larguei" só com o hábito de pé boa parte do mês; com poucos dias, o broto fala por ele
   frases: (m) => {
     const n = m.rotina.habitoCampeao.vezes;
@@ -1423,10 +1430,10 @@ T.habito = {
     return est && est.esconderNome ? `${pl(n, 'dia', 'dias')} do meu hábito em ${m.mes}` : `${pl(n, 'dia', 'dias')} de ${minusc(nomeCurto(h.nome, 28))} em ${m.mes}`;
   },
   dur: () => 5,
-  batidas: (m) => [0.45, 1.15, 1.85, 2.55].slice(0, estagio(m.rotina.habitoCampeao.vezes)),
+  batidas: (m) => [0.45, 1.15, 1.85, 2.55].slice(0, estagioDe(m)),
   desenha(ctx, M, d, est, t) {
     const n = d.mes.rotina.habitoCampeao.vezes,
-      E = estagio(n),
+      E = estagioDe(d.mes),
       y = cabeca(ctx, M, d, 'habito', est, t),
       z0 = zonaDe(M, Y_LINHA(M, y) + 24 * M.k);
     madeira(ctx, M);
@@ -1480,7 +1487,7 @@ const pilhaSimples = (id, cfg) => {
 };
 pilhaSimples('treino', {
   area: 'treino',
-  n: (m) => (m.treino && m.treino.diasDeTreino >= 2 ? m.treino.diasDeTreino : 0),
+  n: (m) => (m.treino && m.treino.diasDeTreino >= minimo(m, 2) ? m.treino.diasDeTreino : 0),
   parede: 'manteiga',
   itens: ['halter_lilas', 'tenis', 'halter'], // um por dia: o par de halteres contava como dois
   frases: ['Sem vontade, *mas fui.*', 'Tá *pago.*'],
@@ -1492,7 +1499,7 @@ pilhaSimples('treino', {
 });
 pilhaSimples('skincare', {
   area: 'pele',
-  n: (m) => (m.skincare && m.skincare.dias.length >= 4 ? m.skincare.dias.length : 0),
+  n: (m) => (m.skincare && m.skincare.dias.length >= minimo(m, 4) ? m.skincare.dias.length : 0),
   parede: 'salvia',
   itens: existe(['creme', 'serum', 'locao', 'protetor']),
   primeiro: ['sabonete', 0.55],
@@ -1504,7 +1511,7 @@ pilhaSimples('skincare', {
 });
 pilhaSimples('guardei', {
   area: 'dinheiro',
-  n: (m) => (m.guardei && m.guardei.dias.length >= 2 ? m.guardei.dias.length : 0),
+  n: (m) => (m.guardei && m.guardei.dias.length >= minimo(m, 2) ? m.guardei.dias.length : 0),
   parede: 'manteiga',
   itens: ['moedas'],
   frases: ['Esse aqui *ninguém mexe.*', 'Escondi esse dinheiro *de mim.*'],
@@ -1515,7 +1522,7 @@ pilhaSimples('guardei', {
 });
 pilhaSimples('estudos', {
   area: 'estudos',
-  n: (m) => (m.estudos && m.estudos.dias.length >= 3 ? m.estudos.dias.length : 0),
+  n: (m) => (m.estudos && m.estudos.dias.length >= minimo(m, 3) ? m.estudos.dias.length : 0),
   parede: 'ceu',
   itens: ['caderno', 'capelo', 'livro_frente'],
   alt: 0.55,
@@ -1556,11 +1563,11 @@ const heroi = (id, cfg) => {
 const dias = (n) => pl(n, 'dia', 'dias');
 heroi('agua', {
   area: 'agua',
-  n: (m) => (m.agua && m.agua.diasNaMeta >= 3 ? m.agua.diasNaMeta : 0),
+  n: (m) => (m.agua && m.agua.diasNaMeta >= minimo(m, 3) ? m.agua.diasNaMeta : 0),
   parede: 'pessego',
   imagens: () => ['copo_peixe'],
   objeto: () => 'copo_peixe',
-  frases: () => ['Bebi tanta água que *virei peixe.*', 'Já bebi água, *tá?*'],
+  frases: (m) => (m.agua.diasNaMeta >= 3 ? ['Bebi tanta água que *virei peixe.*', 'Já bebi água, *tá?*'] : ['Já bebi água, *tá?*']),
   alt: 0.74,
   altMax: 240,
   linha: (m) => `${dias(m.agua.diasNaMeta)} batendo a meta de água em ${m.mes}`,
@@ -1568,7 +1575,7 @@ heroi('agua', {
 });
 heroi('sono', {
   area: 'sono',
-  n: (m) => (m.sono && m.sono.noitesNaMeta.length >= 3 ? m.sono.noitesNaMeta.length : 0),
+  n: (m) => (m.sono && m.sono.noitesNaMeta.length >= minimo(m, 3) ? m.sono.noitesNaMeta.length : 0),
   parede: 'noite',
   imagens: () => ['lua', 'estrela'],
   objeto: () => 'lua',
@@ -1611,7 +1618,7 @@ heroi('sono', {
 });
 heroi('ritual', {
   area: 'manha',
-  n: (m) => (m.ritual && m.ritual.manhas.length >= 3 ? m.ritual.manhas.length : 0),
+  n: (m) => (m.ritual && m.ritual.manhas.length >= minimo(m, 3) ? m.ritual.manhas.length : 0),
   parede: 'manteiga',
   imagens: () => ['caneca', 'sol'],
   objeto: () => 'caneca',
@@ -1630,7 +1637,7 @@ heroi('foco', {
   n: (m) => {
     // em dias: "6 horas de foco" num mês inteiro dá vergonha, "9 dias" não
     const ds = m.foco ? Object.values(m.foco.minutosPorDia).filter((v) => v > 0) : [];
-    return ds.length >= 3 && ds.reduce((a, b) => a + b, 0) >= 60 ? ds.length : 0;
+    return ds.length >= minimo(m, 3) && ds.reduce((a, b) => a + b, 0) >= minimo(m, 60) ? ds.length : 0;
   },
   parede: 'lilas',
   imagens: () => existe(['celular', 'recado']),
@@ -1660,7 +1667,7 @@ const doisBichos = (m) => bichosDe(m).length > 1,
   LARG_DOIS = prop('cachorro') + prop('gato') * 0.95;
 heroi('pet', {
   area: 'pet',
-  n: (m) => (m.pet && m.pet.dias.length >= 3 ? m.pet.dias.length : 0),
+  n: (m) => (m.pet && m.pet.dias.length >= minimo(m, 3) ? m.pet.dias.length : 0),
   parede: 'pessego',
   imagens: (m) => [...bichosDe(m), 'tigela'],
   objeto: (m) => bichosDe(m)[0] || 'tigela', // calopsita, peixe, coelho: só o pote
@@ -1683,7 +1690,7 @@ heroi('pet', {
 });
 heroi('momentos', {
   area: 'momentos',
-  n: (m) => (m.momentos && m.momentos.vezes >= 2 ? m.momentos.vezes : 0),
+  n: (m) => (m.momentos && m.momentos.vezes >= minimo(m, 2) ? m.momentos.vezes : 0),
   parede: 'rosa',
   imagens: () => ['canecas'],
   objeto: () => 'canecas',
@@ -1846,7 +1853,7 @@ heroi('broto', {
   frases: () => ['Comecei. *Isso já conta.*', 'Todo começo *é pequenininho.*'],
   alt: 0.62,
   altMax: 210,
-  linha: () => null,
+  linha: (m) => (m.dias && m.dias.length ? `primeira anotação de ${m.mes}: dia ${m.dias[0]}` : null),
 });
 heroi('voltei', {
   area: 'volta',
@@ -1958,7 +1965,7 @@ function miniatura(id, m) {
     case 'guardei':
       return so('moedas', 0.46);
     case 'habito': {
-      const e = estagio(m.rotina && m.rotina.habitoCampeao ? m.rotina.habitoCampeao.vezes : 1);
+      const e = m.rotina && m.rotina.habitoCampeao ? estagioDe(m) : 1;
       return so('planta' + e, [0, 0.62, 0.78, 0.92, 1.06][e]);
     }
     case 'treino':
@@ -2639,7 +2646,7 @@ export function candidatas(m) {
       .sort((a, b) => b.nota - a.nota)
   );
 }
-/** As telas do meio. Pouco uso: nenhuma (a prateleira já é a tela). Uma área só: 2, ou 3 se a terceira for forte. Mais áreas: até 4. */
+/** As telas do meio. Pouco uso: ver `meio`. Uma área só: 2, ou 3 se a terceira for forte. Mais áreas: até 4. */
 export function selecao(m) {
   if (m.poucoUso) return [];
   return guarda(m, 'selecao', () => {
@@ -2697,11 +2704,30 @@ export function objetosDoMes(m) {
     return r;
   });
 }
+/**
+ * O meio da retrospectiva. Quem usou pouco via só a abertura e o resumo (3 segundos): agora vê até 2 telas dela.
+ * Primeiro mês no CORE: "Comecei" e a área mais forte. Quem já vinha de antes não "começou": as 2 áreas mais fortes.
+ */
+const meio = (d) =>
+  guarda(d, 'meio', () => {
+    const m = d.mes;
+    if (!m.poucoUso) return selecao(m);
+    const comecou = !d.ano && !m.mesAnterior,
+      r = comecou && temArte('broto', m) ? ['broto'] : [],
+      areas = [];
+    candidatas(m).forEach((c) => {
+      if (r.length < 2 && !areas.includes(c.area)) {
+        r.push(c.id);
+        areas.push(c.area);
+      }
+    });
+    return r;
+  });
 const TROCA = { rosa: 'manteiga', manteiga: 'ceu', ceu: 'pessego', pessego: 'salvia', salvia: 'lilas', lilas: 'rosa' }; // duas telas seguidas nunca com a mesma parede
 const sequencia = (d) =>
   guarda(d, 'sequencia', () => {
     const m = d.mes;
-    return ['abertura', ...selecao(m), 'resumo', ...(d.ano && d.ano.meses.length > 1 ? ['ano'] : []), ...(m.mesIdx === 11 ? ['meu2027'] : [])]; // o mês, o ano, o que vem
+    return ['abertura', ...meio(d), 'resumo', ...(d.ano && d.ano.meses.length > 1 ? ['ano'] : []), ...(m.mesIdx === 11 ? ['meu2027'] : [])]; // o mês, o ano, o que vem
   });
 const paredes = (d) =>
   guarda(d, 'paredes', () => {
@@ -2717,11 +2743,13 @@ const paredes = (d) =>
   });
 
 // ---------------------------------------------------------------- o contrato
+/** no pouco uso uma pilha de 1 ou 2 cai num instante: a tela espera dar tempo de ler */
+const durDe = (m, id) => (m.poucoUso && PESO[id] ? Math.max(4.2, T[id].dur(m)) : T[id].dur(m));
 export function roteiro(d) {
   const ps = paredes(d);
   return sequencia(d).map((id) => ({
     id,
-    duracaoMs: Math.round(T[id].dur(d.mes) * 1000),
+    duracaoMs: Math.round(durDe(d.mes, id) * 1000),
     fundo: PAREDES[ps[id]][1],
     tom: escura(ps[id]) ? 'escuro' : 'claro',
     area: T[id].area || null,
@@ -2740,7 +2768,7 @@ export function textos(d, id, est) {
 }
 /** segundos: tudo caiu, dá pra cortar pro próximo trecho do filme */
 export function assentou(d, id) {
-  return Math.max(1.6, T[id].dur(d.mes) - 1.5);
+  return Math.max(1.6, durDe(d.mes, id) - 1.5);
 }
 /** ms em que cada objeto encosta na tábua (pra vibração) */
 export function batidas(d, id) {
@@ -2752,7 +2780,7 @@ export function batidas(d, id) {
 }
 /** as telas do filme do mês, em ordem */
 export function filme(d) {
-  return ['abertura', ...selecao(d.mes).slice(0, 3), 'resumo'];
+  return ['abertura', ...meio(d).slice(0, 3), 'resumo'];
 }
 /** os objetos que essas telas usam (nomes dos arquivos, sem ".webp") */
 export function imagens(ids, d) {

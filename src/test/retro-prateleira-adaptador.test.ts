@@ -890,7 +890,7 @@ describe("8. registro torto não derruba nem inventa", () => {
 describe("9. o motor de verdade lê tudo que sai daqui", () => {
   /** de onde tem que vir o número da linha pequena de cada tela */
   const NUMERO: Record<string, (m: MesDaPrateleira, d: DadosDaPrateleira) => number> = {
-    campea: (m) => m.campea!.vezes, contas: (m) => m.contas!.pagas, azul: (m) => m.financas!.mesesSeguidosNoAzul, semgastar: (m) => m.semGastar!.dias.length, guardei: (m) => m.guardei!.dias.length,
+    campea: (m) => (m.campea ?? m.categorias![0]).vezes, broto: (m) => m.dias[0], contas: (m) => m.contas!.pagas, azul: (m) => m.financas!.mesesSeguidosNoAzul, semgastar: (m) => m.semGastar!.dias.length, guardei: (m) => m.guardei!.dias.length,
     treino: (m) => m.treino!.diasDeTreino, habito: (m) => m.rotina!.habitoCampeao!.vezes, agua: (m) => m.agua!.diasNaMeta, foco: (m) => Object.values(m.foco!.minutosPorDia).filter((min) => min > 0).length,
     skincare: (m) => m.skincare!.dias.length, estudos: (m) => m.estudos!.dias.length, sono: (m) => m.sono!.noitesNaMeta.length, ritual: (m) => m.ritual!.manhas.length, pet: (m) => m.pet!.dias.length,
     momentos: (m) => m.momentos!.vezes, leitura: (m) => m.leitura!.livros.length, voltei: (m) => m.voltou!.dia, ano: (_m, d) => d.ano!.diasComRegistro,
@@ -923,6 +923,7 @@ describe("9. o motor de verdade lê tudo que sai daqui", () => {
       { "pet-list": CHEIA["pet-list"], ...Object.fromEntries(n.map((d) => [`pet-routine-${dez(d)}`, { p1: { food: true } }])) }, { "rel-moments": n.map((d) => ({ id: `m${d}`, person: "SEGREDO", date: dez(d), description: "SEGREDO" })) },
       { "lib-books": n.map((d) => ({ id: `b${d}`, title: `Livro ${d}`, status: "lido", endDate: dez(d) })) }, { "finance-expenses": gastos("delivery", 16) },
       { "saude-workout-log": n.map(dez), "finance-dueDays": CHEIA["finance-dueDays"], "finance-dueDays-mes": "2026-12" },
+      { "saude-workout-log": [dez(20)] }, // quem usou pouco: a tela do começo
     ];
     const telas = new Set(contas.flatMap((s) => leTudo(montar(s)!)));
     // sono e ritual podem ficar sem tela (o motor ainda não tem o objeto deles)

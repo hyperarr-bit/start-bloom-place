@@ -78,6 +78,7 @@ function silhueta(img, w, h) {
   }
   return { c: de, sobraX: m / L, sobraY: m / A };
 }
+const PACOTE = '/retro/objetos/';
 export function carregar(nome) {
   if (!CATALOGO[nome]) return Promise.resolve(null);
   if (IMG.has(nome)) return IMG.get(nome).pronto;
@@ -100,7 +101,13 @@ export function carregar(nome) {
       }
       ok(e);
     };
-    i.onerror = () => ok(null);
+    // a figura não veio do endereço configurado (rede caiu no meio): tenta a que vai no pacote do app
+    let reserva = BASE !== PACOTE;
+    i.onerror = () => {
+      if (!reserva) return ok(null);
+      reserva = false;
+      i.src = PACOTE + nome + '.webp';
+    };
     i.src = BASE + nome + '.webp';
   });
   IMG.set(nome, e);
@@ -2712,7 +2719,8 @@ const meio = (d) =>
   guarda(d, 'meio', () => {
     const m = d.mes;
     if (!m.poucoUso) return selecao(m);
-    const comecou = !d.ano && !m.mesAnterior,
+    const comecou = m.mesIdx === 11 && !d.ano && !m.mesAnterior, // só dezembro olha o ano inteiro; nos outros meses não dá pra saber se é o primeiro
+     
       r = comecou && temArte('broto', m) ? ['broto'] : [],
       areas = [];
     candidatas(m).forEach((c) => {

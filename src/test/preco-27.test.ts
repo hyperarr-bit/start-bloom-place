@@ -1073,6 +1073,29 @@ describe("29/12: a data fica até o último dia e o preço não sobe no dia segu
       expect(chegar("/organizar?prazo=auto", agora, ID_27, { "lp-prazo": "depois" }).attrs["data-p34"]).toBeUndefined();
     }
   });
+  it("a aba aberta desde antes da meia-noite: em 02/01 a faixa com data sai sozinha (pelo relógio ou ao voltar pra aba) e o preço fica", () => {
+    /** a página viva: o relógio anda, e a página ouve a volta pra aba */
+    const abrir = (url: string, em: string) => {
+      const relogio = { agora: Date.parse(em) }, attrs: Guarda = {}, faixa = { textContent: "" }, ouve: Record<string, () => void> = {}, tiques = new Set<() => void>();
+      const DateVivo = class extends Date { constructor(...a: unknown[]) { super(...(a as [])); } static now() { return relogio.agora; } };
+      const guarda = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+      const document = { cookie: "", documentElement: { getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; } }, getElementById: (id: string) => (id === "lp-promo-data" ? faixa : null), addEventListener: (n: string, f: () => void) => { ouve[n] = f; } };
+      const window = { __landing: { org_stripe: "on" } as Record<string, unknown>, addEventListener: (n: string, f: () => void) => { ouve[n] = f; } };
+      const u = new URL(url, "https://www.coreaplicativo.com.br");
+      new Function("location", "document", "window", "sessionStorage", "localStorage", "URLSearchParams", "Date", "setInterval", "clearInterval", NO_AR)({ pathname: u.pathname, search: u.search }, document, window, guarda, guarda, URLSearchParams, DateVivo, (f: () => void) => { tiques.add(f); return f; }, (f: () => void) => tiques.delete(f));
+      return { attrs, faixa, ouve, tiques, L: window.__landing, vai: (t: string) => { relogio.agora = Date.parse(t); } };
+    };
+    for (const url of ["/organizar", "/organizar?ano-novo=1"]) for (const [em, prazo] of [["2027-01-01T23:50:00-03:00", "ultimo"], ["2026-12-31T23:50:00-03:00", "antes"]]) for (const como of ["relogio", "visibilitychange", "pageshow"]) {
+      const p = abrir(url, em), acorda = () => (como === "relogio" ? [...p.tiques].forEach((f) => f()) : p.ouve[como]());
+      p.vai("2027-01-01T23:59:59-03:00"); acorda();
+      expect([p.attrs["data-prazo"], p.faixa.textContent, p.tiques.size], `${url} ${em} ${como}`).toEqual([prazo, "", 1]);
+      p.vai("2027-01-02T00:00:05-03:00"); acorda();
+      expect(p.attrs, `${url} ${em} ${como}`).toEqual(url.includes("ano-novo") ? { "data-p27": "on", "data-ano-novo": "on" } : { "data-p27": "on" });
+      expect([p.faixa.textContent, p.tiques.size, p.L.preco_org]).toEqual([", 02/01", 0, "2790"]);
+    }
+    expect(abrir("/organizar?prazo=ultimo", "2026-12-29T15:00:00-03:00").tiques.size).toBe(0); // a prévia não se mexe sozinha
+    expect(abrir("/organizar", "2027-01-02T00:00:05-03:00").tiques.size).toBe(0); // sem data na faixa, nada pra vigiar
+  });
 });
 
 /* ───────── 6. as outras páginas do vitalício ───────── */

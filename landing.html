@@ -1551,6 +1551,15 @@
           L.prazo = prazo;
           d.setAttribute("data-prazo", prazo);
           window.__prazoAte = PRAZO_ATE.slice(8, 10) + "/" + PRAZO_ATE.slice(5, 7);
+          if (!previa && PRAZO_SOBE !== "on" && window.addEventListener) { // a aba aberta desde antes da meia-noite: passou o último dia, a faixa com data sai sozinha
+            var tira = function () {
+              var h2 = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), e7;
+              if (h2 <= PRAZO_ATE) return;
+              clearInterval(vigia); d.removeAttribute("data-prazo");
+              if ((e7 = document.getElementById("lp-promo-data"))) e7.textContent = ", " + h2.slice(8) + "/" + h2.slice(5, 7);
+            }, vigia = setInterval(tira, 20000);
+            document.addEventListener("visibilitychange", tira); window.addEventListener("pageshow", tira);
+          }
         }
       })();
     </script>

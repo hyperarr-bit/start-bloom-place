@@ -1402,6 +1402,43 @@
       .lp-bf-2 b { color: #f6b8d6; font-weight: 800; }
     </style>
     <script>
+      // 29/12, TESTE_34: metade dos aparelhos que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) já vê a página do
+      // dia seguinte ao último da oferta: R$ 34,90, sem faixa de oferta, linha "org34" do servidor (o mesmo html[data-p34] do PRAZO). A outra metade
+      // segue com a página do link dela, decidida nos dois <script> de baixo. Só de TESTE_34_DE a TESTE_34_ATE, que acaba antes do último dia.
+      // Fixo por aparelho; a aba lembra que está no teste (a volta do banco pode vir sem o utm_content) e outro link de anúncio tira ela dele.
+      // Todo evento leva teste_34 = "34" | "27". Sem o id do aparelho, com a prévia do dono ou com a Stripe desligada: a página de sempre, sem o campo.
+      // Anúncio que diga preço ou data nunca entra na lista. Desligar: TESTE_34 = "off" (o Pix de 34,90 já gerado continua valendo).
+      (function () {
+        var TESTE_34 = "on";
+        var TESTE_34_DE = "2026-12-29";
+        var TESTE_34_ATE = "2026-12-31";
+        var TESTE_34_DE_10 = 5;
+        var ANUNCIOS = ("120251639547660041 120251045768220621 120252133177570041 120252133186850041 120252133184740041 120252133180200041 120251705679260041 " +
+          "120252133185070041 120251945336840041 120251945343750041 120251848279840041 120251747863910041 120251784891270041 120252133182670041").split(" ");
+        var L = window.__landing || {}, d = document.documentElement;
+        if (TESTE_34 !== "on" || L.org_stripe !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
+        if (hoje < TESTE_34_DE || hoje > TESTE_34_ATE) return;
+        try {
+          var q = new URLSearchParams(location.search), u = q.get("utm_content"), g = sessionStorage;
+          if (q.get("prazo") || q.get("preco27") || g.getItem("lp-prazo") || g.getItem("lp-preco27")) return; // a prévia do dono manda
+          if (u || q.get("ano-novo") === "1") { if (ANUNCIOS.indexOf(u) >= 0) g.setItem("lp-teste34", "1"); else g.removeItem("lp-teste34"); }
+          if (g.getItem("lp-teste34") !== "1") return;
+        } catch (e) { return; }
+        var ok = /^[A-Za-z0-9-]{8,64}$/, id = null;
+        try { id = localStorage.getItem("landing-device-id"); } catch (e1) {}
+        if (!ok.test(id || "")) { try { var m = /(?:^|;\s*)landing_device_id=([^;]+)/.exec(document.cookie || ""); id = m ? decodeURIComponent(m[1]) : null; } catch (e2) { id = null; } }
+        if (!ok.test(id || "")) return;
+        for (var h = 5381, s = "p34:" + id, k = 0; k < s.length; k++) h = ((h * 33) ^ s.charCodeAt(k)) >>> 0; // a mesma conta dos outros sorteios
+        L.preco_org_id = id; // o Instagram pode apagar o guardado antes de o landing.js rodar: ele regrava ESTE id
+        L.teste_34 = Math.floor((h * 10) / 4294967296) < TESTE_34_DE_10 ? "34" : "27";
+        if (L.teste_34 !== "34") return;
+        L.preco_org = "3490"; L.preco_org_termometro = false;
+        d.setAttribute("data-p34", "on"); // os dois <script> de baixo saem na hora quando veem isto
+        d.removeAttribute("data-bf"); // um ?bf=1 velho: a faixa da Black dizia 19,90
+      })();
+    </script>
+    <script>
       // 14/12 (dono, 19h50: "campanha de Natal, promoção limitada estilo Black, conta Street"): NATAL no /organizar, a R$ 27,90.
       // Só quem chega com ?natal=1 (o link do anúncio de Natal) vê a faixa de Natal no topo, o selo no cartão do preço e paga R$ 27,90: o
       // landing.ts cria o pedido na linha "p2027" do servidor (stripe-lp27-criar, que cobra 2790 e já vendeu pela /2027) — nenhum deploy.
@@ -1417,6 +1454,7 @@
         var NATAL_ATE = "2026-12-31";
         var NATAL_DATA_DE_10 = 5;
         if (NATAL !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        if (document.documentElement.getAttribute("data-p34") === "on") return; // o TESTE_34 já deu R$ 34,90 a esta visita
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3 (sem horário de verão desde 2019)
         if (!/^\d{4}-\d{2}-\d{2}$/.test(NATAL_ATE) || hoje > NATAL_ATE) return;
         var natal = false;
@@ -1492,6 +1530,7 @@
         if (PRECO_27 !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var d = document.documentElement;
         if (d.getAttribute("data-natal") === "on") return; // até NATAL_ATE o Natal manda (já é 27,90)
+        if (d.getAttribute("data-p34") === "on") return; // o TESTE_34 já deu R$ 34,90 a esta visita
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
         var q = null, f = null, ano = false;
         try { q = new URLSearchParams(location.search); f = q.get("preco27"); } catch (e0) {}

@@ -719,7 +719,7 @@ describe("braço v2 + AB_CHECKOUT: o fluxo inteiro, nos dois braços do e-mail",
     expect(conta.querySelector('a[href*="play.google.com"]')).not.toBeNull();
     expect(conta.querySelector("#lp-abrir")).not.toBeNull(); // o site (no computador, principal; no celular, "Ou abrir no site agora")
     expect(conta.querySelector(".lp2-passo1")!.textContent).toContain("1º passo: anote o que entra e o que sai.");
-    expect(conta.querySelector(".lp2-como-entrar")!.textContent).toMatch(/Entrar sem senha.*código chega neste e-mail/); // r1: "e a senha?"
+    expect(conta.querySelector(".lp2-como-entrar")!.textContent).toMatch(/Receber código.*chega neste e-mail/); // r1: "e a senha?"
     expect(conta.textContent).toContain("contato@coreaplicativo.com.br");
     expect(conta.textContent).not.toMatch(/comprovante/i);
     expect(document.getElementById("lp-fixo")!.hasAttribute("data-on")).toBe(false);
@@ -923,7 +923,7 @@ describe("crítica r1 do v3 · depois do Pix gerado/pago a página não vende de
     expect(card.querySelector("h3")!.textContent).toBe("Você já tem o CORE");
     expect(card.querySelector(".lp2-email-caixa")!.textContent).toBe("ana@email.com");
     expect([...card.querySelectorAll(".lp2-selos a[data-loja] img")].map((i) => i.getAttribute("height"))).toEqual(["48", "48"]);
-    expect(card.querySelector(".lp2-como-entrar")!.textContent).toContain("Entrar sem senha");
+    expect(card.querySelector(".lp2-como-entrar")!.textContent).toContain("Receber código");
     expect(card.querySelector(".lp2-passo1")).not.toBeNull();
     expect(card.querySelector("#lp-nao-fui-eu")).not.toBeNull();
     expect(card.querySelector(".lp-loja-bloco")).toBeNull(); // o desenho do atual não aparece no v2

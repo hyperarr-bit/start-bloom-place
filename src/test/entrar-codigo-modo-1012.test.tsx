@@ -30,7 +30,7 @@ vi.mock("@/components/app/RestaurarCompras", () => ({ RestaurarCompras: () => nu
 import Entrar from "@/pages/Entrar";
 import Auth from "@/pages/Auth";
 import { modo1012 } from "@/lib/modo-1012";
-import { ENTRAR_CODIGO_APP, entrarCodigoLigado } from "@/lib/entrar-codigo";
+import { ENTRAR_CODIGO_APP, ENTRAR_CODIGO_WEB, entrarCodigoLigado } from "@/lib/entrar-codigo";
 
 const g = globalThis as { __MODO_1012__?: unknown };
 beforeAll(() => { g.__MODO_1012__ = true; });
@@ -87,10 +87,15 @@ describe("Entrar por código com o modo 1.0.12 ligado (o IPA da 1.0.25)", () => 
     expect(estado.otp).toHaveBeenCalledWith({ email: "ana@exemplo.com", options: { shouldCreateUser: false } });
   });
 
-  it("no site, mesmo com o modo, a tela antiga de e-mail e senha segue", () => {
+  it("no site também abre no código, com a senha a um toque (quem compra hoje nunca criou senha)", () => {
     estado.nativo = false;
+    expect(ENTRAR_CODIGO_WEB).toBe("on");
     montar("/entrar");
+    expect(screen.getByTestId("entrar-codigo-primeiro")).toHaveTextContent("Digite o e-mail da compra");
+    expect(screen.getByTestId("entrar-com-codigo")).toHaveTextContent("Receber código");
+    expect(screen.queryByText(/tutorial/i)).toBeNull();
+    expect(screen.queryByLabelText(/Sua senha/i)).toBeNull();
+    fireEvent.click(screen.getByTestId("entrar-com-senha"));
     expect(screen.getByLabelText(/Sua senha/i)).toBeInTheDocument();
-    expect(screen.queryByText("Receber código")).toBeNull();
   });
 });

@@ -191,7 +191,7 @@ describe("o link por e-mail pra quem comprou", () => {
     expect(corpos[1]).toMatchObject({ to: ["ana@x.com"], reply_to: "contato@coreaplicativo.com.br" });
     expect(String(db.presentes[0].email_enviado_em)).toMatch(/^\d{4}-/);
   });
-  it("os e-mails: link + WhatsApp; quem ganhou recebe lojas + 'Entrar sem senha'; Equipe CORE; sem ele/ela", () => {
+  it("os e-mails: link + WhatsApp; quem ganhou recebe lojas + 'Receber código'; Equipe CORE; sem ele/ela", () => {
     const c = htmlPresenteComprador({ codigo: "K7QM2XPA", deNome: "Ana" });
     expect(c).toContain("https://www.coreaplicativo.com.br/presente/K7QM2XPA");
     expect(c).toContain("wa.me/?text=");
@@ -200,7 +200,7 @@ describe("o link por e-mail pra quem comprou", () => {
     expect(g).toContain("Ana te deu o CORE pra sempre");
     expect(g).toContain("App Store");
     expect(g).toContain("Google Play");
-    expect(g).toContain("Entrar sem senha");
+    expect(g).toContain("Receber código");
     expect(g).toContain("Equipe CORE");
     expect(REPLY_TO_PRESENTE).toBe("contato@coreaplicativo.com.br");
     expect(corpoResend("a", "b", "c", "d")).toMatchObject({ reply_to: "contato@coreaplicativo.com.br" });

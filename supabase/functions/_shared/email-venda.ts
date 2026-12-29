@@ -4,7 +4,7 @@
  *
  * Por que existe: os e-mails antigos dizem "acesso vitalício" e "a senha que você criou no cadastro". Quem compra
  * na /assinar tem 1 ano (ou 1 mês) e NÃO tem senha (a conta nasce no pagamento, só com nome + e-mail): entra no app
- * com "Entrar sem senha — receber código por e-mail". Testado no vitest (src/test/venda-web-servidor.test.ts).
+ * com "Receber código" (por e-mail, sem senha). Testado no vitest (src/test/venda-web-servidor.test.ts).
  */
 import { eh2027 } from "./pacote-2027.ts";
 import { OFERTA_CASAL, OFERTA_VITALICIO_HOJE, ehPlanoHoje, temKit } from "./ofertas-hoje.ts";
@@ -130,7 +130,7 @@ export const blocoEntrar = (e: string, n = ""): string => `<table role="presenta
     <tr><td style="background:#ece8eb;border-radius:12px;padding:11px 14px;font-size:15px;font-weight:800;color:#9a939e;">Começar</td><td style="width:92px;padding-left:10px;font-size:13px;font-weight:800;color:#b42318;white-space:nowrap;">✕ não é aqui</td></tr>
     <tr><td style="background:#ffffff;border:2px solid #d22d80;border-radius:12px;padding:10px 13px;font-size:15px;font-weight:800;color:#16121c;">Já tenho conta? <span style="color:#d22d80;">Entrar</span></td><td style="width:92px;padding-left:10px;font-size:13px;font-weight:800;color:#15803d;white-space:nowrap;">✓ é aqui</td></tr>
   </table>
-  <div style="font-size:14px;line-height:1.5;color:#3d3742;margin:8px 0 0;">Digite <b style="color:#16121c;">${e}</b>, toque em <b>“Entrar sem senha”</b> e use o código de 8 números que chega neste e-mail. Você já pagou: não precisa pagar de novo.</div>
+  <div style="font-size:14px;line-height:1.5;color:#3d3742;margin:8px 0 0;">Digite <b style="color:#16121c;">${e}</b>, toque em <b>“Receber código”</b> e use o código de 8 números que chega neste e-mail. Você já pagou: não precisa pagar de novo.</div>
 </td></tr></table>`;
 
 /**
@@ -186,7 +186,7 @@ export function htmlVenda(args: { email: string; nome?: string | null; periodo: 
       <td style="padding:14px 6px 14px 16px;vertical-align:middle;"><div style="font-size:15px;font-weight:800;color:#16121c;">📖 Guia com fotos</div><div style="font-size:13px;line-height:1.4;color:#5b5560;margin-top:2px;">Como entrar, primeiros passos e dicas.</div></td>
       <td style="padding:14px 14px 14px 6px;vertical-align:middle;text-align:right;white-space:nowrap;"><a href="${URL_GUIA_PDF}" style="display:inline-block;background:#d22d80;color:#fff;text-decoration:none;font-size:14px;font-weight:800;padding:11px 14px;border-radius:10px;">Abrir o guia</a></td>
     </tr></table>`}
-    ${args.extra ?? ""}<p style="font-size:12.5px;color:#8a838f;line-height:1.5;margin:14px 0 0;">${args.tutorialApp ? "No computador, é o mesmo CORE em coreaplicativo.com.br/entrar (toque em “Entrar sem senha”). Travou? É só responder este e-mail ou escrever pra contato@coreaplicativo.com.br." : "No computador, é o mesmo CORE em coreaplicativo.com.br. Dúvida? É só responder este e-mail."}</p>
+    ${args.extra ?? ""}<p style="font-size:12.5px;color:#8a838f;line-height:1.5;margin:14px 0 0;">${args.tutorialApp ? "No computador, é o mesmo CORE em coreaplicativo.com.br/entrar (toque em “Receber código”). Travou? É só responder este e-mail ou escrever pra contato@coreaplicativo.com.br." : "No computador, é o mesmo CORE em coreaplicativo.com.br. Dúvida? É só responder este e-mail."}</p>
   </div>
 </div></body></html>`;
 }
@@ -216,7 +216,7 @@ export function htmlParceiro(args: { email: string; fim?: string | null; vitalic
     <p style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#8a838f;text-transform:uppercase;margin:0 0 10px;">Como entrar</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
       ${passo(1, "Abra o CORE e toque em <b>“Entrar”</b> (não em “Começar”).")}
-      ${passo(2, `Digite <b>${e}</b> e toque em <b>“Entrar sem senha — receber código por e-mail”</b>. Use o código que chegar.`)}
+      ${passo(2, `Digite <b>${e}</b> e toque em <b>“Receber código”</b>. Use o código que chegar.`)}
     </table>
     <p style="font-size:12.5px;color:#8a838f;line-height:1.5;margin:16px 0 0;">No computador, é o mesmo CORE em coreaplicativo.com.br.</p>
   </div>

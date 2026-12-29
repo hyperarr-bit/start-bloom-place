@@ -2,7 +2,7 @@
  * VENDA DA WEB (/assinar, 15/10) — o lado do servidor:
  *   · o anual do Pix (`a97`) é 97,90 e dá 365 dias (NÃO vitalício) nas 3 funções de dinheiro, lido do fonte;
  *   · o cakto-webhook mapeia as ofertas da venda (secrets CAKTO_OFFER_WEB_ANUAL/_MENSAL) pra anual/mensal;
- *   · o e-mail de boas-vindas da venda não diz "vitalício" nem "senha" e ensina o "Entrar sem senha";
+ *   · o e-mail de boas-vindas da venda não diz "vitalício" nem "senha" e ensina o "Receber código";
  *   · a venda-capi só aceita ViewContent/InitiateCheckout com o event_id do navegador, sem IP;
  *   · o e-mail do "abrir logado" (porta-handoff) tem o passo do código pra conta sem senha.
  */
@@ -74,11 +74,11 @@ describe("cakto-webhook: as ofertas do cartão da venda", () => {
 });
 
 describe("e-mail de boas-vindas da venda", () => {
-  it("anual: 'acesso até', conta sem senha → Entrar sem senha; nunca 'vitalício' nem 'senha que você criou'", () => {
+  it("anual: 'acesso até', conta sem senha → Receber código; nunca 'vitalício' nem 'senha que você criou'", () => {
     const h = htmlVenda({ email: "ana@exemplo.com", nome: "Ana Souza", periodo: "annual", fim: "2027-10-15T15:00:00Z" });
     expect(h).toContain("Ana, seu CORE está liberado.");
     expect(h).toContain("plano anual</b> está ativo — acesso até <b>15/10/2027</b>");
-    expect(h).toContain("toque em <b>“Entrar sem senha”</b>"); // 03/11: e-mail mais curto
+    expect(h).toContain("toque em <b>“Receber código”</b>"); // 03/11: e-mail mais curto
     expect(h).not.toMatch(/vital[ií]cio/i);
     expect(h).not.toMatch(/senha que você criou/i);
     expect(h).not.toMatch(/sem cart[aã]o/i);
@@ -117,8 +117,8 @@ describe("venda-capi", () => {
 });
 
 describe("e-mail do 'abrir logado' pra conta sem senha", () => {
-  it("metodo 'codigo' → o passo 3 é o Entrar sem senha; os outros não mudam", () => {
-    expect(htmlPorta({ email: "a@x.com", metodo: "codigo", codigo: "ABCDEFGHJK" })).toContain("“Entrar sem senha — receber código por e-mail”");
+  it("metodo 'codigo' → o passo 3 é o Receber código; os outros não mudam", () => {
+    expect(htmlPorta({ email: "a@x.com", metodo: "codigo", codigo: "ABCDEFGHJK" })).toContain("“Receber código”");
     expect(htmlPorta({ email: "a@x.com", metodo: "senha", codigo: null })).toContain("e a sua senha");
     expect(fonte("porta-handoff/index.ts")).toContain('["senha", "apple", "google", "sessao", "codigo"]');
   });

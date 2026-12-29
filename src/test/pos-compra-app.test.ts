@@ -85,6 +85,14 @@ describe("o conteúdo do passo a passo", () => {
     expect(ios.indexOf('data-loja="ios"')).toBeLessThan(ios.indexOf('data-loja="android"'));
     expect(and.indexOf('data-loja="android"')).toBeLessThan(and.indexOf('data-loja="ios"'));
   });
+  it("29/12: no computador o botão é o mesmo do app, “Receber código”, sem falar em senha criada", () => {
+    for (const email of [null, "ana@exemplo.com"]) {
+      const pc = htmlPassos("computador", email);
+      expect(pc).toContain("toque em “Receber código”");
+      expect(pc).toContain("Não precisa de senha.");
+      expect(pc).not.toContain("Entrar sem senha");
+    }
+  });
   it("26/12: a folha antes da loja é só do pós-compra do iPhone; o Android, o computador e o /como-entrar seguem com o link direto", () => {
     expect(htmlPassos("ios", null, "como_entrar")).not.toContain("data-antes");
     expect(htmlPassos("android", null, "oferta", true)).not.toContain("data-antes");

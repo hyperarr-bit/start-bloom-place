@@ -1725,7 +1725,7 @@ function miolContaV2(email: string): string {
   return `
         ${email ? `<div class="lp2-email-caixa">${esc(email)}</div>` : ""}
         ${plataforma === "web" ? site + selos : selos + site}
-        <p class="lp2-como-entrar">Pra entrar, toque em <b>Entrar sem senha</b>: o código chega ${email ? "neste e-mail" : "no seu e-mail"}. Os passos também vão por e-mail.</p>
+        <p class="lp2-como-entrar">Pra entrar, toque em <b>Receber código</b>: ele chega ${email ? "neste e-mail" : "no seu e-mail"}. Os passos também vão por e-mail.</p>
         <div class="lp2-passo1"><b>1º passo:</b> anote o que entra e o que sai. O CORE mostra quanto você pode gastar hoje.</div>
         <p class="lp2-duvida-contato">Dúvida? contato@coreaplicativo.com.br</p>`;
 }

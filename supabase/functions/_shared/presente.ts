@@ -304,7 +304,7 @@ export function htmlPresenteRecebido(a: { email: string; deNome?: string | null 
     <p style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#8a838f;text-transform:uppercase;margin:16px 0 10px;">Como entrar no app</p>
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
       ${passo(1, "Abra o CORE e toque em <b>“Entrar”</b> (não em “Começar”).")}
-      ${passo(2, `Digite <b>${e}</b> e toque em <b>“Entrar sem senha — receber código por e-mail”</b>.`)}
+      ${passo(2, `Digite <b>${e}</b> e toque em <b>“Receber código”</b>.`)}
     </table>
     <p style="font-size:12.5px;color:#8a838f;line-height:1.5;margin:10px 0 0;">No computador, é o mesmo CORE em coreaplicativo.com.br.</p>`);
 }

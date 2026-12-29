@@ -216,7 +216,7 @@ describe("e-mail, nome do produto e UTMify", () => {
     expect(assuntoParceiro()).toContain("CORE");
     expect(h).toContain("rafa@exemplo.com");
     expect(h).toContain("apps.apple.com");
-    expect(h).toContain("Entrar sem senha");
+    expect(h).toContain("Receber código");
     expect(h).toContain("Nada é cobrado de você");
   });
 });

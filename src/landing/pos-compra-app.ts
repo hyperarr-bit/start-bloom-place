@@ -29,7 +29,7 @@ export type Aparelho = "ios" | "android" | "computador";
 export type CtxPosCompra = { email: string | null; pi: string | null; evento: EventoPos };
 
 export const EMAIL_SUPORTE = "contato@coreaplicativo.com.br";
-/** a porta do navegador (no site, o código aparece em "Entrar sem senha" depois de digitar o e-mail) */
+/** a porta do navegador: desde 29/12 é a mesma tela do app (e-mail + "Receber código") */
 export const URL_NAVEGADOR = "/entrar";
 const IMG = "/como-entrar/v2";
 
@@ -189,7 +189,7 @@ export function htmlPassos(ap: Aparelho, email: string | null, origem = "oferta"
   if (ap === "computador") {
     return `<ol class="pc-passos" data-testid="pos-passos" data-aparelho="computador">
       ${passo(1, `<h3>Entre pelo navegador</h3><p>Abra <b>coreaplicativo.com.br/entrar</b> ou toque no botão abaixo.</p><a class="pc-btn pc-btn-cheio" href="${URL_NAVEGADOR}" data-testid="pos-navegador-pc" data-navegador>Entrar no navegador</a>`)}
-      ${passo(2, `<h3>Digite seu e-mail e toque em “Entrar sem senha”</h3><p>Use ${e}. Você não tem senha: toque em <b>“Entrar sem senha — receber código por e-mail”</b>, que aparece logo depois do e-mail.</p>${chip}`)}
+      ${passo(2, `<h3>Digite seu e-mail e toque em “Receber código”</h3><p>Use ${e}. Não precisa de senha.</p>${chip}`)}
       ${passo(3, `<h3>Digite o código de 8 números do e-mail</h3><p>Chega em até 1 minuto. Não achou? Olhe em <b>Spam</b> ou <b>Promoções</b>.</p>`)}
       ${passo(4, `<h3>Quer no celular também?</h3><p>É o mesmo CORE, com a mesma conta. Baixe e entre com o mesmo e-mail:</p><div class="pc-selos">${seloApple(false)}${seloPlay(false)}</div>`)}
       ${pronto}

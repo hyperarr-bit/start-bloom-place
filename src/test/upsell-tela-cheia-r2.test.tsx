@@ -46,15 +46,15 @@ describe("/entrar pelo 'Planejar meu 2027'", () => {
     fireEvent.click(screen.getByTestId("entrar-com-senha"));
     expect(screen.getByPlaceholderText("A senha que você criou")).not.toBeNull();
   });
-  it("fora do link do 2027 (ou sem e-mail), a tela fica igual: senha primeiro", () => {
+  it("fora do link do 2027 (ou sem e-mail), abre a tela comum do código: a pessoa confere o e-mail antes de pedir", () => {
     montarEntrar("/entrar?e=ana%40exemplo.com&next=%2Fplanos%3Foferta%3Dw97");
-    expect(screen.queryByTestId("entrar-codigo-primeiro")).toBeNull();
-    expect(screen.getByText("Bem-vindo de volta")).not.toBeNull();
-    expect(screen.getByPlaceholderText("A senha que você criou")).not.toBeNull();
+    expect(screen.getByTestId("entrar-com-codigo").textContent).toContain("Receber código");
+    expect((screen.getByLabelText(/Seu e-mail/i) as HTMLInputElement).value).toBe("ana@exemplo.com");
+    expect(screen.queryByPlaceholderText("A senha que você criou")).toBeNull();
     cleanup();
     montarEntrar(portaDoLink(LINK_PLANEJAR_2027, null));
-    expect(screen.queryByTestId("entrar-codigo-primeiro")).toBeNull();
-    expect(screen.getByPlaceholderText("A senha que você criou")).not.toBeNull();
+    expect(screen.getByTestId("entrar-com-codigo").textContent).toContain("Receber código");
+    expect((screen.getByLabelText(/Seu e-mail/i) as HTMLInputElement).value).toBe("");
   });
 });
 

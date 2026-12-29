@@ -121,7 +121,7 @@ export function ResgatePresente() {
             <p>É um app da <b>App Store</b> e da <b>Google Play</b>. Entre com este e-mail:</p>
             {email.trim() && <span className="pv-email-chip">{email.trim().toLowerCase()}</span>}
             <SelosDasLojas onde="presente_resgatado" prefixo="web" altura={44} className="pv-selos" />
-            <div className="pv-passos"><b>Como entrar:</b> abra o app → toque em <b>Entrar</b> → <b>Entrar sem senha</b> e use o código que chega no e-mail</div>
+            <div className="pv-passos"><b>Como entrar:</b> abra o app → toque em <b>Entrar</b> → <b>Receber código</b> e use o código que chega no e-mail</div>
           </div>
         </div>
         <div className="pv-rodape">

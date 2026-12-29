@@ -290,7 +290,7 @@ describe("B. o bloco do 2027 no e-mail de compra confirmada", () => {
     expect(comBloco.replace(bloco, "")).toBe(semBloco);
     const i = comBloco.indexOf('data-bloco="u2027"');
     expect(comBloco.indexOf('data-bloco="entrar"')).toBeLessThan(i); // 03/11: os passos viraram o bloco "No app, toque em Entrar"
-    expect(comBloco.indexOf("Entrar sem senha")).toBeLessThan(i);
+    expect(comBloco.indexOf("Receber código")).toBeLessThan(i);
     expect(comBloco.indexOf('data-bloco="guia"')).toBeLessThan(i); // 03/11: o guia em PDF no lugar do "Passo a passo"
     expect(comBloco.indexOf("No computador")).toBeGreaterThan(i);
   });

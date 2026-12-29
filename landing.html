@@ -227,7 +227,7 @@
             for (var i = 0; i < cs.length; i++) { var j = cs[i].indexOf("="); if (j > 0 && cs[i].slice(0, j).trim() === "landing_device_id") doCk = decodeURIComponent(cs[i].slice(j + 1).trim()); }
           } catch (e2) {}
           var id = idOk.test(doLs || "") ? doLs : idOk.test(doCk || "") ? doCk : null;
-          if (!id) { try { id = window.crypto.randomUUID(); } catch (e3) { id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
+          if (!id) { mem.id_novo = true; try { id = window.crypto.randomUUID(); } catch (e3) { id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
           if (doLs !== id) grava("landing-device-id", id);
           if (doCk !== id) {
             try {
@@ -1402,17 +1402,19 @@
       .lp-bf-2 b { color: #f6b8d6; font-weight: 800; }
     </style>
     <script>
-      // 29/12, TESTE_34: metade dos aparelhos que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) já vê a página do
-      // dia seguinte ao último da oferta: R$ 34,90, sem faixa de oferta, linha "org34" do servidor (o mesmo html[data-p34] do PRAZO). A outra metade
-      // segue com a página do link dela, decidida nos dois <script> de baixo. Só de TESTE_34_DE a TESTE_34_ATE (com o PRAZO ligado, antes do último dia).
+      // 29/12, TESTE_34: metade dos aparelhos NOVOS que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) vê a página de
+      // R$ 34,90, sem faixa de oferta, linha "org34" do servidor (html[data-p34]). A outra metade segue com a página do link dela, decidida nos dois
+      // <script> de baixo. Novo = o id do aparelho nasceu nesta visita (window.__landing.id_novo): quem já esteve na página segue no preço que viu.
+      // Só de TESTE_34_DE a TESTE_34_ATE, sempre depois do PRAZO_ATE (a faixa com data e este teste nunca valem no mesmo dia).
       // Fixo por aparelho; a aba e o aparelho lembram que estão no teste (a volta pode vir sem o utm_content, ou em outra aba) e outro link de anúncio
-      // tira dele. Todo evento leva teste_34 = "34" | "27". Quem é "34" e tem neste aparelho um Pix de R$ 27,90 ainda vivo (35 min) fica na página do
-      // link, com o campo: nunca dois preços na mesma tela. Sem o id do aparelho, com a prévia do dono ou com a Stripe desligada: a de sempre, sem o campo.
+      // tira dele, sem volta. Todo evento leva teste_34 = "34" | "27". Quem é "34" e tem neste aparelho um Pix de R$ 27,90 ainda vivo (35 min) fica na
+      // página do link, com o campo: nunca dois preços na mesma tela. Sem o id do aparelho, com a prévia do dono ou com a Stripe desligada: a de
+      // sempre, sem o campo.
       // Anúncio que diga preço ou data nunca entra na lista. Desligar: TESTE_34 = "off" (o Pix de 34,90 já gerado continua valendo).
       (function () {
         var TESTE_34 = "on";
-        var TESTE_34_DE = "2026-12-29";
-        var TESTE_34_ATE = "2027-01-08";
+        var TESTE_34_DE = "2027-01-02";
+        var TESTE_34_ATE = "2027-01-12";
         var TESTE_34_DE_10 = 5;
         var ANUNCIOS = ("120251639547660041 120251045768220621 120252133177570041 120252133186850041 120252133184740041 120252133180200041 120251705679260041 " +
           "120252133185070041 120251945336840041 120251945343750041 120251848279840041 120251747863910041 120251784891270041 120252133182670041").split(" ");
@@ -1424,8 +1426,8 @@
           var q = new URLSearchParams(location.search), u = q.get("utm_content"), g = sessionStorage, p = localStorage;
           if (q.get("prazo") || q.get("preco27") || g.getItem("lp-prazo") || g.getItem("lp-preco27")) return; // a prévia do dono manda
           if (u || q.get("ano-novo") === "1") {
-            if (ANUNCIOS.indexOf(u) >= 0) { g.setItem("lp-teste34", "1"); p.setItem("lp-teste34", "1"); }
-            else { g.removeItem("lp-teste34"); p.removeItem("lp-teste34"); }
+            if (ANUNCIOS.indexOf(u) < 0) { g.removeItem("lp-teste34"); p.removeItem("lp-teste34"); }
+            else if (L.id_novo === true) { g.setItem("lp-teste34", "1"); p.setItem("lp-teste34", "1"); }
           }
           if (g.getItem("lp-teste34") !== "1" && p.getItem("lp-teste34") !== "1") return;
         } catch (e) { return; }

@@ -1190,6 +1190,7 @@ const reSemear = () => {
   // 06/11: com o A/B da /oferta ativo, o id zerado voltaria sorteado de novo (a pessoa contaria 2× e poderia trocar de braço)
   // 22/12 (revisor, MÉDIA): o mesmo no termômetro do /organizar — sem isto, quem viu R$ 19,90 recarregava e via R$ 27,90, com outro Pix
   if (LPO_ATIVO || w.__landing?.preco_org_termometro === true || BRACO_NATAL || TESTE_34) fixarAparelho(aparelho);
+  if (TESTE_34) { try { localStorage.setItem("lp-teste34", "1"); } catch { /* sem storage */ } } // sem a marca, a volta em outra aba saía do teste e via o outro preço
   if (!V2 || (estado.fase !== "qr" && estado.fase !== "pago")) return; // só onde há dinheiro em jogo (a conta pronta já vive no marcador)
   try { if (localStorage.getItem(CHAVE_ESTADO) === null) localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado)); } catch { /* sem storage */ }
 };

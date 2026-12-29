@@ -1340,6 +1340,10 @@ describe("29/12, TESTE_34: metade dos aparelhos dos anúncios sem preço vê a p
         expect(r.attrs, url).toEqual(doLink.attrs); expect(r.attrs).not.toHaveProperty("data-p34"); expect(semTeste(r.L), url).toEqual(semTeste(doLink.L)); expect(r.L.teste_34).toBe("34");
       }
       for (const aparelho of [pix("p2027", 36), pix("org34", 10), { "landing-pix-stripe-v1": "{estragado" }, { "landing-pix-stripe-v1": "null" }]) expect(cabeca(url, { id: DO_34[0], agora, aparelho }).attrs, url).toEqual(P34.attrs);
+      // o Instagram apagou o guardado e sobrou só o cookie do Pix: vale igual
+      const biscoito = (g: string, min: number) => "core_ln_pix_st=" + encodeURIComponent(JSON.stringify({ r: "vintesete-12345678", p: "pi_1", t: Date.parse(agora) - min * 60e3, g }));
+      const c = cabeca(url, { id: DO_34[0], agora, cookie: biscoito("p2027", 10) }); expect(c.attrs, url).toEqual(doLink.attrs); expect(c.L.teste_34).toBe("34");
+      for (const cookie of [biscoito("p2027", 36), biscoito("org34", 10), "core_ln_pix_st=%7Bestragado", "core_ln_pix_st="]) expect(cabeca(url, { id: DO_34[0], agora, cookie }).attrs, url).toEqual(P34.attrs);
       const com = cabeca(url, { id: DO_27[0], agora, aparelho: pix("p2027", 10) }), sem = cabeca(url, { id: DO_27[0], agora });
       expect([com.attrs, com.L]).toEqual([sem.attrs, sem.L]);
     }

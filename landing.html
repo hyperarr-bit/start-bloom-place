@@ -1437,7 +1437,11 @@
         L.preco_org_id = id; // o Instagram pode apagar o guardado antes de o landing.js rodar: ele regrava ESTE id
         L.teste_34 = Math.floor((h * 10) / 4294967296) < TESTE_34_DE_10 ? "34" : "27";
         if (L.teste_34 !== "34") return;
-        try { var x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null"); if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return; } catch (e3) {}
+        try {
+          var x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null");
+          if (!x) { x = JSON.parse(decodeURIComponent((/core_ln_pix_st=([^;]+)/.exec(document.cookie) || [0, "null"])[1])); x = x && { pagina: x.g, em: x.t }; } // o Instagram apagou o guardado e sobrou só o cookie
+          if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return;
+        } catch (e3) {}
         L.preco_org = "3490"; L.preco_org_termometro = false;
         d.setAttribute("data-p34", "on"); // os dois <script> de baixo saem na hora quando veem isto
         d.removeAttribute("data-bf"); // um ?bf=1 velho: a faixa da Black dizia 19,90

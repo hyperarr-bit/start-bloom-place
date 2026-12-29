@@ -75,9 +75,22 @@ interface BodyPhoto {
 
 interface SentimentEntry {
   sentiment: string;
+  /** na entrada do dia, o texto do CONTENTE; na entrada "desafio:<dia>", o do DESAFIO */
   note: string;
   items?: string[];
 }
+
+/** 28/12 (chamado 8b491be9): CONTENTE e DESAFIO gravavam no mesmo `note`, e o que se escrevia num aparecia no outro. O DESAFIO ganhou uma entrada
+ *  só dele no registro, e não um campo na do dia: o app que ainda não atualizou regrava a do dia só com o que conhece (o campo novo sumiria), mas
+ *  carrega as outras entradas sem mexer. */
+const chaveDesafio = (dia: string) => `desafio:${dia}`;
+
+/** Os dois textos do dia. Sem a entrada do desafio (registro de antes, ou de app antigo), o `note` é do cartão que ficou aberto. */
+const textosDoDia = (log: Record<string, SentimentEntry>, dia: string) => {
+  const doDia = log[dia], desafio = log[chaveDesafio(dia)];
+  if (!desafio && doDia?.sentiment === "desafio") return { contente: "", desafio: doDia.note || "" };
+  return { contente: doDia?.note || "", desafio: desafio?.note || "" };
+};
 
 const sentiments = [
   { id: "descontente", emoji: "😐", label: "Descontente", headerBg: "bg-purple-200 dark:bg-purple-900/40", bodyBg: "bg-card" },
@@ -97,8 +110,6 @@ export const BodyEvolution = () => {
   const [compareMode, setCompareMode] = useState(false);
   const [compareIdx, setCompareIdx] = useState<[number, number]>([0, 1]);
   const [newM, setNewM] = useState<Measurement>({ date: today, peso: "", bf: "", cintura: "", bracoD: "", bracoE: "", pernaD: "", pernaE: "", peito: "", gluteo: "", panturrilha: "", posteriorCoxa: "" });
-  const [sentimentNote, setSentimentNote] = useState(sentimentLog[today]?.note || "");
-  const [sentimentItems, setSentimentItems] = useState<string[]>(sentimentLog[today]?.items || []);
   const [newSentimentItem, setNewSentimentItem] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -174,11 +185,28 @@ export const BodyEvolution = () => {
     .sort((a, b) => (b.m.date || "").localeCompare(a.m.date || "") || b.idx - a.idx);
   const todaySentiment = sentimentLog[today];
 
+  const textos = textosDoDia(sentimentLog, today);
+  const sentimentItems = todaySentiment?.items || [];
+
+  /** Toda gravação do dia passa por aqui: muda só o que veio e mantém o resto (os dois textos sempre separados). */
+  const gravarDia = (muda: Partial<{ sentiment: string; contente: string; desafio: string; items: string[] }>) =>
+    setSentimentLog(prev => {
+      const antes = prev[today];
+      const t = textosDoDia(prev, today);
+      return {
+        ...prev,
+        [today]: {
+          sentiment: muda.sentiment ?? antes?.sentiment ?? "",
+          note: muda.contente ?? t.contente,
+          items: muda.items ?? antes?.items ?? [],
+        },
+        [chaveDesafio(today)]: { sentiment: "desafio", note: muda.desafio ?? t.desafio },
+      };
+    });
+
   const addSentimentItem = () => {
     if (!newSentimentItem.trim()) return;
-    const updated = [...sentimentItems, newSentimentItem.trim()];
-    setSentimentItems(updated);
-    setSentimentLog(prev => ({ ...prev, [today]: { ...prev[today], items: updated } }));
+    gravarDia({ items: [...sentimentItems, newSentimentItem.trim()] });
     setNewSentimentItem("");
   };
 
@@ -346,10 +374,7 @@ export const BodyEvolution = () => {
             <div key={s.id} className="rounded-2xl border border-border overflow-hidden bg-card">
               {/* Colored header band with emoji */}
               <button
-                onClick={() => setSentimentLog(prev => ({
-                  ...prev,
-                  [today]: { sentiment: s.id, note: prev[today]?.note || "", items: prev[today]?.items || [] }
-                }))}
+                onClick={() => gravarDia({ sentiment: s.id })}
                 className={`w-full px-5 py-4 flex items-center justify-between transition-all ${s.headerBg} ${isActive ? "ring-2 ring-primary/30" : ""}`}
               >
                 <h3 className={`text-sm font-black uppercase tracking-wide ${s.headerText || "text-foreground"}`}>{s.label}</h3>
@@ -368,11 +393,7 @@ export const BodyEvolution = () => {
                       {sentimentItems.map((item, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <span className="text-sm text-foreground">{item}</span>
-                          <button onClick={() => {
-                            const updated = sentimentItems.filter((_, j) => j !== i);
-                            setSentimentItems(updated);
-                            setSentimentLog(prev => ({ ...prev, [today]: { ...prev[today], items: updated } }));
-                          }} className="ml-auto">
+                          <button onClick={() => gravarDia({ items: sentimentItems.filter((_, j) => j !== i) })} className="ml-auto">
                             <Trash2 className="w-3 h-3 text-muted-foreground" />
                           </button>
                         </div>
@@ -390,11 +411,8 @@ export const BodyEvolution = () => {
 
                   {s.id === "contente" && (
                     <Textarea
-                      value={sentimentNote}
-                      onChange={e => {
-                        setSentimentNote(e.target.value);
-                        setSentimentLog(prev => ({ ...prev, [today]: { ...prev[today], note: e.target.value } }));
-                      }}
+                      value={textos.contente}
+                      onChange={e => gravarDia({ contente: e.target.value })}
                       placeholder="Escreva como você está se sentindo..."
                       className="text-sm min-h-[80px] border-0 bg-transparent resize-none focus-visible:ring-0 p-0 text-muted-foreground placeholder:text-muted-foreground/50"
                     />
@@ -402,11 +420,8 @@ export const BodyEvolution = () => {
 
                   {s.id === "desafio" && (
                     <Textarea
-                      value={sentimentNote}
-                      onChange={e => {
-                        setSentimentNote(e.target.value);
-                        setSentimentLog(prev => ({ ...prev, [today]: { ...prev[today], note: e.target.value } }));
-                      }}
+                      value={textos.desafio}
+                      onChange={e => gravarDia({ desafio: e.target.value })}
                       placeholder="Ficar até o Natal sem doce!"
                       className="text-sm min-h-[80px] border-0 bg-transparent resize-none focus-visible:ring-0 p-0 text-foreground placeholder:text-muted-foreground/50"
                     />

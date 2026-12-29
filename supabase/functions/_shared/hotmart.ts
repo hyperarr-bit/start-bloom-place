@@ -172,12 +172,13 @@ export async function acharContaHotmart(admin: AdminHotmart, args: {
 }
 
 async function contaDoEmail(admin: AdminHotmart, email: string, acharConta: (email: string) => Promise<string | null>): Promise<ContaHotmart | null> {
-  const doEmail = await acharConta(email).catch(() => null);
-  if (doEmail) return { userId: doEmail, email, via: "email" };
+  // 28/12: tenta criar primeiro. Quem compra quase sempre é conta nova, e procurar antes lia a lista inteira de contas até o acesso entrar.
+  // E-mail que já tem conta o próprio login recusa na hora, sem mexer em nada → aí sim procura.
   const criada = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { origem: "hotmart_vida" } }).catch((e) => ({ error: { message: String(e) } }) as ResultadoAuth);
   if (criada?.data?.user?.id) return { userId: criada.data.user.id, email, via: "nova" };
-  const deNovo = await acharConta(email).catch(() => null);
-  return deNovo ? { userId: deNovo, email, via: "email" } : null;
+  const procurar = () => acharConta(email).catch(() => null);
+  const existente = await procurar() ?? await procurar(); // 2ª chance: a conta existe, uma página da lista pode ter falhado
+  return existente ? { userId: existente, email, via: "email" } : null;
 }
 
 /* ───────────────────────── a CAPI ───────────────────────── */

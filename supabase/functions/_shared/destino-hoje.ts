@@ -50,16 +50,27 @@ export async function lerDestino(admin: Admin, uidAnonimo: string): Promise<stri
   return EMAIL_DESTINO_OK.test(e) ? e : null;
 }
 
-export async function acharConta(admin: Admin, email: string): Promise<string | null> {
-  for (let page = 1; page <= 30; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) return null;
-    const lista = (data?.users ?? []) as Array<{ id: string; email?: string | null }>;
-    const achado = lista.find((u) => (u.email ?? "").toLowerCase() === email);
-    if (achado) return achado.id;
-    if (lista.length < 1000) return null;
+const POR_PAGINA = 1000;
+/** páginas lidas ao mesmo tempo depois da 1ª */
+export const PAGINAS_JUNTAS = 5;
+/**
+ * A conta deste e-mail (null = não tem, ou a lista não abriu). A Supabase só entrega a lista em páginas, as contas mais novas primeiro: lê a 1ª e
+ * depois as outras em grupos, até acabar. 28/12: era uma página de cada vez e só até a 30ª, então a volta inteira demorava e quem ficasse depois
+ * dela não era achado (a compra ficava sem dono).
+ */
+export async function acharConta(admin: { auth: { admin: Pick<Admin["auth"]["admin"], "listUsers"> } }, email: string): Promise<string | null> {
+  const ler = async (page: number): Promise<{ id: string | null; temMais: boolean }> => {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: POR_PAGINA });
+    const lista = (error ? [] : data?.users ?? []) as Array<{ id: string; email?: string | null }>;
+    return { id: lista.find((u) => (u.email ?? "").toLowerCase() === email)?.id ?? null, temMais: lista.length >= POR_PAGINA };
+  };
+  let lidas = [await ler(1)];
+  for (let proxima = 2; ; proxima += PAGINAS_JUNTAS) {
+    const achada = lidas.find((l) => l.id);
+    if (achada) return achada.id;
+    if (lidas.some((l) => !l.temMais)) return null; // a lista acabou (ou uma página falhou): para aqui
+    lidas = await Promise.all(Array.from({ length: PAGINAS_JUNTAS }, (_, i) => ler(proxima + i)));
   }
-  return null;
 }
 
 export type ResultadoDestino =

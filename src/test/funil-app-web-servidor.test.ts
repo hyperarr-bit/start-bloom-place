@@ -63,7 +63,7 @@ function bancoFalso() {
   const auth = { admin: {
     getUserById: async (id: string) => ({ data: { user: db.users.get(id) ?? null }, error: null }),
     updateUserById: async (id: string, a: Linha) => { const e = String(a.email ?? ""); if ([...db.users.values()].some((u) => u.email === e && u.id !== id)) return { data: null, error: { message: "already registered" } }; const u = db.users.get(id)!; u.email = e; return { data: { user: u }, error: null }; },
-    createUser: async (a: Linha) => { const id = `u_novo${++seq}`; const u = { id, email: String(a.email) }; db.users.set(id, u); return { data: { user: u }, error: null }; },
+    createUser: async (a: Linha) => { if ([...db.users.values()].some((u) => u.email === String(a.email))) return { data: { user: null }, error: { message: "email_exists" } }; const id = `u_novo${++seq}`; const u = { id, email: String(a.email) }; db.users.set(id, u); return { data: { user: u }, error: null }; },
   } };
   return { db, admin: { from, auth } };
 }

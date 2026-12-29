@@ -25,6 +25,7 @@
  * no vitest (src/test/admin-acoes-suporte.test.ts).
  */
 import { copiarDadosDaAnonima } from "./copiar-dados-anonima.ts";
+import { acharConta } from "./destino-hoje.ts";
 import { chaveSemEmail } from "./landing-travas.ts";
 import { COLUNAS_DECISAO, linhasProprias, linhasQueMudamDeConta, mensalStripeVivo, type LinhaAssinatura } from "./linha-pix.ts";
 import { CONCESSAO_HOJE, PRECOS_HOJE } from "./ofertas-hoje.ts";
@@ -70,15 +71,7 @@ async function registrar(admin: Admin, uid: string, event_name: string, event_da
 export async function acharLoginPorEmail(admin: Admin, email: string): Promise<string | null> {
   const alvo = limparEmail(email);
   if (!EMAIL_CONTA.test(alvo)) return null;
-  for (let page = 1; page <= 40; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-    if (error) return null;
-    const users = (data?.users ?? []) as UsuarioAuth[];
-    const hit = users.find((u) => (u.email ?? "").toLowerCase() === alvo);
-    if (hit) return hit.id;
-    if (users.length < 1000) return null;
-  }
-  return null;
+  return acharConta(admin, alvo);
 }
 
 /**

@@ -55,7 +55,7 @@ serve(async (req) => {
       const { data: sub } = await admin.from("subscriptions")
         .select("user_id").ilike("customer_email", alvo).maybeSingle();
       if (sub?.user_id) return sub.user_id as string;
-      for (let page = 1; page <= 40; page++) {
+      for (let page = 1; page <= 200; page++) {
         const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
         if (error) throw error;
         const hit = data.users.find((u) => (u.email ?? "").toLowerCase() === alvo);
@@ -75,7 +75,7 @@ serve(async (req) => {
       const nome = String(body.nome ?? "").trim().toLowerCase();
       if (nome.length < 3) return json({ error: "nome curto" }, 400);
       const achados: Record<string, unknown>[] = [];
-      for (let page = 1; page <= 20; page++) {
+      for (let page = 1; page <= 200; page++) { // para sozinho na última página
         const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
         if (error || !data.users.length) break;
         for (const u of data.users) {

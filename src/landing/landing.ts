@@ -2665,7 +2665,8 @@ function abrirStripeOrganizar(email: string | null): void {
   // digitou um) → pedido novo, senão ela pagava o QR velho, o acesso saía no e-mail velho e o "Pronto!" mandava entrar com o novo.
   const normal = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
   const trocouEmail = !!(guardado && ((email && normal(guardado.email) !== normal(email)) || (daOferta && !pixDaOferta(daOferta))));
-  pararVoltaPix();
+  // 29/12 (TESTE_34): numa visita de 27,90, o Pix de 34,90 que este aparelho já gerou continua sendo perguntado com a camada aberta (pagou ele = o "Pronto!")
+  if (!voltaPix?.outroPreco || voltaPix.ped.pagina !== "org34") pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
   void carregarStripeCheckout().then((m) => {
     if (guardado && trocouEmail) { m.esquecerPedidoNaAba(pedidoOrg.prefixo, guardado.ref); pedidoDaPagina(); evento("landing_stripe_volta_email_trocado", {}); }
@@ -3141,6 +3142,7 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
     esquecerPixStripe();
     marcarCompra({ oferta: "stripe", email: v.ped.email });
     mostrarJaTem("pix_volta", v.ped.email); // landing_ja_tem {via: "pix_volta"}; o cartão vira "Você já tem o CORE" e a barra para de vender
+    if (mod?.estaAberto()) document.getElementById("oc-x")?.click(); // 29/12: a camada aberta mostrava OUTRO Pix; fecha, pra ninguém pagar duas vezes
     void import("./pos-compra-app").then((pc) => pc.abrirPosCompraTelaCheia({ email: v.ped.email, pi: v.ped.pi, evento }, "pix_volta"), () => evento("landing_erro", { onde: "chunk_pos_compra" }));
   } else if (e === "vencido") {
     pararVoltaPix();

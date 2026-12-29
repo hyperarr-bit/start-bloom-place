@@ -1405,8 +1405,9 @@
       // 29/12, TESTE_34: metade dos aparelhos que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) já vê a página do
       // dia seguinte ao último da oferta: R$ 34,90, sem faixa de oferta, linha "org34" do servidor (o mesmo html[data-p34] do PRAZO). A outra metade
       // segue com a página do link dela, decidida nos dois <script> de baixo. Só de TESTE_34_DE a TESTE_34_ATE, que acaba antes do último dia.
-      // Fixo por aparelho; a aba lembra que está no teste (a volta do banco pode vir sem o utm_content) e outro link de anúncio tira ela dele.
-      // Todo evento leva teste_34 = "34" | "27". Sem o id do aparelho, com a prévia do dono ou com a Stripe desligada: a página de sempre, sem o campo.
+      // Fixo por aparelho; a aba e o aparelho lembram que estão no teste (a volta pode vir sem o utm_content, ou em outra aba) e outro link de anúncio
+      // tira dele. Todo evento leva teste_34 = "34" | "27". Quem é "34" e tem neste aparelho um Pix de R$ 27,90 ainda vivo (35 min) fica na página do
+      // link, com o campo: nunca dois preços na mesma tela. Sem o id do aparelho, com a prévia do dono ou com a Stripe desligada: a de sempre, sem o campo.
       // Anúncio que diga preço ou data nunca entra na lista. Desligar: TESTE_34 = "off" (o Pix de 34,90 já gerado continua valendo).
       (function () {
         var TESTE_34 = "on";
@@ -1420,10 +1421,13 @@
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
         if (hoje < TESTE_34_DE || hoje > TESTE_34_ATE) return;
         try {
-          var q = new URLSearchParams(location.search), u = q.get("utm_content"), g = sessionStorage;
+          var q = new URLSearchParams(location.search), u = q.get("utm_content"), g = sessionStorage, p = localStorage;
           if (q.get("prazo") || q.get("preco27") || g.getItem("lp-prazo") || g.getItem("lp-preco27")) return; // a prévia do dono manda
-          if (u || q.get("ano-novo") === "1") { if (ANUNCIOS.indexOf(u) >= 0) g.setItem("lp-teste34", "1"); else g.removeItem("lp-teste34"); }
-          if (g.getItem("lp-teste34") !== "1") return;
+          if (u || q.get("ano-novo") === "1") {
+            if (ANUNCIOS.indexOf(u) >= 0) { g.setItem("lp-teste34", "1"); p.setItem("lp-teste34", "1"); }
+            else { g.removeItem("lp-teste34"); p.removeItem("lp-teste34"); }
+          }
+          if (g.getItem("lp-teste34") !== "1" && p.getItem("lp-teste34") !== "1") return;
         } catch (e) { return; }
         var ok = /^[A-Za-z0-9-]{8,64}$/, id = null;
         try { id = localStorage.getItem("landing-device-id"); } catch (e1) {}
@@ -1433,6 +1437,7 @@
         L.preco_org_id = id; // o Instagram pode apagar o guardado antes de o landing.js rodar: ele regrava ESTE id
         L.teste_34 = Math.floor((h * 10) / 4294967296) < TESTE_34_DE_10 ? "34" : "27";
         if (L.teste_34 !== "34") return;
+        try { var x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null"); if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return; } catch (e3) {}
         L.preco_org = "3490"; L.preco_org_termometro = false;
         d.setAttribute("data-p34", "on"); // os dois <script> de baixo saem na hora quando veem isto
         d.removeAttribute("data-bf"); // um ?bf=1 velho: a faixa da Black dizia 19,90

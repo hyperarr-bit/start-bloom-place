@@ -26,6 +26,8 @@ import { bracoCkoDoHtml } from "@/landing/regras";
 // 09/12 (o gate "testes da landing verdes"): a fixture de 07/11 (HEAD 08bc1145) não acompanhou o ?bf=1 (a faixa do cartão ganhou o par
 // "Black Friday 🤍 · hoje") e falhava até no origin/main. Regravada com o MESMO roteiro (GRAVAR_FIXTURE_CKO=1) numa cópia limpa do origin/main
 // 8c2d0df0 (o que está no ar), nada deste ramo dentro: continua sendo "a página de hoje antes de mexer".
+// 29/12: só a frase .lp2-como-entrar mudou de propósito ("Entrar sem senha" → "Receber código", o botão que a tela de entrar mostra agora); trocada na
+// fixture à mão, o resto do arquivo ficou igual.
 const FIXTURE = resolve(__dirname, "fixtures/organizar-hoje-8c2d0df0.json");
 const COMBOS: Array<[Lp, Pix]> = [["atual", "atual"], ["atual", "b"], ["v2", "atual"], ["v2", "b"]];
 const fixture = () => JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, Roteiro>;

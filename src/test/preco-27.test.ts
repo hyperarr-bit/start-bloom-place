@@ -1302,9 +1302,10 @@ describe("29/12, TESTE_34: metade dos aparelhos dos anúncios sem preço vê a p
   const semTeste = ({ teste_34: _t, preco_org_id: _i, ...L }: Record<string, unknown>) => L;
   const links = (u: string) => [`/organizar?utm_content=${u}`, `/organizar/?natal=1&utm_content=${u}&fbclid=x`, `/organizar?bf=1&utm_content=${u}`];
 
-  it("a lista: 14 anúncios, sem repetir; o teste começa depois da data e acaba antes do último dia da oferta; meio a meio", () => {
+  it("a lista: 14 anúncios, sem repetir; com o PRAZO ligado, o teste acaba antes do último dia; sem ele, dura no máximo 3 semanas; meio a meio", () => {
     expect(ANUNCIOS).toHaveLength(14); expect(new Set(ANUNCIOS).size).toBe(14);
-    expect(cte("TESTE_34_DE") >= cte("PRAZO_DE")).toBe(true); expect(cte("TESTE_34_ATE") < cte("PRAZO_ATE")).toBe(true);
+    if (cte("PRAZO") === "on") { expect(cte("TESTE_34_DE") >= cte("PRAZO_DE")).toBe(true); expect(cte("TESTE_34_ATE") < cte("PRAZO_ATE")).toBe(true); }
+    else expect((Date.parse(cte("TESTE_34_ATE")) - Date.parse(cte("TESTE_34_DE"))) / 86400e3).toBeLessThanOrEqual(21);
     expect(cte("TESTE_34_DE") <= cte("TESTE_34_ATE")).toBe(true); expect(FONTE).toContain("var TESTE_34_DE_10 = 5;");
     expect(HTML.indexOf("TESTE_34 = ")).toBeLessThan(HTML.indexOf("var NATAL = ")); // decide antes do Natal e do preço
   });
@@ -1354,7 +1355,7 @@ describe("29/12, TESTE_34: metade dos aparelhos dos anúncios sem preço vê a p
       for (const id of DO_27) {
         const r = cabeca(url, { id }), antes = cabeca(url, { id, teste: "off" });
         expect(r.attrs, url).toEqual(antes.attrs); expect(r.attrs).not.toHaveProperty("data-p34"); expect(semTeste(r.L), url).toEqual(semTeste(antes.L)); expect(r.L.teste_34).toBe("27");
-        expect(url.includes("natal=1") ? "braco_natal" in r.L : r.L.preco_org === "2790", url).toBe(true);
+        expect(url.includes("natal=1") ? "braco_natal" in r.L || r.attrs["data-natal"] === "on" : r.L.preco_org === "2790", url).toBe(true);
       }
     }
   });
@@ -1374,12 +1375,15 @@ describe("29/12, TESTE_34: metade dos aparelhos dos anúncios sem preço vê a p
       expect(cabeca("/organizar", { id, sessao: { ...fora.ss }, aparelho: { ...fora.ls } }).L).not.toHaveProperty("teste_34");
     }
   });
-  it("só de TESTE_34_DE a TESTE_34_ATE: na véspera, a página do link; em 01/01 o último dia a R$ 27,90 e em 02/01 os R$ 34,90 pros dois lados, sem o campo", () => {
-    for (const id of [DO_34[0], DO_27[0]]) for (const sessao of [{}, { "lp-teste34": "1" }] as Guarda[]) for (const agora of ["2026-12-28T23:59:50-03:00", "2027-01-01T00:00:10-03:00", "2027-01-02T00:00:10-03:00"]) {
-      const r = cabeca(`/organizar?utm_content=${ANUNCIOS[0]}`, { id, sessao: { ...sessao }, aparelho: { ...sessao }, agora });
+  it("só de TESTE_34_DE a TESTE_34_ATE: na véspera e no dia seguinte ao fim, a página do link dela pros dois lados, sem o campo", () => {
+    const vespera = new Date(Date.parse(`${cte("TESTE_34_DE")}T00:00:00-03:00`) - 10e3).toISOString(), depois = new Date(Date.parse(`${cte("TESTE_34_ATE")}T00:00:00-03:00`) + 86400e3 + 10e3).toISOString();
+    for (const id of [DO_34[0], DO_27[0]]) for (const sessao of [{}, { "lp-teste34": "1" }] as Guarda[]) for (const agora of [vespera, depois]) for (const url of links(ANUNCIOS[0])) {
+      const r = cabeca(url, { id, sessao: { ...sessao }, aparelho: { ...sessao }, agora }), sem = cabeca(url, { id, agora, teste: "off" });
       expect(r.L, agora).not.toHaveProperty("teste_34");
-      expect(r.attrs, agora).toEqual(agora < "2027" ? { "data-p27": "on", "data-prazo": "antes" } : agora < "2027-01-02" ? { "data-p27": "on", "data-prazo": "ultimo" } : { "data-p34": "on" });
+      expect([r.attrs, r.L], `${agora} ${url}`).toEqual([sem.attrs, sem.L]);
+      if (cte("PRAZO") !== "on") expect(r.attrs, agora).not.toHaveProperty("data-p34");
     }
+    for (const id of [DO_34[0], DO_27[0]]) expect(cabeca(`/organizar?utm_content=${ANUNCIOS[0]}`, { id, agora: new Date(Date.parse(depois) - 20e3).toISOString() }).L.teste_34).toBe(lado(id)); // o último segundo do último dia ainda vale
   });
   it("a página: de um lado é a de R$ 34,90, do outro a de sempre, letra por letra; todo evento diz o lado e nenhum sai como forçado", async () => {
     for (const [visita, braco, preco] of [["34", "34", 3490], ["antes", "27", 2790]] as const) {

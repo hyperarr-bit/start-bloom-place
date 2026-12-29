@@ -33,9 +33,9 @@ describe("o HTML da troca", () => {
     expect(semPreco27(HTML)).not.toMatch(/PRECO_27|data-p27|ano-novo|lp-preco27/);
     expect(semNatal(HTML)).toBe(HOJE);
   });
-  it("nasce ligado pro dia certo: 26/12, termômetro de 2 em 10 (ou meio a meio) até 04/01, Ano Novo de 24/12 a 31/01; os textos do Ano Novo não têm prazo", () => {
+  it("ligado desde 26/12, o sorteio do 19,90 parou nesse dia, Ano Novo de 24/12 a 31/01; os textos do Ano Novo não têm prazo", () => {
     expect([2, 5]).toContain(DE_10);
-    for (const t of ['var PRECO_27 = "on";', 'var PRECO_27_DE = "2026-12-26";', 'var TERMOMETRO_ATE = "2027-01-04";', `var TERMOMETRO_DE_10 = ${DE_10};`, 'var ANO_NOVO_DE = "2026-12-24";', 'var ANO_NOVO_ATE = "2027-01-31";']) expect(HTML.split(t)).toHaveLength(2);
+    for (const t of ['var PRECO_27 = "on";', 'var PRECO_27_DE = "2026-12-26";', 'var TERMOMETRO_ATE = "2026-12-26";', `var TERMOMETRO_DE_10 = ${DE_10};`, 'var ANO_NOVO_DE = "2026-12-24";', 'var ANO_NOVO_ATE = "2027-01-31";']) expect(HTML.split(t)).toHaveLength(2);
     // o dia seguinte ao fim do Natal: nenhum dia no meio volta pra 19,90
     const ate = HTML.match(/var NATAL_ATE = "([\d-]+)";/)![1];
     expect(ate >= "2026-12-25").toBe(true); // 26/12: o Natal passou a ir até 31/12 (a 27,90 também)
@@ -51,7 +51,9 @@ describe("o HTML da troca", () => {
 });
 
 /* ───────── 2. o <head> ───────── */
-const script = HTML.match(RE_PRECO27_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1].replace(/var PRAZO = "\w+";/, 'var PRAZO = "off";'); // 26/12: o PRAZO tem os testes dele (5c), que ligam a chave
+const NO_AR = HTML.match(RE_PRECO27_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1]; // 29/12: como está na página (5d)
+// 26/12: o PRAZO tem os testes dele (5c), que ligam a chave; 29/12: o sorteio parou na página, e a conta dele segue testada com a data de antes
+const script = NO_AR.replace(/var PRAZO = "\w+";/, 'var PRAZO = "off";').replace(/var TERMOMETRO_ATE = "[\d-]+";/, 'var TERMOMETRO_ATE = "2027-01-04";');
 type Guarda = Record<string, string>;
 function rodar(url: string, o: { agora?: string; id?: string | null; cookie?: string; sessao?: Guarda; natal?: boolean; bf?: boolean; fonte?: string; landing?: Record<string, unknown> } = {}) {
   const u = new URL(url, "https://www.coreaplicativo.com.br");
@@ -677,8 +679,8 @@ describe("a volta do banco (3DS) que atravessa uma troca de preço", { timeout: 
 describe("PRAZO: quem vê a data, quem paga R$ 34,90 e desde quando", () => {
   const cte = (n: string) => HTML.match(new RegExp(`var ${n} = "([^"]*)";`))![1];
   const ligado = (de: string, ate: string) => {
-    const f = script.replace(/var PRAZO = "\w+";/, 'var PRAZO = "on";').replace(/var PRAZO_DE = "[\d-]+";/, `var PRAZO_DE = "${de}";`).replace(/var PRAZO_ATE = "[\d-]+";/, `var PRAZO_ATE = "${ate}";`);
-    expect(f).toContain(`var PRAZO = "on";`); expect(f).toContain(`var PRAZO_DE = "${de}";`); expect(f).toContain(`var PRAZO_ATE = "${ate}";`);
+    const f = script.replace(/var PRAZO = "\w+";/, 'var PRAZO = "on";').replace(/var PRAZO_DE = "[\d-]+";/, `var PRAZO_DE = "${de}";`).replace(/var PRAZO_ATE = "[\d-]+";/, `var PRAZO_ATE = "${ate}";`).replace(/var PRAZO_SOBE = "\w+";/, 'var PRAZO_SOBE = "on";');
+    expect(f).toContain(`var PRAZO = "on";`); expect(f).toContain(`var PRAZO_SOBE = "on";`); expect(f).toContain(`var PRAZO_DE = "${de}";`); expect(f).toContain(`var PRAZO_ATE = "${ate}";`);
     return f;
   };
   const links = ["/organizar", "/organizar?utm_content=7", "/organizar?ano-novo=1", "/organizar?natal=1", "/organizar?bf=1", "/organizar?preco27=27", "/organizar?preco27=19", "/organizar?prazo=antes", "/organizar?prazo=ultimo", "/organizar?ano-novo=1&prazo=antes&preco27=27"];
@@ -1026,6 +1028,53 @@ describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
   });
 });
 
+/* ───────── 5d. 29/12: a página como está (os dois <script> do <head>, sem trocar chave nenhuma) ───────── */
+describe("29/12: a data fica até o último dia e o preço não sobe no dia seguinte", { timeout: 120000 }, () => {
+  const NATAL_NO_AR = HTML.match(RE_NATAL_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1];
+  /** os dois na ordem da página; `sessao` = o que a aba já guardou */
+  const chegar = (url: string, agora: string, id: string | null, sessao: Guarda = {}) => {
+    const a = rodar(url, { agora, id, sessao: { ...sessao }, landing: { org_stripe: "on" }, fonte: NATAL_NO_AR });
+    const b = rodar(url, { agora, id, sessao: a.ss, landing: a.L, natal: a.attrs["data-natal"] === "on", fonte: NO_AR });
+    return { attrs: b.attrs, L: b.L! };
+  };
+  const ATE_O_FIM = ["2026-12-29T14:30:00-03:00", "2026-12-31T23:59:50-03:00", "2027-01-01T00:00:10-03:00", "2027-01-01T23:59:50-03:00"];
+  const DEPOIS = ["2027-01-02T00:00:10-03:00", "2027-01-04T12:00:00-03:00", "2027-01-05T12:00:00-03:00", "2027-01-31T23:59:50-03:00", "2027-02-01T00:00:10-03:00", "2027-06-01T12:00:00-03:00"];
+  const LINKS = ["/organizar", "/organizar?utm_content=7", "/organizar?ano-novo=1", "/organizar?natal=1", "/organizar?bf=1", "/organizar?preco27=27", "/organizar?preco27=19"];
+  const ABAS: Guarda[] = [{}, { "lp-ano-novo": "1" }, { "lp-natal": "1" }, { "lp-preco27": "27" }, { "lp-preco27": "19" }];
+  it("em qualquer dia, link, aba e aparelho: 27,90 na linha de sempre, nunca 19,90 nem 34,90, e ninguém na conta do sorteio", () => {
+    for (const agora of [...ATE_O_FIM, ...DEPOIS]) for (const url of LINKS) for (const id of [ID_19, ID_27, null]) for (const sessao of ABAS) {
+      const { attrs, L } = chegar(url, agora, id, sessao), onde = `${agora} ${url} ${JSON.stringify(sessao)}`;
+      expect(attrs["data-p34"], onde).toBeUndefined();
+      expect([attrs["data-p27"], attrs["data-natal"]].filter(Boolean), onde).toEqual(["on"]);
+      if (!attrs["data-natal"]) expect(L, onde).toMatchObject({ preco_org: "2790", preco_org_termometro: false });
+    }
+  });
+  it("até 31/12 a data só no link de Ano Novo; em 01/01 o último dia em todo link", () => {
+    for (const id of [ID_19, ID_27, null]) {
+      for (const agora of ATE_O_FIM.slice(0, 2)) {
+        expect(chegar("/organizar", agora, id).attrs, agora).toEqual({ "data-p27": "on", "data-prazo": "antes" });
+        expect(chegar("/organizar?ano-novo=1", agora, id).attrs, agora).toEqual({ "data-p27": "on", "data-ano-novo": "on", "data-prazo": "antes" });
+      }
+      for (const agora of ATE_O_FIM.slice(2)) for (const url of LINKS) expect(chegar(url, agora, id).attrs, `${agora} ${url}`).toMatchObject({ "data-p27": "on", "data-prazo": "ultimo" });
+    }
+  });
+  it("de 02/01 em diante: nenhuma data, nem pela aba nem pela prévia velha; a faixa de Ano Novo sem prazo só no link dela e até 31/01", () => {
+    for (const agora of DEPOIS) for (const id of [ID_19, ID_27, null]) {
+      const dia = new Date(Date.parse(agora) - 3 * 3600e3).toISOString().slice(0, 10);
+      for (const url of ["/organizar", "/organizar?natal=1", "/organizar?prazo=ultimo", "/organizar?prazo=antes"]) for (const sessao of [{}, { "lp-prazo": "ultimo" }, { "lp-prazo": "antes" }] as Guarda[])
+        expect(chegar(url, agora, id, sessao).attrs, `${agora} ${url}`).toEqual({ "data-p27": "on" });
+      expect(chegar("/organizar?ano-novo=1", agora, id).attrs, agora).toEqual(dia <= "2027-01-31" ? { "data-p27": "on", "data-ano-novo": "on" } : { "data-p27": "on" });
+      expect(chegar("/organizar", agora, id).L).not.toHaveProperty("prazo");
+    }
+  });
+  it("a prévia ?prazo=depois segue mostrando e cobrando R$ 34,90, marcada como forçada; ?prazo=auto desfaz", () => {
+    for (const agora of [...ATE_O_FIM, ...DEPOIS]) {
+      expect(chegar("/organizar?prazo=depois", agora, ID_27)).toEqual({ attrs: { "data-p34": "on" }, L: { org_stripe: "on", preco_org: "3490", preco_org_termometro: false, preco_org_forcado: true } });
+      expect(chegar("/organizar?prazo=auto", agora, ID_27, { "lp-prazo": "depois" }).attrs["data-p34"]).toBeUndefined();
+    }
+  });
+});
+
 /* ───────── 6. as outras páginas do vitalício ───────── */
 describe("/tudo, /planner e /dia: 27,90 pela mesma linha do servidor", { timeout: 60000 }, () => {
   const paginas = [["tudo", "mountPayment"], ["planner", "mountPayment"], ["dia", "openPayment"]] as const;
@@ -1103,7 +1152,7 @@ describe("o cartão do /organizar no painel conta as vendas de 27,90 (linha p202
 describe("28/12: metade dos aparelhos do link de Natal vê a faixa de Ano Novo com o último dia", { timeout: 180000 }, () => {
   const deDoHtml = Number(HTML.match(/var NATAL_DATA_DE_10 = (\d+);/)![1]);
   const doNatal = (de10: number) => { const f = HTML.match(RE_NATAL_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1].replace(/var NATAL_DATA_DE_10 = \d+;/, `var NATAL_DATA_DE_10 = ${de10};`); expect(f).toContain(`= ${de10};`); return f; };
-  const doPreco = HTML.match(RE_PRECO27_BLOCO)![0].match(/<script>([\s\S]*?)<\/script>/)![1]; // como está no ar, com o PRAZO dele
+  const doPreco = NO_AR; // como está no ar, com o PRAZO dele
   /** os dois <script> do <head> na ordem da página */
   const cabeca = (url: string, o: { agora?: string; id?: string | null; cookie?: string; sessao?: Guarda; de10?: number } = {}) => {
     const agora = o.agora ?? "2026-12-28T12:00:00-03:00";
@@ -1148,12 +1197,12 @@ describe("28/12: metade dos aparelhos do link de Natal vê a faixa de Ano Novo c
       expect(r.attrs, url).toEqual(url === "/organizar?ano-novo=1" ? FAIXA.data : url.startsWith("/organizar") ? { "data-p27": "on", "data-prazo": "antes" } : {});
     }
   });
-  it("acaba com o Natal: em 01/01 o último dia e em 02/01 os R$ 34,90 valem pros dois lados, sem o campo", () => {
+  it("acaba com o Natal: em 01/01 o último dia e em 02/01 a página sem data valem pros dois lados, sem o campo", () => {
     for (const id of [COM_DATA, COM_NATAL]) for (const sessao of [{}, { "lp-natal": "1" }] as Guarda[]) {
       const u = cabeca("/organizar?natal=1", { id, sessao, agora: "2027-01-01T00:00:10-03:00" });
       expect(u.attrs).toEqual({ "data-p27": "on", "data-prazo": "ultimo" }); expect(u.L).not.toHaveProperty("braco_natal");
       const d = cabeca("/organizar?natal=1", { id, sessao, agora: "2027-01-02T00:00:10-03:00" });
-      expect(d.attrs).toEqual({ "data-p34": "on" }); expect(d.L).not.toHaveProperty("braco_natal");
+      expect(d.attrs).toEqual({ "data-p27": "on" }); expect(d.L).not.toHaveProperty("braco_natal");
     }
   });
   it("celular com o relógio atrasado: a de Natal a R$ 27,90, fora da conta", () => {

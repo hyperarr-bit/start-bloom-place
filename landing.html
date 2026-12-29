@@ -1475,16 +1475,20 @@
       // vale "depois". Antes de ligar: a linha "org34" publicada no servidor e 1 compra de verdade em ?prazo=depois. NATAL_ATE tem que acabar antes
       // de PRAZO_ATE. No dia seguinte ao último, nenhum anúncio pode dizer R$ 27,90. Rollback: PRAZO = "off" (todo mundo volta pra 27,90), nunca
       // tirando a linha "org34" do servidor: quem já pagou por ela ficaria sem o acesso.
+      // 29/12, PRAZO_SOBE: "off" = a data fica até o último dia, igual, e no dia seguinte a faixa volta à de sempre, sem data, com o mesmo preço
+      // ("depois" só existe na prévia do dono). "on" = a subida pra R$ 34,90 pra todo mundo descrita em cima. TERMOMETRO_ATE foi junto pro dia em
+      // que o sorteio parou (26/12): passado o último dia, só a data dele seguraria o 19,90.
       (function () {
         var PRECO_27 = "on";
         var PRECO_27_DE = "2026-12-26";
-        var TERMOMETRO_ATE = "2027-01-04";
+        var TERMOMETRO_ATE = "2026-12-26";
         var TERMOMETRO_DE_10 = 2;
         var ANO_NOVO_DE = "2026-12-24";
         var ANO_NOVO_ATE = "2027-01-31";
         var PRAZO = "on";
         var PRAZO_DE = "2026-12-27";
         var PRAZO_ATE = "2027-01-01";
+        var PRAZO_SOBE = "off";
         if (PRECO_27 !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var d = document.documentElement;
         if (d.getAttribute("data-natal") === "on") return; // até NATAL_ATE o Natal manda (já é 27,90)
@@ -1496,14 +1500,15 @@
           else if (f === "auto") sessionStorage.removeItem("lp-preco27");
           else f = sessionStorage.getItem("lp-preco27");
         } catch (e1) {}
-        var prazo = PRAZO !== "on" || hoje < PRAZO_DE ? "" : hoje < PRAZO_ATE ? "antes" : hoje === PRAZO_ATE ? "ultimo" : "depois", previa = null;
+        var prazo = PRAZO !== "on" || hoje < PRAZO_DE ? "" : hoje < PRAZO_ATE ? "antes" : hoje === PRAZO_ATE ? "ultimo" : "depois", previa = null, passou = prazo === "depois";
+        if (passou && PRAZO_SOBE !== "on") prazo = "";
         try {
           previa = q && q.get("prazo");
           if (/^(antes|ultimo|depois)$/.test(previa || "")) sessionStorage.setItem("lp-prazo", previa);
           else if (previa === "auto") sessionStorage.removeItem("lp-prazo");
           else previa = sessionStorage.getItem("lp-prazo");
         } catch (e6) {}
-        if (prazo === "depois" || !/^(antes|ultimo|depois)$/.test(previa || "")) previa = null;
+        if (prazo === "depois" || !(passou ? /^depois$/ : /^(antes|ultimo|depois)$/).test(previa || "")) previa = null;
         if (previa) prazo = previa;
         if (prazo === "depois" && (window.__landing || {}).org_stripe === "on") { // Stripe desligada = o caminho antigo, que só cobra 27,90: aí a página diz 27,90
           var P = window.__landing;

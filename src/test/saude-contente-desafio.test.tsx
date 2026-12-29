@@ -132,6 +132,40 @@ describe("Contente e Desafio não se misturam", () => {
     abrir("Desafio"); expect(desafio().value).toBe("beber 2 litros");
   });
 
+  it("site e depois Desafio do app antigo no mesmo dia: o texto novo fica em Desafio e o Contente volta", () => {
+    const dados: Record<string, unknown> = {};
+    montar(dados);
+    abrir("Contente"); escrever(contente(), "dormi bem"); // no site
+    const app = appAntigo(dados); app.toca("desafio"); app.escreve("beber 2 litros");
+    cleanup(); montar(dados);
+    expect(desafio().value).toBe("beber 2 litros");
+    abrir("Contente"); expect(contente().value).toBe("dormi bem");
+    cleanup(); montar(dados);
+    expect(contente().value).toBe("dormi bem");
+    abrir("Desafio"); expect(desafio().value).toBe("beber 2 litros");
+  });
+  it("só tocar num cartão no site não prende o Desafio escrito depois no app antigo", () => {
+    for (const cartao of ["Descontente", "Contente", "Desafio"] as const) {
+      cleanup();
+      const dados: Record<string, unknown> = {};
+      montar(dados); abrir(cartao);
+      const app = appAntigo(dados); app.toca("desafio"); app.escreve("beber 2 litros");
+      cleanup(); montar(dados);
+      expect(desafio().value).toBe("beber 2 litros");
+      abrir("Contente"); expect(contente().value).toBe("");
+    }
+  });
+  it("Contente reescrito no app antigo aparece em Contente, e o Desafio do site fica", () => {
+    const dados: Record<string, unknown> = {};
+    montar(dados);
+    abrir("Desafio"); escrever(desafio(), "andar 30 min");
+    abrir("Contente"); escrever(contente(), "dormi bem");
+    const app = appAntigo(dados); app.toca("contente"); app.escreve("dia leve");
+    cleanup(); montar(dados);
+    expect(contente().value).toBe("dia leve");
+    abrir("Desafio"); expect(desafio().value).toBe("andar 30 min");
+  });
+
   it("a lista do Descontente continua inteira depois de escrever nos outros dois", () => {
     const dados: Record<string, unknown> = {};
     montar(dados);

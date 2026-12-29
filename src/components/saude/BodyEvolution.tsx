@@ -78,6 +78,8 @@ interface SentimentEntry {
   /** na entrada do dia, o texto do CONTENTE; na entrada "desafio:<dia>", o do DESAFIO */
   note: string;
   items?: string[];
+  /** só na entrada "desafio:<dia>": como estava o texto do CONTENTE na última gravação daqui */
+  contente?: string;
 }
 
 /** 28/12 (chamado 8b491be9): CONTENTE e DESAFIO gravavam no mesmo `note`, e o que se escrevia num aparecia no outro. O DESAFIO ganhou uma entrada
@@ -85,11 +87,13 @@ interface SentimentEntry {
  *  carrega as outras entradas sem mexer. */
 const chaveDesafio = (dia: string) => `desafio:${dia}`;
 
-/** Os dois textos do dia. Sem a entrada do desafio (registro de antes, ou de app antigo), o `note` é do cartão que ficou aberto. */
+/** Os dois textos do dia. O app antigo grava tudo no `note` do dia: se o cartão aberto é o DESAFIO e o texto não é o que saiu daqui (diferente da
+ *  cópia, ou registro de antes, sem cópia), ele é do DESAFIO, e o CONTENTE volta da cópia. */
 const textosDoDia = (log: Record<string, SentimentEntry>, dia: string) => {
   const doDia = log[dia], desafio = log[chaveDesafio(dia)];
-  if (!desafio && doDia?.sentiment === "desafio") return { contente: "", desafio: doDia.note || "" };
-  return { contente: doDia?.note || "", desafio: desafio?.note || "" };
+  const note = doDia?.note || "";
+  if (doDia?.sentiment === "desafio" && desafio?.contente !== note) return { contente: desafio?.contente || "", desafio: note };
+  return { contente: note, desafio: desafio?.note || "" };
 };
 
 const sentiments = [
@@ -200,7 +204,7 @@ export const BodyEvolution = () => {
           note: muda.contente ?? t.contente,
           items: muda.items ?? antes?.items ?? [],
         },
-        [chaveDesafio(today)]: { sentiment: "desafio", note: muda.desafio ?? t.desafio },
+        [chaveDesafio(today)]: { sentiment: "desafio", note: muda.desafio ?? t.desafio, contente: muda.contente ?? t.contente },
       };
     });
 

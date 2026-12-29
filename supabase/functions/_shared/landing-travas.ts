@@ -81,6 +81,26 @@ export async function jaTemOCore(admin: ClienteMin, args: {
   return { jaTem: false };
 }
 
+/**
+ * 28/12: a mesma pergunta pro checkout da Stripe, só pelo E-MAIL digitado. Olha o e-mail gravado na própria compra (`customer_email`), sem
+ * percorrer as contas: responde em 1 consulta. Só o vitalício ativo segura (quem é do mensal continua podendo comprar). A comparação é em
+ * minúsculas: uma linha antiga gravada com maiúscula não é achada, e a compra segue como antes desta trava.
+ * Erro ou demora = "não sei" = deixa pagar (nunca trava uma venda por falha nossa).
+ */
+export async function emailJaTemOCore(admin: ClienteMin, email: string | null | undefined, opcoes: { tetoMs?: number; agora?: number } = {}): Promise<boolean> {
+  const e = String(email ?? "").trim().toLowerCase();
+  if (!EMAIL_OK.test(e)) return false;
+  const ler = async (): Promise<boolean> => {
+    try {
+      const { data, error } = await admin.from("subscriptions").select("status, plan, billing_period, current_period_end").eq("customer_email", e);
+      return !error && temVitalicioAtivo(Array.isArray(data) ? data as LinhaAcesso[] : [], opcoes.agora);
+    } catch { return false; }
+  };
+  let teto: ReturnType<typeof setTimeout> | undefined;
+  const demorou = new Promise<boolean>((ok) => { teto = setTimeout(() => ok(false), opcoes.tetoMs ?? 1500); });
+  try { return await Promise.race([ler(), demorou]); } finally { clearTimeout(teto); }
+}
+
 /* ───────────────────────── 1 pedido = 1 aviso (webhook_events, chave primária) ───────────────────────── */
 
 export const chaveDobro = (orderId: string): string => `pix-dobro:${orderId}`;
@@ -127,7 +147,7 @@ export async function registrarPagoEmDobro(admin: ClienteMin, args: {
       user_id: args.userId, source: "pix_em_dobro", status: "open",
       message: [
         `Pix pago em dobro · ${reais(args.amountCents)} · ${quando}`,
-        "A conta já tinha o CORE pra sempre; este pagamento não mudou nada na conta. Devolver pelo Asaas.",
+        `A conta já tinha o CORE pra sempre; este pagamento não mudou nada na conta. Devolver ${args.orderId.startsWith("pi_") ? "pela Stripe" : "pelo Asaas"}.`,
         `Pedido a devolver: ${args.orderId}`,
         args.pedidoAnterior ? `Pedido que já valia: ${args.pedidoAnterior}` : null,
       ].filter(Boolean).join("\n"),

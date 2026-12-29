@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { criarOuReaproveitar, formUrl, metadataDoPedido, validarPedidoStripe } from "../_shared/stripe-criar.ts";
+import { emailJaTemOCore } from "../_shared/landing-travas.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: Record<string, unknown>, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -33,7 +34,7 @@ serve(async (req) => {
     const ip = (req.headers.get("x-forwarded-for") ?? req.headers.get("cf-connecting-ip") ?? "").split(",")[0]?.trim() || null;
     const md = metadataDoPedido(p, { userId, ip, ua: req.headers.get("user-agent"), agoraIso: new Date().toISOString() });
 
-    const r = await criarOuReaproveitar({ admin, stripe, log }, p, md, { userId, ip });
+    const r = await criarOuReaproveitar({ admin, stripe, log, jaTem: (email) => emailJaTemOCore(admin, email) }, p, md, { userId, ip });
     return json(r.corpo, r.status);
   } catch (e) {
     log("erro", { msg: String(e).slice(0, 120) });

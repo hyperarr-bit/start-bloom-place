@@ -180,10 +180,16 @@ export type ChamarStripe = (caminho: string, pares: Array<[string, string]> | nu
  * enquanto o PI aceita. Devolve o client_secret, o status e o Pix pendente (a recarga mostra o MESMO QR).
  */
 export async function criarOuReaproveitar(
-  deps: { admin: ClienteMin; stripe: ChamarStripe; log: (m: string, d?: Record<string, unknown>) => void; agoraMs?: number },
+  deps: {
+    admin: ClienteMin; stripe: ChamarStripe; log: (m: string, d?: Record<string, unknown>) => void; agoraMs?: number;
+    /** 28/12: este e-mail já tem o CORE pra sempre? (_shared/landing-travas.ts emailJaTemOCore) Sem isto: o fluxo de sempre. */
+    jaTem?: (email: string) => Promise<boolean>;
+  },
   p: PedidoStripe, md: Record<string, string>, ctx: { userId: string | null; ip: string | null },
 ): Promise<{ status: number; corpo: Record<string, unknown> }> {
   const { admin, stripe, log } = deps;
+  // 28/12: quem já tem o CORE pra sempre não paga de novo. Só quando o e-mail chega (a hora de pagar), junto com a leitura do PI (não atrasa)
+  const conferindo = p.email && deps.jaTem ? deps.jaTem(p.email).catch(() => false) : null;
   const oferta = ofertaDoPedido(p);
   // 22/11 (AB_PRECO_OFERTA): o braço de preço (só /oferta). null = a /oferta de sempre — todo o caminho abaixo fica igual a hoje
   const bracoPreco = oferta.pagina === OFERTAS_STRIPE.oferta.pagina ? (p.bracoPreco ?? null) : null;
@@ -236,6 +242,8 @@ export async function criarOuReaproveitar(
   // requires_action (3DS abandonado / Pix gerado) também aceita mudar metadata e receipt_email na Stripe — só quando é uma NOVA
   // tentativa de pagar (veio e-mail ou CPF); a recarga só lê (o Pix pendente fica intacto)
   if (PODE_ATUALIZAR.has(String(j.status)) || (String(j.status) === "requires_action" && (p.email || p.cpf))) {
+    // o PI fica como está (sem e-mail novo, sem cobrança); a página mostra "Você já tem o CORE"
+    if (conferindo && await conferindo) { log("já tem o CORE — não cobra de novo", { pagina: oferta.pagina }); return { status: 200, corpo: { ok: false, ja_tem: true } }; }
     const salvar = p.salvarCartao === true && oferta.pagina === "oferta" && !!p.email;
     let up = await stripe(`payment_intents/${j.id}`, paramsAtualizar(md, p.email, (j.metadata ?? {}) as Record<string, string>, p.cpf, salvar));
     // revisão A3: a Stripe recusou o setup_future_usage (ex.: junto com parcelas) → repete SEM ele e a venda segue (o presente cai pro Pix)

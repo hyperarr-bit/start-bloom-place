@@ -10,6 +10,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { criarOuReaproveitar, formUrl, metadataDoPedido, validarPedidoStripe } from "../_shared/stripe-criar.ts";
+import { emailJaTemOCore } from "../_shared/landing-travas.ts";
 import { ENV_PRECO_OFERTA_SERVIDOR, bracoPrecoLiberado } from "../_shared/stripe-ofertas.ts";
 import { ENV_PLANOS_SERVIDOR, assinarAppWeb, assinarPixPlanos, cartaoAppWeb, familiaDaPagina, pixAppWeb, planosTravadoNoServidor, validarAcaoAppWeb } from "../_shared/stripe-app-web.ts";
 
@@ -61,7 +62,7 @@ serve(async (req) => {
         : await assinarAppWeb(deps, p, md, ctx, { pm: acao.pm!, returnUrl: familia.retorno });
       return json(r.corpo, r.status);
     }
-    const r = await criarOuReaproveitar({ admin, stripe, log }, p, md, { userId, ip });
+    const r = await criarOuReaproveitar({ admin, stripe, log, jaTem: (email) => emailJaTemOCore(admin, email) }, p, md, { userId, ip });
     return json(r.corpo, r.status);
   } catch (e) {
     log("erro", { msg: String(e).slice(0, 120) });

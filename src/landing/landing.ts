@@ -2379,6 +2379,13 @@ const levarAoJaTem = () => {
   ir();
   requestAnimationFrame(ir);
 };
+/** a camada do pagamento fechou (o "voltar" do navegador responde depois) → a página para no cartão "Você já tem o CORE" */
+const irAoJaTemAoFechar = () => {
+  const oc = document.getElementById("oc");
+  if (!oc) return;
+  const obs = new MutationObserver(() => { if (oc.hidden) { obs.disconnect(); levarAoJaTem(); } });
+  obs.observe(oc, { attributes: true, attributeFilter: ["hidden"] });
+};
 /** 06/11: com o teste ativo, quem pagou fica marcada nos 2 braços (o checkout não marca). O "Você já tem o CORE" entra atrás da camada, e o X leva até ele. */
 /** o e-mail da compra: guardado ao tocar em Pagar, porque na hora do "pago" o campo já saiu da tela (Pix: fase do QR; 3DS: a página recarregou). A aba guarda pra volta do banco e pra recarga com o QR na tela. */
 const CHAVE_EMAIL_PAGANDO = "oferta-email-pagando";
@@ -2394,10 +2401,7 @@ const aoPagarStripe = () => {
   jaTem = lerCompra();
   render();
   sairDaOfertaNova();
-  const oc = document.getElementById("oc");
-  if (!oc) return;
-  const obs = new MutationObserver(() => { if (oc.hidden) { obs.disconnect(); levarAoJaTem(); } });
-  obs.observe(oc, { attributes: true, attributeFilter: ["hidden"] });
+  irAoJaTemAoFechar();
 };
 const eventoStripe: typeof evento = LPO_NOVA || LPO_ATIVO
   ? (nome, dados) => { evento(nome, dados); if (nome === "landing_stripe_pagar") guardarEmailPagando(); if (nome === "landing_stripe_pago") { try { aoPagarStripe(); } catch { /* o Purchase vem logo depois: nada aqui pode impedir */ } } }
@@ -2603,10 +2607,7 @@ const aoPagarStripeOrg = () => {
   try { sessionStorage.removeItem(CHAVE_EMAIL_PAGANDO); } catch { /* noop */ }
   jaTem = lerCompra();
   render();
-  const oc = document.getElementById("oc");
-  if (!oc) return;
-  const obs = new MutationObserver(() => { if (oc.hidden) { obs.disconnect(); levarAoJaTem(); } });
-  obs.observe(oc, { attributes: true, attributeFilter: ["hidden"] });
+  irAoJaTemAoFechar();
 };
 const eventoOrganizar: typeof evento = (nome, dados) => {
   evento(nome, dados);
@@ -2644,6 +2645,8 @@ const opcoesOrganizar = () => ({
   // 09/12 rodada 4 (crítica r3 oferta-pix-pos MÉDIA): o Pix gerado fica no aparelho (24 h; o e-mail só no localStorage) — a volta por outro caminho reconhece
   aoTrocarEmailDoPix: (p: { pi: string; email: string }) => { const g = lerPixStripe(); if (g?.pi === p.pi) gravarPixStripe({ ...g, email: p.email }, g.em); },
   aoGerarPix: (p: { ref: string; pi: string; email: string }) => gravarPixStripe(pedidoOrg.pagina !== "organizar" ? { ...p, pagina: pedidoOrg.pagina } : p), // 14/12: o de 27,90 leva a página (26/12: e o de 34,90)
+  // 28/12: o e-mail já tem o CORE pra sempre → nada é cobrado e a oferta vira o "Você já tem o CORE" (o mesmo cartão do Pix de antes)
+  aoJaTer: (email: string) => { mostrarJaTem("servidor", email); if (document.getElementById("oc")?.hidden) levarAoJaTem(); else irAoJaTemAoFechar(); },
 });
 /** 09/12 rodada 3 (crítica r2 oferta-pix-pos 3): o pedaço do checkout não carregou. "Tente de novo" nunca funcionava (o import() que falhou
  *  fica guardado, também pelo navegador): o aviso agora é um botão "Toque pra recarregar" que guarda o e-mail digitado NA ABA e recarrega; na

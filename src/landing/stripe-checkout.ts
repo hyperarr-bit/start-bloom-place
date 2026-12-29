@@ -33,6 +33,7 @@
  *   landing_stripe_fechado {via}          agora também o "voltar" do navegador
  *   landing_stripe_carteira {...}         só com MEDIR_CARTEIRA "on" (abaixo)
  *   landing_stripe_pix_trocou {ok, motivo}   só com PIX_TROCA_CARTAO "on"
+ *   landing_stripe_ja_tem {metodo}        28/12: tocou em pagar com um e-mail que já tem o CORE pra sempre (nada foi cobrado)
  *
  * 23/11 (/tudo): duas opções NOVAS e opcionais — montarEm (o formulário dentro de um elemento da página, sem camada) e
  * layout "cakto" (a estrutura do checkout da Cakto, com Nome completo só pra Stripe). Sem elas, tudo acima vale igual
@@ -100,11 +101,14 @@ export type OpcoesCheckout = {
   aoGerarPix?: (p: { ref: string; pi: string; email: string }) => void;
   /** 27/12: o servidor confirmou a troca do e-mail do Pix velho (a página atualiza o que guardou no aparelho) */
   aoTrocarEmailDoPix?: (p: { pi: string; email: string }) => void;
+  /** 28/12: na hora de pagar o servidor disse que este e-mail já tem o CORE pra sempre (nada foi cobrado): a camada fecha e a página mostra o
+   *  "Você já tem o CORE" dela. Sem isto (ou com montarEm): o aviso sai embaixo do e-mail, no próprio checkout. */
+  aoJaTer?: (email: string) => void;
 };
 /** 15/11: a compra que acabou de pagar (pro presente): a ref e o PI são a prova pro servidor (a mesma do stripe-status) */
 export type CompraPaga = { ref: string; pi: string; metodo: string; email: string | null; cartao: { marca: string | null; final: string | null } | null };
 
-export type RespostaCriar = { amount?: number; currency?: string; pagina?: string; ok: boolean; clientSecret?: string; pi?: string; erro?: string; status?: string; pix?: PixQr | null };
+export type RespostaCriar = { amount?: number; currency?: string; pagina?: string; ok: boolean; clientSecret?: string; pi?: string; erro?: string; status?: string; pix?: PixQr | null; /** 28/12: o e-mail já tem o CORE pra sempre (o servidor não cobra de novo) */ jaTem?: boolean };
 export type RespostaStatus = { ok: boolean; status?: string; pago?: boolean; metodo?: string | null };
 export type ApiOferta = {
   criar: (corpo: Record<string, unknown>) => Promise<RespostaCriar>;
@@ -195,7 +199,7 @@ const postar = async (fn: string, corpo: Record<string, unknown>): Promise<Recor
   return r.ok ? j : { ...j, ok: false };
 };
 const apiReal: ApiOferta = {
-  criar: async (c) => { const j = await postar(c.pagina === "lp27" || c.pagina === "tudo" || c.pagina === "dia" || c.pagina === "p2027" || c.pagina === "org34" ? "stripe-lp27-criar" : "stripe-criar", c); return { amount: j.amount as number | undefined, currency: j.currency as string | undefined, pagina: j.pagina as string | undefined, ok: j.ok === true, clientSecret: j.client_secret as string | undefined, pi: j.pi as string | undefined, erro: j.erro as string | undefined, status: j.status as string | undefined, pix: (j.pix as PixQr | null | undefined) ?? null }; },
+  criar: async (c) => { const j = await postar(c.pagina === "lp27" || c.pagina === "tudo" || c.pagina === "dia" || c.pagina === "p2027" || c.pagina === "org34" ? "stripe-lp27-criar" : "stripe-criar", c); return { amount: j.amount as number | undefined, currency: j.currency as string | undefined, pagina: j.pagina as string | undefined, ok: j.ok === true, clientSecret: j.client_secret as string | undefined, pi: j.pi as string | undefined, erro: j.erro as string | undefined, status: j.status as string | undefined, pix: (j.pix as PixQr | null | undefined) ?? null, jaTem: j.ja_tem === true }; },
   status: async (c) => { const j = await postar("stripe-status", c); return { ok: j.ok === true, status: j.status as string | undefined, pago: j.pago === true, metodo: (j.metodo as string | null) ?? null }; },
 };
 /** fora do domínio de produção: nada sai pra Stripe. O Pix simulado "cai" 6 s depois de gerado. */
@@ -420,6 +424,8 @@ let consulta: number | null = null;
 let pagando = false;
 let comHistorico = false;
 let ultimaCriacao: RespostaCriar | null = null;
+/** 28/12: a última resposta do servidor foi "este e-mail já tem o CORE pra sempre" */
+let jaTemNoPedido = false;
 /** 15/11: a marca e o final do cartão que pagou (só pro texto "no mesmo cartão Visa •••• 4242" do presente) */
 let cartaoUsado: { marca: string | null; final: string | null } | null = null;
 const icNoHeap = new Set<string>();
@@ -819,6 +825,8 @@ function criarComTeto(corpo: Record<string, unknown>): Promise<RespostaCriar> {
 async function garantirIntento(email: string | null, cpf: string | null = null, cartao = false): Promise<boolean> {
   const o = opc!;
   const r = await criarComTeto(corpoDoPedido(email, cpf, cartao));
+  jaTemNoPedido = r.jaTem === true;
+  if (jaTemNoPedido) return false; // não é erro: quem chamou avisa (avisarQueJaTem)
   if (!r.ok || !r.clientSecret) { o.evento("landing_erro", { onde: "stripe_criar", msg: String(r.erro ?? "falhou").slice(0, 80) }); return false; }
   // A stale deployment must never silently charge the old 67.90 offer on the 27.90 LP.
   if (o.producao && (o.pagina === "lp27" || o.pagina === "tudo" || o.pagina === "dia" || o.pagina === "p2027" || o.pagina === "org34") && (r.amount !== o.precoCentavos || r.currency !== "brl" || r.pagina !== o.pagina)) { o.evento("landing_erro", { onde: "stripe_preco_divergente" }); return false; }
@@ -936,6 +944,17 @@ async function medirCarteira(s: StripeLike) {
   } catch { o.evento("landing_stripe_carteira", { apple_pay: false, google_pay: false, apple_aparelho: aparelho, erro: true }); }
 }
 
+/** 28/12: o e-mail digitado já tem o CORE pra sempre. Nada foi cobrado. Com `aoJaTer` a camada fecha e a página mostra o cartão dela. */
+function avisarQueJaTem(email: string) {
+  const o = opc!;
+  if (est?.email !== email) return; // fechou e reabriu com outro e-mail enquanto o servidor respondia: a resposta é do e-mail de antes
+  o.evento("landing_stripe_ja_tem", { metodo: metodoAtual() });
+  if (!o.aoJaTer || inline) { erroEmail("Esse e-mail já tem o CORE pra sempre. É só entrar no app com ele, sem pagar de novo."); return; }
+  ultimoEmailInicial = null; // "Não fui eu que comprei": a camada reabre com o e-mail da página, e não com este
+  o.aoJaTer(email);
+  if (aberta) pedirFechar("ja_tem");
+}
+
 async function pagar() {
   if (pagando || !opc || !est) return;
   const o = opc;
@@ -983,7 +1002,9 @@ async function pagar() {
   try {
     o.evento("landing_stripe_pagar", { metodo });
     if (metodo === "pix") {
-      if (!(await garantirIntento(email, cpf))) { erroGeral("Não consegui registrar o pagamento. Tente de novo em instantes."); erroAoPagar("criar"); return; }
+      const temIntento = await garantirIntento(email, cpf);
+      if (jaTemNoPedido) { avisarQueJaTem(email); return; }
+      if (!temIntento) { erroGeral("Não consegui registrar o pagamento. Tente de novo em instantes."); erroAoPagar("criar"); return; }
       // rodada 3 (T2-MÉDIA 1, layout "cartao"): o pedido JÁ está pago (ela pagou o Pix que estava no banco) → tela de pago, nunca confirmar de novo
       // rodada 4 (T3-M2): `await` — o botão fica em "Processando…" até a tela de pago (um 2º toque não entra)
       if (o.layout === "cartao" && ultimaCriacao?.status === "succeeded") return await jaEstavaPago(emailDoPedidoAntes);
@@ -1003,6 +1024,7 @@ async function pagar() {
     const sub = await elementos!.submit();
     if (sub?.error) { erroGeral(sub.error.message ?? "Confira os dados do pagamento."); erroAoPagar("validar", sub.error); return; }
     const [temIntento, criado] = await Promise.all([garantirIntento(email, cpf, true), stripe.createPaymentMethod({ elements: elementos, params: { billing_details: nome ? { email, name: (est.titular ?? "").trim() || nome } : { email } } })]);
+    if (jaTemNoPedido) { avisarQueJaTem(email); return; }
     if (criado.error || !criado.paymentMethod) { erroGeral(criado.error?.message ?? "Confira os dados do cartão."); erroAoPagar("cartao", criado.error); return; }
     cartaoUsado = criado.paymentMethod.card ? { marca: criado.paymentMethod.card.brand ?? null, final: criado.paymentMethod.card.last4 ?? null } : null;
     if (!temIntento) { erroGeral("Não consegui registrar o pagamento. Tente de novo em instantes."); erroAoPagar("criar"); return; }
@@ -1470,7 +1492,14 @@ export function esquecerPedidoNaAba(prefixo: string, ref: string): void {
 function pedirFechar(via: string) {
   opc?.evento("landing_stripe_fechado", { via, fase: est?.fase ?? null });
   fechandoPelaTela = true;
-  if (comHistorico) { try { history.back(); return; } catch { /* cai no fechar direto */ } }
+  if (comHistorico) {
+    try {
+      history.back();
+      // 28/12, reserva: no iPhone o "voltar" às vezes é gasto no iframe da demo, e a camada ficava aberta até o 2º toque
+      window.setTimeout(() => { if (aberta && fechandoPelaTela) { comHistorico = false; fecharJa(via); } }, 700);
+      return;
+    } catch { /* cai no fechar direto */ }
+  }
   fecharJa(via);
 }
 function fecharJa(_via: string) {

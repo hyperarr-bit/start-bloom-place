@@ -83,7 +83,9 @@ describe("o <head> da /escolha", () => {
       if (cabecaAntiga) {
         const antes = rodar(cabecaAntiga, url);
         expect(off.attrs).toEqual(antes.attrs);
-        expect(off.mem).toEqual(antes.mem);
+        // id_novo (30/12): marca de aparelho novo, criada depois do <head> antigo; só o TESTE_34 lê
+        const { id_novo: _novo, ...semNovo } = off.mem as Record<string, unknown>;
+        expect(semNovo).toEqual(antes.mem);
         expect(off.replace.mock.calls).toEqual(antes.replace.mock.calls);
       }
     }

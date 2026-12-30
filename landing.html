@@ -1426,9 +1426,10 @@
           var q = new URLSearchParams(location.search), u = q.get("utm_content"), g = sessionStorage, p = localStorage;
           if (q.get("prazo") || q.get("preco27") || g.getItem("lp-prazo") || g.getItem("lp-preco27")) return; // a prévia do dono manda
           if (u || q.get("ano-novo") === "1") {
-            if (ANUNCIOS.indexOf(u) < 0) { g.removeItem("lp-teste34"); p.removeItem("lp-teste34"); }
-            else if (L.id_novo === true) { g.setItem("lp-teste34", "1"); p.setItem("lp-teste34", "1"); }
+            if (ANUNCIOS.indexOf(u) < 0) { g.removeItem("lp-teste34"); p.setItem("lp-teste34", "0"); } // "0" = saiu; vence a marca de outra aba ainda aberta
+            else if (L.id_novo === true && p.getItem("lp-teste34") !== "0") { g.setItem("lp-teste34", "1"); p.setItem("lp-teste34", "1"); }
           }
+          if (p.getItem("lp-teste34") === "0") return;
           if (g.getItem("lp-teste34") !== "1" && p.getItem("lp-teste34") !== "1") return;
         } catch (e) { return; }
         var ok = /^[A-Za-z0-9-]{8,64}$/, id = null;

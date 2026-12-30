@@ -135,6 +135,7 @@ type Janela = Window & {
   /** 30/10: diagnóstico de tempo (medição de desempenho; nada vai pro banco por aqui) */
   __landingDiag?: { terceirosEm: number | null; demoEm: number | null; demoVia: string | null };
   fbq?: (...a: unknown[]) => void;
+  gtag?: (...a: unknown[]) => void;
   TiktokAnalyticsObject?: string;
   requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
 };
@@ -380,12 +381,19 @@ if (TT) {
   } catch { /* nunca derruba a página */ }
 }
 const TT_EVENTO: Record<string, string> = { ViewContent: "ViewContent", InitiateCheckout: "InitiateCheckout", Purchase: "CompletePayment" };
+/** Google Ads: avisa a compra 1 vez por pedido (o Google descarta a repetida pelo transaction_id). Vazio = desligado. */
+const GOOGLE_COMPRA = "AW-18254888989/OVMICMWGydgdEJ2AzoBE";
 const pixel = (ev: string, params: Record<string, unknown> = {}, eventID?: string) => {
   try { if (typeof w.fbq === "function") { if (eventID) w.fbq("track", ev, params, { eventID }); else w.fbq("track", ev, params); } } catch { /* noop */ }
   try {
     if (TT && TT_EVENTO[ev] && w.ttq) {
       const p = { value: params.value, currency: params.currency ?? "BRL", content_type: "product", content_id: "core_vitalicio", content_name: params.content_name };
       if (eventID) w.ttq.track(TT_EVENTO[ev], p, { event_id: eventID }); else w.ttq.track(TT_EVENTO[ev], p);
+    }
+  } catch { /* noop */ }
+  try {
+    if (GOOGLE_COMPRA && ev === "Purchase" && eventID && typeof w.gtag === "function") {
+      w.gtag("event", "conversion", { send_to: GOOGLE_COMPRA, value: params.value, currency: "BRL", transaction_id: eventID });
     }
   } catch { /* noop */ }
 };

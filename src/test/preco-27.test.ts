@@ -189,6 +189,7 @@ const UA_ORIGINAL = navigator.userAgent;
 const usarUa = (ua: string) => Object.defineProperty(window.navigator, "userAgent", { value: ua, configurable: true });
 let criadas: Array<Record<string, unknown>> = [];
 let fbq: ReturnType<typeof vi.fn>;
+let gtag: ReturnType<typeof vi.fn>;
 /** o servidor de mentira cobra COMO O DE VERDADE: o valor vem da tabela de ofertas (a mesma do stripe-criar), pela página do pedido */
 type PiFalso = { id: string; ref: string; pagina: string; amount: number; status: string; pix: boolean };
 const srv = { pis: new Map<string, PiFalso>(), seq: 0 };
@@ -238,7 +239,8 @@ async function abrirPagina(visita: Visita, o: { recarga?: boolean; outraAba?: bo
   (window as unknown as { __eventosLanding?: Ev[] }).__eventosLanding = [];
   criadas = [];
   fbq = vi.fn();
-  Object.assign(window as unknown as Record<string, unknown>, { fbq, __ofertaApi: api, __stripeFalso: stripeFalso, __natalAte: comNatal ? "31/12" : undefined });
+  gtag = vi.fn(() => { throw new Error("tag do Google quebrada"); }); // a compra não pode depender dela
+  Object.assign(window as unknown as Record<string, unknown>, { fbq, gtag, __ofertaApi: api, __stripeFalso: stripeFalso, __natalAte: comNatal ? "31/12" : undefined });
   const d = document.documentElement;
   for (const a of [...d.attributes]) if (a.name.startsWith("data-")) d.removeAttribute(a.name);
   for (const [k, v] of Object.entries({ t: "a", oferta: "sempre", checkout: "email", lp: "atual", cko: "atual", pix: "atual" })) d.setAttribute(`data-${k}`, v);
@@ -315,6 +317,8 @@ describe("a página a 27,90 (o preço novo)", { timeout: 120000 }, () => {
     pi.status = "succeeded";
     await esperarPago();
     expect(fbq).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: 27.9, currency: "BRL" }), { eventID: pi.id });
+    // Google Ads: 1 aviso só, na compra paga (abrir ou gerar o pedido não conta), com o valor e o número do pedido e nada da pessoa
+    expect(gtag.mock.calls).toEqual([["event", "conversion", { send_to: "AW-18254888989/OVMICMWGydgdEJ2AzoBE", value: 27.9, currency: "BRL", transaction_id: pi.id }]]);
     for (const n of ["InitiateCheckout", "ViewContent"]) { expect(doFbq(n).length, n).toBeGreaterThan(0); for (const x of doFbq(n)) expect(x[2].value).toBe(27.9); }
     const lands = eventos().filter((x) => x.nome.startsWith("landing_"));
     expect(lands.length).toBeGreaterThan(3);
@@ -852,6 +856,7 @@ describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
       pi.status = "succeeded";
       await esperarPago();
       expect(fbq).toHaveBeenCalledWith("track", "Purchase", expect.objectContaining({ value: 34.9, currency: "BRL" }), { eventID: pi.id });
+      expect(gtag.mock.calls.filter((x) => x[1] === "conversion")).toEqual([["event", "conversion", expect.objectContaining({ value: 34.9, transaction_id: pi.id })]]);
       for (const n of ["InitiateCheckout", "ViewContent"]) { expect(doFbq(n).length, n).toBeGreaterThan(0); for (const x of doFbq(n)) expect(x[2].value, n).toBe(34.9); }
       for (const e of eventos().filter((x) => x.nome.startsWith("landing_"))) expect(e).toMatchObject({ pagina: "organizar", preco_org: 3490, preco_org_termometro: false, preco_org_forcado: false });
       await paginaSumiu();

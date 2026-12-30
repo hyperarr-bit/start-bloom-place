@@ -467,6 +467,10 @@ describe("o Instagram apaga o armazenamento com a página viva", { timeout: 1200
       expect(document.cookie, visita).toContain(`landing_device_id=${id}`);
       expect(localStorage.getItem("lp-teste34"), visita).toBeNull();
     }
+    // a aba morre sem avisar: o relógio da própria página também regrava
+    await abrirPagina("27"); const id = localStorage.getItem("landing-device-id")!; apagarTudo();
+    await vi.waitFor(() => { if (localStorage.getItem("landing-device-id") !== id) throw new Error("não regravou"); }, { timeout: 9000, interval: 100 });
+    expect(document.cookie).toContain(`landing_device_id=${id}`);
     // e o <head> da recarga sorteia pelo id que voltou: o de 19,90 segue a 19,90
     expect(rodar("/organizar", { id: ID_19 }).L!.preco_org).toBe("1990");
     expect(rodar("/organizar", { cookie: `landing_device_id=${ID_19}` }).L!.preco_org).toBe("1990");

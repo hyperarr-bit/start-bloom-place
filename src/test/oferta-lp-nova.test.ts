@@ -454,14 +454,13 @@ describe("o aparelho no navegador do Instagram", () => {
     expect(localStorage.getItem("landing-device-id")).toBe(id);
     expect(document.cookie).toContain(`landing_device_id=${id}`);
   });
-  it("chave off: nada é regravado", async () => {
+  it("chave off, com a Stripe: o id também volta (30/12: sem ele, quem viu R$ 27,90 no /organizar e passou aqui voltava como aparelho novo)", async () => {
     await abrirPagina();
     const id = localStorage.getItem("landing-device-id")!;
     zerar();
     document.dispatchEvent(new Event("visibilitychange"));
-    // os ouvintes das páginas dos testes anteriores continuam no document e regravam o id DELES: o que importa é este id não voltar
-    expect(localStorage.getItem("landing-device-id")).not.toBe(id);
-    expect(document.cookie).not.toContain(`landing_device_id=${id}`);
+    expect(localStorage.getItem("landing-device-id")).toBe(id); // a página viva é a última a ouvir
+    expect(document.cookie).toContain(`landing_device_id=${id}`);
   });
 });
 

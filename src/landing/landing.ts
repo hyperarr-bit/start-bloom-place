@@ -1189,7 +1189,7 @@ const salvar = (novo: Partial<EstadoLanding>) => {
 const reSemear = () => {
   // 06/11: com o A/B da /oferta ativo, o id zerado voltaria sorteado de novo (a pessoa contaria 2× e poderia trocar de braço)
   // 22/12 (revisor, MÉDIA): o mesmo no termômetro do /organizar — sem isto, quem viu R$ 19,90 recarregava e via R$ 27,90, com outro Pix
-  if (LPO_ATIVO || w.__landing?.preco_org_termometro === true || BRACO_NATAL || TESTE_34 || ORG_STRIPE) fixarAparelho(aparelho); // ORG_STRIPE (30/12): sem o id, quem viu R$ 27,90 voltava como aparelho novo e podia ser sorteado pros R$ 34,90
+  if (LPO_ATIVO || w.__landing?.preco_org_termometro === true || BRACO_NATAL || TESTE_34 || ORG_STRIPE || STRIPE) fixarAparelho(aparelho); // ORG_STRIPE e STRIPE, a /oferta (30/12): sem o id, quem viu R$ 27,90 voltava como aparelho novo e podia ser sorteado pros R$ 34,90
   if (TESTE_34) { try { if (localStorage.getItem("lp-teste34") === null) localStorage.setItem("lp-teste34", "1"); } catch { /* sem storage */ } } // sem a marca, a volta em outra aba saía do teste e via o outro preço
   if (!V2 || (estado.fase !== "qr" && estado.fase !== "pago")) return; // só onde há dinheiro em jogo (a conta pronta já vive no marcador)
   try { if (localStorage.getItem(CHAVE_ESTADO) === null) localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado)); } catch { /* sem storage */ }
@@ -1197,6 +1197,8 @@ const reSemear = () => {
 document.addEventListener("visibilitychange", reSemear);
 window.addEventListener("pageshow", reSemear);
 window.addEventListener("pagehide", reSemear);
+// 30/12 (revisor, MÉDIA): se a aba morre sem avisar depois do apagamento (~5 s), nenhum dos três eventos roda. Só enquanto esta for a página viva.
+if (ORG_STRIPE || STRIPE) { const dela = w.__landing; for (const t of [6000, 15000, 30000]) setTimeout(() => { if (w.__landing === dela) reSemear(); }, t); }
 
 const card = $("lp-card");
 const caixa = $("lp-pix");

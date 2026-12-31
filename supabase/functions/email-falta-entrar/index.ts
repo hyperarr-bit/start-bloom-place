@@ -58,7 +58,7 @@ serve(async (req) => {
         body: JSON.stringify({ from, to: [to], reply_to: "contato@coreaplicativo.com.br", subject: ASSUNTO, html: htmlFaltaEntrar(to), text: textoFaltaEntrar(to) }),
       });
       if (!r.ok) log("resend", { status: r.status });
-      return r.ok ? "ok" : r.status === 429 || r.status >= 500 ? "tenta_depois" : "recusou";
+      return r.ok ? "ok" : [401, 403, 429].includes(r.status) || r.status >= 500 ? "tenta_depois" : "recusou";
     };
 
     if (modo === "preview") return resendKey ? json({ preview: (await mandar(caller)) === "ok" }) : json({ error: "sem RESEND_API_KEY" }, 500);

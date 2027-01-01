@@ -124,7 +124,7 @@ const agora = () => Math.round(performance.now());
 type Janela = Window & {
   __landingCliqueLoja?: (e: MouseEvent) => void;
   __landingSimularJaTem?: boolean;
-  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_id?: string; braco_natal?: string; preco_org_forcado?: boolean; prazo?: string; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
+  __landing?: { uma?: boolean; cko_forcado?: boolean; otp_forcado?: boolean; oem_forcado?: boolean; lpo_forcado?: boolean; lpo_link?: boolean; ab_lp_oferta?: string; lpo_stripe_cedo?: string; pagina?: string; checkout_ext?: string; hotmart_url?: string; hotmart_preco_centavos?: number; hotmart_parcelas?: string; hotmart_forcado?: boolean; vida_forcado?: boolean; stripe_pk?: string; stripe_preco_centavos?: number; stripe_parcelas?: string; stripe_parcelas_max?: number; stripe_pede_cpf?: boolean; braco_preco?: string; preco_forcado?: boolean; ab_preco_oferta?: string; org_stripe?: string; org_stripe_forcado?: boolean; preco_org?: string; preco_org_termometro?: boolean; preco_org_id?: string; braco_natal?: string; teste_34?: string; preco_org_forcado?: boolean; prazo?: string; ab_org_stripe?: string; up_oferta?: string; indique?: string; pos_app?: string; t?: string; oferta?: string; t_forcado?: boolean; oferta_forcada?: boolean; checkout_forcado?: boolean; lp_forcado?: boolean; pix_forcado?: boolean; divisao?: string | null; planos_forcado?: boolean; ab_planos?: string; planos_vitalicio_centavos?: number; planos_mensal_centavos?: number; planos_parcelas_max?: number; planos_pix_mensal?: boolean };
   __eventosLanding?: Record<string, unknown>[];
   /** 02/11 (dev/testes): voltou() = "voltei do banco" (≥ 5 s fora) sem trocar de aba; vencer() = o QR vence em 1,5 s */
   __landingSimular?: { pagar: () => void; pagarU2027?: () => void; voltou?: () => void; vencer?: () => void };
@@ -210,6 +210,9 @@ const ANO_NOVO = P27 && document.documentElement.getAttribute("data-ano-novo") =
 /** 28/12 (NATAL_DATA_DE_10 do <head>): o link de Natal com duas faixas. "natal" = a de Natal; "data" = a de Ano Novo com o último dia (aí a visita
  *  é a do link de Ano Novo em tudo: pagina "anonovo", ref "anonovo-<uuid>"). Vai em todo evento, pra comparar as duas; "" = fora do sorteio. */
 const BRACO_NATAL = ORG_STRIPE && /^(natal|data)$/.test(String(w.__landing?.braco_natal ?? "")) ? String(w.__landing?.braco_natal) : "";
+/** 29/12 (TESTE_34 do <head>): metade de quem chega por anúncio sem preço já vê a página de R$ 34,90. "34" ou "27" vai em todo evento, pra comparar
+ *  os dois preços com as mesmas pessoas chegando; "" = fora do teste. */
+const TESTE_34 = ORG_STRIPE && /^(34|27)$/.test(String(w.__landing?.teste_34 ?? "")) ? String(w.__landing?.teste_34) : "";
 /** o /organizar que cobra R$ 27,90 (o Natal, o preço novo e o Ano Novo) */
 const A_27 = NATAL || P27;
 const PRECO_ORG_CENTAVOS = P34 ? 3490 : A_27 ? 2790 : 1990;
@@ -349,7 +352,7 @@ const contextoAtribuicao = () => ({ landing_session_id: sessao, landing_device_i
 export function evento(nome: string, dados: Record<string, unknown> = {}): void {
   // O listener delegado registra uma vez também os links criados pelo checkout/upsells.
   if (nome === "landing_loja" && !dados.link_click_id) return;
-  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: NATAL ? "natal" : ANO_NOVO ? "anonovo" : "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO, ...PRECO_ORG_EVENTO, ...(BRACO_NATAL ? { braco_natal: BRACO_NATAL } : {}) } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
+  const corpo = { landing_medicao_v: 2, medicao_forcada: medicaoForçada, ...dados, ...(PAGINA ? { pagina: PAGINA, braco_checkout_ext: EXT, braco_vida: BRACO_VIDA } : {}), ...(BRACO_LP_OFERTA ? { braco_lp_oferta: BRACO_LP_OFERTA, lpo_forcado: LPO_FORCADO } : {}), ...(BRACO_EMAIL_OFERTA ? { braco_email_oferta: BRACO_EMAIL_OFERTA, oem_forcado: OEM_FORCADO } : {}), ...(BRACO_TOPO_OFERTA ? { braco_topo_oferta: BRACO_TOPO_OFERTA, otp_forcado: OTP_FORCADO } : {}), ...(BRACO_PRECO ? { braco_preco: BRACO_PRECO, preco_forcado: PRECO_FORCADO } : {}), ...(ORG_STRIPE ? { pagina: NATAL ? "natal" : ANO_NOVO ? "anonovo" : "organizar", braco_checkout_ext: "stripe", org_stripe_forcado: ORG_STRIPE_FORCADO, ...PRECO_ORG_EVENTO, ...(BRACO_NATAL ? { braco_natal: BRACO_NATAL } : {}), ...(TESTE_34 ? { teste_34: TESTE_34 } : {}) } : {}), ...(BRACO_CKO ? { braco_cko: BRACO_CKO, cko_forcado: CKO_FORCADO } : {}), landing_session_id: sessao, landing_device_id: aparelho, braco_titulo: brTitulo, braco_oferta: brOferta, braco_checkout: brCheckout, braco_lp: brLp, braco_pix: brPix, pix_forcado: pixForcado, plataforma, in_app: inApp, t_ms: agora(), ...atrib };
   listaDeEventos.push({ nome, ...corpo });
   if (!PRODUCAO) return;
   try {
@@ -1196,13 +1199,16 @@ const salvar = (novo: Partial<EstadoLanding>) => {
 const reSemear = () => {
   // 06/11: com o A/B da /oferta ativo, o id zerado voltaria sorteado de novo (a pessoa contaria 2× e poderia trocar de braço)
   // 22/12 (revisor, MÉDIA): o mesmo no termômetro do /organizar — sem isto, quem viu R$ 19,90 recarregava e via R$ 27,90, com outro Pix
-  if (LPO_ATIVO || w.__landing?.preco_org_termometro === true || BRACO_NATAL) fixarAparelho(aparelho);
+  if (LPO_ATIVO || w.__landing?.preco_org_termometro === true || BRACO_NATAL || TESTE_34 || ORG_STRIPE || STRIPE) fixarAparelho(aparelho); // ORG_STRIPE e STRIPE, a /oferta (30/12): sem o id, quem viu R$ 27,90 voltava como aparelho novo e podia ser sorteado pros R$ 34,90
+  if (TESTE_34) { try { if (localStorage.getItem("lp-teste34") === null) localStorage.setItem("lp-teste34", "1"); } catch { /* sem storage */ } } // sem a marca, a volta em outra aba saía do teste e via o outro preço
   if (!V2 || (estado.fase !== "qr" && estado.fase !== "pago")) return; // só onde há dinheiro em jogo (a conta pronta já vive no marcador)
   try { if (localStorage.getItem(CHAVE_ESTADO) === null) localStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado)); } catch { /* sem storage */ }
 };
 document.addEventListener("visibilitychange", reSemear);
 window.addEventListener("pageshow", reSemear);
 window.addEventListener("pagehide", reSemear);
+// 30/12 (revisor, MÉDIA): se a aba morre sem avisar depois do apagamento (~5 s), nenhum dos três eventos roda. Só enquanto esta for a página viva.
+if (ORG_STRIPE || STRIPE) { const dela = w.__landing; for (const t of [6000, 15000, 30000]) setTimeout(() => { if (w.__landing === dela) reSemear(); }, t); }
 
 const card = $("lp-card");
 const caixa = $("lp-pix");
@@ -2672,7 +2678,8 @@ function abrirStripeOrganizar(email: string | null): void {
   // digitou um) → pedido novo, senão ela pagava o QR velho, o acesso saía no e-mail velho e o "Pronto!" mandava entrar com o novo.
   const normal = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
   const trocouEmail = !!(guardado && ((email && normal(guardado.email) !== normal(email)) || (daOferta && !pixDaOferta(daOferta))));
-  pararVoltaPix();
+  // 29/12 (TESTE_34): numa visita de 27,90, o Pix de 34,90 que este aparelho já gerou continua sendo perguntado com a camada aberta (pagou ele = o "Pronto!")
+  if (!voltaPix?.outroPreco || voltaPix.ped.pagina !== "org34") pararVoltaPix();
   document.getElementById("pc-faixa-pix")?.remove();
   void carregarStripeCheckout().then((m) => {
     if (guardado && trocouEmail) { m.esquecerPedidoNaAba(pedidoOrg.prefixo, guardado.ref); pedidoDaPagina(); evento("landing_stripe_volta_email_trocado", {}); }
@@ -3148,6 +3155,7 @@ async function conferirVoltaPix(primeira: boolean): Promise<void> {
     esquecerPixStripe();
     marcarCompra({ oferta: "stripe", email: v.ped.email });
     mostrarJaTem("pix_volta", v.ped.email); // landing_ja_tem {via: "pix_volta"}; o cartão vira "Você já tem o CORE" e a barra para de vender
+    if (mod?.estaAberto()) document.getElementById("oc-x")?.click(); // 29/12: a camada aberta mostrava OUTRO Pix; fecha, pra ninguém pagar duas vezes
     void import("./pos-compra-app").then((pc) => pc.abrirPosCompraTelaCheia({ email: v.ped.email, pi: v.ped.pi, evento }, "pix_volta"), () => evento("landing_erro", { onde: "chunk_pos_compra" }));
   } else if (e === "vencido") {
     pararVoltaPix();

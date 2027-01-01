@@ -49,7 +49,7 @@ function rodarHead(url: string, o: { fonte?: string; agora?: string; sessao?: Re
   const attrs: Record<string, string> = o.bf ? { "data-bf": "on" } : {};
   const ss = o.sessao ?? {};
   const sessionStorage = { getItem: (k: string) => (k in ss ? ss[k] : null), setItem: (k: string, v: string) => { ss[k] = String(v); } };
-  const document = { documentElement: { setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; } } };
+  const document = { documentElement: { getAttribute: (k: string) => attrs[k] ?? null, setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; } } };
   const window: Record<string, unknown> = {};
   const agoraMs = Date.parse(o.agora ?? "2026-12-15T12:00:00-03:00");
   const DateFalso = class extends Date { constructor(...a: unknown[]) { super(...(a as [])); } static now() { return agoraMs; } };

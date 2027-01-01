@@ -752,6 +752,18 @@ describe("PRAZO: quem vê a data, quem paga R$ 34,90 e desde quando", () => {
     expect(rodar("/organizar?natal=1", { fonte: f, agora: "2027-01-01T12:00:00-03:00" }).attrs).toEqual({ "data-p27": "on", "data-prazo": "antes" });
     expect(rodar("/organizar", { fonte: f, id: ID_19, agora: "2027-01-04T00:00:10-03:00", landing: { org_stripe: "on" } }).attrs).toEqual({ "data-p34": "on" });
   });
+  it("SEMANA: só o link semana=1 mostra a data nova, do dia seguinte a PRAZO_ATE até SEMANA_ATE; os outros links não mudam", () => {
+    const SEM = "/organizar?ano-novo=1&semana=1", ate = HTML.match(/var SEMANA_ATE = "([\d-]+)";/)![1];
+    expect(ate > cte("PRAZO_ATE")).toBe(true);
+    for (const agora of ["2027-01-02T00:01:00-03:00", `${ate}T23:59:00-03:00`]) {
+      expect(rodar(SEM, { fonte: NO_AR, agora })).toMatchObject({ attrs: { "data-p27": "on", "data-ano-novo": "on", "data-prazo": "antes" }, L: { preco_org: "2790", prazo: "antes" } });
+      for (const url of ["/organizar", "/organizar?ano-novo=1"]) expect(rodar(url, { fonte: NO_AR, agora }).attrs, url).not.toHaveProperty("data-prazo");
+      expect(rodar("/organizar", { fonte: NO_AR, agora, sessao: { "lp-semana": "1" } }).attrs).toMatchObject({ "data-prazo": "antes" }); // recarregou sem o link: continua
+    }
+    expect(rodar(SEM, { fonte: NO_AR, agora: "2027-01-01T20:00:00-03:00" }).attrs).toMatchObject({ "data-prazo": "ultimo" }); // hoje ainda é o último dia
+    const depois = new Date(Date.parse(`${ate}T23:59:59-03:00`) + 2000).toISOString();
+    expect(rodar(SEM, { fonte: NO_AR, agora: depois }).attrs).not.toHaveProperty("data-prazo");
+  });
   it("a data escrita sai de PRAZO_ATE, na faixa, no selo e na linha do cartão", () => {
     for (const [ate, texto] of [["2027-01-10", "10/01"], ["2027-01-03", "03/01"], ["2027-02-09", "09/02"]]) {
       const w: Record<string, unknown> = {}, attrs: Guarda = {};

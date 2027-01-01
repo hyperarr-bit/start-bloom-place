@@ -201,7 +201,7 @@ function domSemNatal(html: string): string {
   const d = document.createElement("div");
   d.innerHTML = html;
   d.querySelectorAll("[data-so-natal], [data-so-ano-novo], [data-so-prazo], [data-so-ultimo]").forEach((el) => el.remove());
-  d.querySelectorAll("script, style").forEach((el) => { if (/NATAL_ATE|data-so-natal|PRECO_27_DE|data-so-ano-novo|__prazoAte|data-p34/.test(el.textContent ?? "")) el.remove(); });
+  d.querySelectorAll("script, style").forEach((el) => { if (/NATAL_ATE|data-so-natal|PRECO_27_DE|data-so-ano-novo|__prazoAte|__semana|data-p34/.test(el.textContent ?? "")) el.remove(); });
   return d.innerHTML.replace(/>\s+</g, "><").trim();
 }
 

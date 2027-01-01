@@ -782,7 +782,7 @@ describe("PRAZO: quem vê a data, quem paga R$ 34,90 e desde quando", () => {
     expect(OFERTAS_STRIPE.p2027).toMatchObject({ centavos: 2790, idem: "p2027" });
     const d = document.createElement("div"); d.innerHTML = corpoDe(HTML);
     const textos = [...d.querySelectorAll("[data-so-prazo], [data-so-ultimo]")].map((e) => sp(e.textContent));
-    expect(textos).toEqual(["OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até o último dia", "PROMOÇÃO DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até 01/01", "Ano Novo ✨ · até o último dia", "Ano Novo ✨ · último dia", "De R$ 97,90 por ano Só até o último dia", "De R$ 97,90 por ano Só até meia-noite"]);
+    expect(textos).toEqual(["OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até o último dia", "PROMOÇÃO DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · só até 01/01", "Ano Novo ✨ · até o último dia", "Último dia ⏰", "De R$ 97,90 por ano Só até o último dia", "De R$ 97,90 por ano Só até meia-noite"]);
     // escondidos por padrão: sem esta regra, as faixas da data apareceriam pra todo mundo
     expect(HTML).toContain("[data-so-prazo], [data-so-ultimo] { display: none !important; }");
   });
@@ -821,7 +821,7 @@ describe("a página com a data e a de R$ 34,90", { timeout: 180000 }, () => {
       await abrirPagina(visita);
       const t = visivel();
       expect(t, visita).toContain("PROMOÇÃO DE ANO NOVO ✨ Vitalício de R$ 97,90 por R$ 27,90 · só até 01/01");
-      expect(sp(textoVisivel(document.querySelector(".lp-card-faixa")!)), visita).toBe("Ano Novo ✨ · último dia pagamento único");
+      expect(sp(textoVisivel(document.querySelector(".lp-card-faixa")!)), visita).toBe("Último dia ⏰ pagamento único");
       expect(sp(textoVisivel(document.querySelector("#lp-card")!)), visita).toContain("De R$ 97,90 por ano Só até meia-noite Pra sempre por R$ 27,90");
       expect(t, visita).not.toMatch(/34,90|19,90|só hoje|Oferta especial|ACESSO VITALÍCIO|Oferta de ano novo|Natal/i);
       expect([...document.querySelectorAll(".lp-promo")].filter((el) => textoVisivel(el).trim()), visita).toHaveLength(1);

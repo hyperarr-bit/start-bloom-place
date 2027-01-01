@@ -1403,7 +1403,7 @@
     </style>
     <script>
       // 29/12, TESTE_34: metade dos aparelhos NOVOS que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) vê a página de
-      // R$ 34,90, sem faixa de oferta, linha "org34" do servidor (html[data-p34]). A outra metade segue com a página do link dela, decidida nos dois
+      // R$ 34,90, com a mesma faixa do link dela, linha "org34" do servidor (html[data-p34]). A outra metade segue com a página do link dela, decidida nos dois
       // <script> de baixo. Novo = o id do aparelho nasceu nesta visita (window.__landing.id_novo): quem já esteve na página segue no preço que viu.
       // Só de TESTE_34_DE a TESTE_34_ATE, sempre depois do PRAZO_ATE (a faixa com data e este teste nunca valem no mesmo dia).
       // Fixo por aparelho; a aba e o aparelho lembram que estão no teste (a volta pode vir sem o utm_content, ou em outra aba) e outro link de anúncio
@@ -1416,8 +1416,14 @@
         var TESTE_34_DE = "2027-01-02";
         var TESTE_34_ATE = "2027-01-12";
         var TESTE_34_DE_10 = 5;
-        var ANUNCIOS = ("120251639547660041 120251045768220621 120252133177570041 120252133186850041 120252133184740041 120252133180200041 120251705679260041 " +
-          "120252133185070041 120251945336840041 120251945343750041 120251848279840041 120251747863910041 120251784891270041 120252133182670041").split(" ");
+        var ANUNCIOS = ("120251639547660041 120251045768220621 120252133177570041 120252133186850041 120252133184740041 120252133180200041 120251705679260041 120252133185070041 " +
+          "120251945336840041 120251945343750041 120251848279840041 120251747863910041 120251784891270041 120252133182670041 120252211085150041 120252211128570041 " +
+          "120252211160430041 120252211295780041 120252211183870041 120252211322020041 120252211339720041 120252211355130041 120252213975810041 120252214132930041 " +
+          "120252214045830041 120252213987840041 120252214020490041 120252214039820041 120252214088990041 120252224228340041 120252224264200041 120252224315440041 " +
+          "120252224116780041 120252224142960041 120252224162910041 120252224177690041 120252224487850041 120252224392380041 120252224539620041 120252224519180041 " +
+          "120252224609460041 120252224584180041 120252224463920041 120252224633970041 120252245736970041 120252245781580041 120252245798650041 120252245812760041 " +
+          "120252245768850041 120252256239660041 120252256269660041 120252256283760041 120252256258340041 120252256685190041 120252256691790041 120252256703940041 " +
+          "120252256782420041 120252256852270041 120252256882360041 120252256994670041 120252257023080041 120252257085980041 120252257150790041 120252257211730041").split(" ");
         var L = window.__landing || {}, d = document.documentElement;
         if (TESTE_34 !== "on" || L.org_stripe !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
@@ -1445,6 +1451,8 @@
           if (!x) { x = JSON.parse(decodeURIComponent((/core_ln_pix_st=([^;]+)/.exec(document.cookie) || [0, "null"])[1])); x = x && { pagina: x.g, em: x.t }; } // o Instagram apagou o guardado e sobrou só o cookie
           if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return;
         } catch (e3) {}
+        // 01/01: quem veio pelo link de Ano Novo vê a mesma faixa nos dois lados (aqui com R$ 34,90, trocado no fim do body): só o preço muda
+        try { if (q.get("ano-novo") === "1") g.setItem("lp-ano-novo", "1"); if (g.getItem("lp-ano-novo") === "1") d.setAttribute("data-ano-novo", "on"); } catch (e4) {}
         L.preco_org = "3490"; L.preco_org_termometro = false;
         d.setAttribute("data-p34", "on"); // os dois <script> de baixo saem na hora quando veem isto
         d.removeAttribute("data-bf"); // um ?bf=1 velho: a faixa da Black dizia 19,90

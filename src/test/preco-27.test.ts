@@ -1321,14 +1321,16 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
   const DO_34 = ids.filter((i) => lado(i) === "34").slice(0, 40), DO_27 = ids.filter((i) => lado(i) === "27").slice(0, 40);
   const P34 = { attrs: { "data-p34": "on" }, L: { org_stripe: "on", preco_org: "3490", preco_org_termometro: false, teste_34: "34" } };
   const semTeste = ({ teste_34: _t, preco_org_id: _i, ...L }: Record<string, unknown>) => L;
-  const links = (u: string) => [`/organizar?utm_content=${u}`, `/organizar/?natal=1&utm_content=${u}&fbclid=x`, `/organizar?bf=1&utm_content=${u}`];
+  const links = (u: string) => [`/organizar?utm_content=${u}`, `/organizar/?natal=1&utm_content=${u}&fbclid=x`, `/organizar?bf=1&utm_content=${u}`, `/organizar?ano-novo=1&utm_source=ig&utm_content=${u}&fbclid=x`];
 
-  it("a lista: 14 anúncios, sem repetir; o teste só começa depois do último dia da oferta, com o preço parado, e dura no máximo 3 semanas; meio a meio", () => {
-    expect(ANUNCIOS).toHaveLength(14); expect(new Set(ANUNCIOS).size).toBe(14);
+  it("a lista: 64 anúncios, sem repetir, sem nenhum dos que dizem preço e data; o teste só começa depois do último dia da oferta, com o preço parado, e dura no máximo 3 semanas; meio a meio", () => {
+    expect(ANUNCIOS).toHaveLength(64); expect(new Set(ANUNCIOS).size).toBe(64);
+    for (const dizPreco of ["120252266265350041", "120252266282730041", "120252266303110041", "120252266329120041", "120252266343520041"]) expect(ANUNCIOS).not.toContain(dizPreco); // os da primeira semana (semana=1)
     if (cte("PRAZO") === "on") { expect(cte("TESTE_34_DE") > cte("PRAZO_ATE")).toBe(true); expect(cte("PRAZO_SOBE")).toBe("off"); } // com o aumento pra todos não haveria duas metades
     expect(cte("TESTE_34_DE") > HTML.match(/var NATAL_ATE = "([\d-]+)";/)![1]).toBe(true); // nem com o meio a meio do link de Natal
     expect((Date.parse(cte("TESTE_34_ATE")) - Date.parse(cte("TESTE_34_DE"))) / 86400e3).toBeLessThanOrEqual(21);
-    expect(cte("TESTE_34_DE") <= cte("TESTE_34_ATE")).toBe(true); expect(FONTE).toContain("var TESTE_34_DE_10 = 5;");
+    expect(cte("TESTE_34_DE") <= cte("TESTE_34_ATE")).toBe(true); expect(cte("TESTE_34_ATE") <= cte("ANO_NOVO_ATE")).toBe(true); // a faixa de Ano Novo vale nos dois lados o teste inteiro
+    expect(FONTE).toContain("var TESTE_34_DE_10 = 5;");
     expect(HTML.indexOf("TESTE_34 = ")).toBeLessThan(HTML.indexOf("var NATAL = ")); // decide antes do Natal e do preço
   });
   it("metade e metade; o mesmo aparelho cai sempre do mesmo lado: outra aba, outro dia, pelo cookie, por qualquer anúncio da lista e na volta do banco", () => {
@@ -1381,7 +1383,7 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
       const r = cabeca(`/organizar?utm_content=${ANUNCIOS[0]}`, { id }), so = [cabeca(url, { id, novo: false, aparelho: { ...r.ls } }), cabeca(url, { id, novo: false, sessao: { ...r.ss } })];
       for (const x of so) { expect(x.L.teste_34, url).toBe(lado(id)); expect(x.attrs["data-p34"] === "on", url).toBe(lado(id) === "34"); }
       expect(cabeca(url, { id }).L, url).not.toHaveProperty("teste_34"); // quem nunca veio por um anúncio da lista
-      for (const outro of ["/organizar?utm_content=120252213974850041", "/organizar?ano-novo=1"]) {
+      for (const outro of ["/organizar?utm_content=120252213974850041", "/organizar?ano-novo=1", "/organizar?ano-novo=1&semana=1&utm_content=120252266265350041", "/organizar?ano-novo=1&busca=planner"]) {
         const fora = cabeca(outro, { id, novo: false, sessao: { ...r.ss }, aparelho: { ...r.ls } });
         expect(fora.L, outro).not.toHaveProperty("teste_34"); expect([fora.ss["lp-teste34"], fora.ls["lp-teste34"]], outro).toEqual([undefined, "0"]);
         expect(cabeca(url, { id, novo: false, sessao: { ...r.ss }, aparelho: { ...fora.ls } }).L, outro).not.toHaveProperty("teste_34"); // a aba antiga, recarregada, sai junto
@@ -1393,32 +1395,36 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
   it("com um Pix de R$ 27,90 ainda vivo neste aparelho, o lado de 34,90 fica na página do link dela (e o campo segue '34'); vencido, de 34,90 ou estragado, vê 34,90; o outro lado não muda", () => {
     const agora = "2027-01-05T12:00:00-03:00", pix = (pagina: string, min: number) => ({ "landing-pix-stripe-v1": JSON.stringify({ v: 1, ref: "vintesete-12345678", pi: "pi_1", email: null, em: Date.parse(agora) - min * 60e3, pagina }) });
     for (const u of [ANUNCIOS[0], ANUNCIOS[2]]) for (const url of links(u)) {
-      const doLink = cabeca(url, { id: DO_34[0], agora, teste: "off" });
+      const doLink = cabeca(url, { id: DO_34[0], agora, teste: "off" }); const p34 = { ...P34.attrs, ...(url.includes("ano-novo=1") ? { "data-ano-novo": "on" } : {}) };
       for (const min of [0, 10, 34]) {
         const r = cabeca(url, { id: DO_34[0], agora, aparelho: pix("p2027", min) });
         expect(r.attrs, url).toEqual(doLink.attrs); expect(r.attrs).not.toHaveProperty("data-p34"); expect(semTeste(r.L), url).toEqual(semTeste(doLink.L)); expect(r.L.teste_34).toBe("34");
       }
-      for (const aparelho of [pix("p2027", 36), pix("org34", 10), { "landing-pix-stripe-v1": "{estragado" }, { "landing-pix-stripe-v1": "null" }]) expect(cabeca(url, { id: DO_34[0], agora, aparelho }).attrs, url).toEqual(P34.attrs);
+      for (const aparelho of [pix("p2027", 36), pix("org34", 10), { "landing-pix-stripe-v1": "{estragado" }, { "landing-pix-stripe-v1": "null" }]) expect(cabeca(url, { id: DO_34[0], agora, aparelho }).attrs, url).toEqual(p34);
       // o Instagram apagou o guardado e sobrou só o cookie do Pix: vale igual
       const biscoito = (g: string, min: number) => "core_ln_pix_st=" + encodeURIComponent(JSON.stringify({ r: "vintesete-12345678", p: "pi_1", t: Date.parse(agora) - min * 60e3, g }));
       const c = cabeca(url, { id: DO_34[0], agora, cookie: biscoito("p2027", 10) }); expect(c.attrs, url).toEqual(doLink.attrs); expect(c.L.teste_34).toBe("34");
-      for (const cookie of [biscoito("p2027", 36), biscoito("org34", 10), "core_ln_pix_st=%7Bestragado", "core_ln_pix_st="]) expect(cabeca(url, { id: DO_34[0], agora, cookie }).attrs, url).toEqual(P34.attrs);
+      for (const cookie of [biscoito("p2027", 36), biscoito("org34", 10), "core_ln_pix_st=%7Bestragado", "core_ln_pix_st="]) expect(cabeca(url, { id: DO_34[0], agora, cookie }).attrs, url).toEqual(p34);
       const com = cabeca(url, { id: DO_27[0], agora, aparelho: pix("p2027", 10) }), sem = cabeca(url, { id: DO_27[0], agora });
       expect([com.attrs, com.L]).toEqual([sem.attrs, sem.L]);
     }
   });
-  it("de um lado, a página de R$ 34,90 e mais nada, por qualquer link; do outro, a página do link dela, igual a sem teste", () => {
+  it("de um lado, a página de R$ 34,90 com a faixa do link dela, por qualquer link; do outro, a página do link dela, igual a sem teste", () => {
     for (const u of [ANUNCIOS[0], ANUNCIOS[2]]) for (const url of links(u)) {
-      for (const id of DO_34) { const r = cabeca(url, { id, sessao: { "lp-natal": "1", "lp-ano-novo": "1" } }); expect([r.attrs, semTeste(r.L), r.L.teste_34], url).toEqual([P34.attrs, semTeste(P34.L), "34"]); }
+      const doAno = url.includes("ano-novo=1");
+      for (const id of DO_34) for (const [sessao, faixa] of [[{}, doAno], [{ "lp-natal": "1" }, doAno], [{ "lp-natal": "1", "lp-ano-novo": "1" }, true]] as [Guarda, boolean][]) {
+        const r = cabeca(url, { id, sessao }); expect([r.attrs, semTeste(r.L), r.L.teste_34], url).toEqual([{ ...P34.attrs, ...(faixa ? { "data-ano-novo": "on" } : {}) }, semTeste(P34.L), "34"]);
+        expect("data-ano-novo" in cabeca(url, { id, sessao, teste: "off" }).attrs, `a faixa dos dois lados é a mesma: ${url}`).toBe(faixa); // só o preço muda
+      }
       for (const id of DO_27) {
         const r = cabeca(url, { id }), antes = cabeca(url, { id, teste: "off" });
         expect(r.attrs, url).toEqual(antes.attrs); expect(r.attrs).not.toHaveProperty("data-p34"); expect(semTeste(r.L), url).toEqual(semTeste(antes.L)); expect(r.L.teste_34).toBe("27");
-        expect([r.L.preco_org, r.attrs["data-p27"]], url).toEqual(["2790", "on"]); for (const a of ["data-natal", "data-ano-novo", "data-prazo"]) expect(r.attrs, url).not.toHaveProperty(a); // passou o último dia: 27,90 sem faixa de oferta
+        expect([r.L.preco_org, r.attrs["data-p27"]], url).toEqual(["2790", "on"]); for (const a of ["data-natal", "data-prazo", ...(doAno ? [] : ["data-ano-novo"])]) expect(r.attrs, url).not.toHaveProperty(a); // passou o último dia: 27,90 sem data (a faixa de Ano Novo só no link dela)
       }
     }
   });
   it("fora da lista não muda NADA: outro anúncio, sem anúncio, link de Ano Novo, outra página, sem o id do aparelho, prévia do dono, Stripe desligada", () => {
-    for (const id of [DO_34[0], DO_27[0]]) for (const url of ["/organizar", "/organizar?utm_content=120252213974850041", "/organizar?utm_content=x", "/organizar?ano-novo=1&utm_content=120252213974850041", "/organizar?ano-novo=1", "/organizar?natal=1", ...["/oferta", "/simples", "/tudo"].map((p) => `${p}?utm_content=${ANUNCIOS[0]}`), ...["preco27=27", "preco27=auto", "prazo=depois", "prazo=antes"].map((q) => `/organizar?${q}&utm_content=${ANUNCIOS[0]}`)])
+    for (const id of [DO_34[0], DO_27[0]]) for (const url of ["/organizar", "/organizar?utm_content=120252213974850041", "/organizar?utm_content=x", "/organizar?ano-novo=1&utm_content=120252213974850041", "/organizar?ano-novo=1", "/organizar?natal=1", "/organizar?ano-novo=1&semana=1&utm_content=120252266265350041", "/organizar?ano-novo=1&busca=planner&utm_source=google&utm_content=836504141196", ...["/oferta", "/simples", "/tudo"].map((p) => `${p}?utm_content=${ANUNCIOS[0]}`), ...["preco27=27", "preco27=auto", "prazo=depois", "prazo=antes"].map((q) => `/organizar?${q}&utm_content=${ANUNCIOS[0]}`)])
     {
       const { ls, ...r } = cabeca(url, { id }), { ls: lsSem, ...sem } = cabeca(url, { id, teste: "off" }), { "lp-teste34": marca, ...resto } = ls;
       expect([r, resto], url).toEqual([sem, lsSem]); expect([undefined, "0"], url).toContain(marca); // no aparelho fica no máximo a marca de "saiu"

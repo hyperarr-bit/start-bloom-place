@@ -1489,6 +1489,8 @@
         var PRAZO_DE = "2026-12-27";
         var PRAZO_ATE = "2027-01-01";
         var PRAZO_SOBE = "off";
+        // 01/01, SEMANA: só no link ?ano-novo=1&semana=1, do dia seguinte a PRAZO_ATE até SEMANA_ATE: a mesma faixa com data, com o nome da semana. "" desliga.
+        var SEMANA_ATE = "2027-01-07";
         if (PRECO_27 !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
         var d = document.documentElement;
         if (d.getAttribute("data-natal") === "on") return; // até NATAL_ATE o Natal manda (já é 27,90)
@@ -1510,6 +1512,9 @@
         } catch (e6) {}
         if (prazo === "depois" || !(passou ? /^depois$/ : /^(antes|ultimo|depois)$/).test(previa || "")) previa = null;
         if (previa) prazo = previa;
+        var ate = PRAZO_ATE, semana = false;
+        try { semana = !!q && q.get("semana") === "1"; if (semana) sessionStorage.setItem("lp-semana", "1"); else semana = sessionStorage.getItem("lp-semana") === "1"; } catch (e8) {}
+        if (semana && passou && !prazo && hoje <= SEMANA_ATE) { prazo = "antes"; ate = SEMANA_ATE; window.__semana = true; }
         if (prazo === "depois" && (window.__landing || {}).org_stripe === "on") { // Stripe desligada = o caminho antigo, que só cobra 27,90: aí a página diz 27,90
           var P = window.__landing;
           P.preco_org = "3490"; P.preco_org_termometro = false;
@@ -1550,11 +1555,11 @@
         if (prazo) {
           L.prazo = prazo;
           d.setAttribute("data-prazo", prazo);
-          window.__prazoAte = PRAZO_ATE.slice(8, 10) + "/" + PRAZO_ATE.slice(5, 7);
+          window.__prazoAte = ate.slice(8, 10) + "/" + ate.slice(5, 7);
           if (!previa && PRAZO_SOBE !== "on" && window.addEventListener) { // a aba aberta desde antes da meia-noite: passou o último dia, a faixa com data sai sozinha
             var tira = function () {
               var h2 = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), e7;
-              if (h2 <= PRAZO_ATE) return;
+              if (h2 <= ate) return;
               clearInterval(vigia); d.removeAttribute("data-prazo");
               if ((e7 = document.getElementById("lp-promo-data"))) e7.textContent = ", " + h2.slice(8) + "/" + h2.slice(5, 7);
             }, vigia = setInterval(tira, 20000);
@@ -1593,8 +1598,9 @@
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-bf><span class="lp-bf-1">BLACK <i>FRIDAY</i> 🤍</span><span class="lp-bf-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 19,90</b> · só hoje<b id="lp-bf-data"></b></span><script>try { document.getElementById("lp-bf-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-natal><span class="lp-natal-1">PROMOÇÃO DE <i>NATAL</i> 🎄</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-ano-novo><span class="lp-natal-1">OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · paga uma vez</span></div>
-      <div class="lp-promo" role="note" data-so-lp="atual" data-so-prazo><span class="lp-natal-1">OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-prazo-ate>o último dia</b></span></div>
+      <div class="lp-promo" role="note" data-so-lp="atual" data-so-prazo><span class="lp-natal-1" data-semana-tit>OFERTA DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b data-prazo-ate>o último dia</b></span></div>
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-ultimo><span class="lp-natal-1">PROMOÇÃO DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b>01/01</b></span></div>
+      <script>try { if (window.__semana) document.querySelector("[data-semana-tit]").innerHTML = "PROMOÇÃO DA <i>PRIMEIRA SEMANA</i> ✨"; } catch (e) {}</script>
       <script>try { if (window.__prazoAte) document.querySelectorAll("[data-prazo-ate]").forEach(function (e) { e.textContent = window.__prazoAte; }); } catch (e) {}</script>
       <div class="lp-promo" role="note" data-so-lp="atual" data-nao-bf><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
       <!-- 30/10 (v2): a faixa sem "só hoje, DD/MM" (a data mudava sozinha todo dia = promoção eterna; risco CDC art. 37 e política da Meta). Só o que é verdade. -->

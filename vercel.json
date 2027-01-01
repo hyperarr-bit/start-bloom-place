@@ -120,6 +120,11 @@
     },
     {
       "source": "/organizar",
+      "has": [{ "type": "query", "key": "busca", "value": "planner" }],
+      "destination": "/organizar-planner.html"
+    },
+    {
+      "source": "/organizar",
       "destination": "/landing.html"
     },
     { "source": "/simples", "destination": "/landing.html" },

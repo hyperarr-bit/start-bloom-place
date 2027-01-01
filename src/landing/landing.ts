@@ -457,13 +457,15 @@ const IMAGENS: Partial<Record<ModuloLanding, string>> = { financas: "/landing/de
  *  O <picture> escolhe o AVIF quando o navegador sabe ler; o WebP de cima é a reserva (iOS < 16) — os 2 trocam juntos. */
 const IMAGENS_AVIF: Partial<Record<ModuloLanding, string>> = { financas: "/landing/demo-financas-3x.avif", rotina: "/landing/demo-rotina-3x.avif", treino: "/landing/demo-treino-3x.avif" };
 const fonteAvif = document.getElementById("lp-demo-avif") as HTMLSourceElement | null;
-let moduloAtual: ModuloLanding = "financas";
+/** 01/01: quem chega por /organizar?busca=planner procurou planner: a demonstração já abre em Rotina (o HTML dessa cópia já vem com o print de Rotina). */
+const MODULO_INICIAL: ModuloLanding = document.documentElement.dataset.busca === "planner" && !V2 ? "rotina" : "financas";
+let moduloAtual: ModuloLanding = MODULO_INICIAL;
 let demoIniciada = false;
 let demoPronta = false;
 const tInicioDemo = { t: 0 };
 /** 09/12 (crítica r1 meio-prova B6): o módulo do print que está no celular. Antes de a demo pintar, o título e a pílula marcada são os DELE
  *  (antes: tocar em "Pet" na grade trocava o título pra "Seu CORE · Pet" com o print de Finanças na tela). Só o braço de hoje (o v2 não usa). */
-let moduloDoPrint: ModuloLanding = "financas";
+let moduloDoPrint: ModuloLanding = MODULO_INICIAL;
 /** 09/12 (crítica r1 meio-prova M1): a demo que não fica pronta em 8 s deixa de girar "Abrindo o app…" pra sempre: o selo vira "Tela real do
  *  app", parado (o print É uma tela real do app; nada de prometer "toque, mexa"). Se ela pintar depois, entra por cima como sempre. Um toque
  *  numa área/pílula/grade volta a "Abrindo…" por mais 8 s (a demo está trocando de módulo).

@@ -6,6 +6,7 @@ import { componentTagger } from "lovable-tagger";
 import { medicaoTextos } from "./vite-plugin-medicao-textos";
 import { preloadDaHome } from "./vite-plugin-preload-home";
 import { aplicarPreco } from "./src/p2027/preco";
+import { buscaPlanner } from "./vite-plugin-busca-planner";
 
 /** 23/11 (/2027): o preço da página vem de UM lugar (src/p2027/preco.ts) — cada %PRECO_2027% do 2027.html vira "27,90" no build e no dev */
 const precoDa2027 = () => ({
@@ -50,6 +51,7 @@ const versaoDoAppIos = (() => {
 
 /** /missao → /missao.html no servidor de desenvolvimento e no `vite preview` (a Vercel faz pelo vercel.json). */
 const rotaDaMissao = () => {
+  let previa = false;
   const reescrever = (req: { url?: string }, res: { writeHead: (status: number, headers: Record<string, string>) => void; end: () => void }, next: () => void) => {
     if (/^\/conhecer\/?(\?|$)/.test(req.url ?? "")) { res.writeHead(302, { Location: (req.url ?? "").replace(/^\/conhecer\/?/, "/vitalicio") }); res.end(); return; }
     if (/^\/instalar\/demo\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/instalar\/demo\/?/, "/instalar-demo.html");
@@ -71,6 +73,8 @@ const rotaDaMissao = () => {
     else if (/^\/vitalicio\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/vitalicio\/?/, "/conhecer.html");
     else if (req.url === "/missao" || req.url?.startsWith("/missao?")) req.url = req.url.replace("/missao", "/missao.html");
     // 28/10: a LANDING NOVA (/organizar → landing.html; a demo /organizar/demo continua no SPA)
+    // 01/01: busca=planner = a cópia gerada no build (vite-plugin-busca-planner.ts); no dev ela não existe e vale a de sempre
+    else if (previa && /^\/organizar\?(.*&)?busca=planner(&|$)/.test(req.url ?? "")) req.url = req.url!.replace("/organizar", "/organizar-planner.html");
     else if (req.url === "/organizar" || req.url?.startsWith("/organizar?")) req.url = req.url.replace("/organizar", "/landing.html");
     // 04/11: /vida = a mesma landing (o <head> vê a rota e liga a v3 + o checkout da chave CHECKOUT_HOTMART); /vida/obrigado = a página de obrigado da Hotmart
     else if (/^\/vida\/obrigado\/?(\?|$)/.test(req.url ?? "")) req.url = req.url!.replace(/^\/vida\/obrigado\/?/, "/vida-obrigado.html");
@@ -90,7 +94,7 @@ const rotaDaMissao = () => {
   return {
     name: "rota-da-missao",
     configureServer(server: { middlewares: { use: (f: typeof reescrever) => void } }) { server.middlewares.use(reescrever); },
-    configurePreviewServer(server: { middlewares: { use: (f: typeof reescrever) => void } }) { server.middlewares.use(reescrever); },
+    configurePreviewServer(server: { middlewares: { use: (f: typeof reescrever) => void } }) { previa = true; server.middlewares.use(reescrever); },
   };
 };
 
@@ -190,7 +194,7 @@ export default defineConfig(({ mode }) => ({
   // medicaoTextos (1.0.16): o dicionário de textos do código que a medição total usa como peneira de
   // privacidade — ver vite-plugin-medicao-textos.ts. Sai num pedaço próprio, carregado só nas telas do app.
   // preloadDaHome (07/11, desempenho): com sessão no aparelho, o HTML pede os pedaços da Home junto com a entrada — ver vite-plugin-preload-home.ts
-  plugins: [react(), medicaoTextos(path.resolve(__dirname)), preloadDaHome(path.resolve(__dirname)), mode === "development" && componentTagger(), rotaDaMissao(), precoDa2027()].filter(Boolean),
+  plugins: [react(), medicaoTextos(path.resolve(__dirname)), preloadDaHome(path.resolve(__dirname)), mode === "development" && componentTagger(), rotaDaMissao(), precoDa2027(), buscaPlanner()].filter(Boolean),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

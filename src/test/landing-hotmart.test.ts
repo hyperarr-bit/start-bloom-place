@@ -309,7 +309,8 @@ describe("hotmart.ts, rotas e obrigado", () => {
     expect(v.rewrites[i("/vida/")].destination).toBe("/landing.html"); // K (revisão): com barra também
     expect(v.rewrites[i("/vida/obrigado/")].destination).toBe("/vida-obrigado.html");
     expect(i("/vida/obrigado/")).toBeLessThan(i(CATCH_ALL));
-    expect(v.rewrites[i("/organizar")].destination).toBe("/landing.html");
+    // 01/01: a 1ª regra do /organizar é a do link busca=planner (has); a geral, sem condição, continua igual
+    expect(v.rewrites.find((r: { source: string; has?: unknown }) => r.source === "/organizar" && !r.has)!.destination).toBe("/landing.html");
     expect(i("/vida/obrigado")).toBeLessThan(i(CATCH_ALL));
     const vite = readFileSync(resolve(raiz, "vite.config.ts"), "utf8");
     expect(vite).toContain('vidaObrigado: path.resolve(__dirname, "vida-obrigado.html")');

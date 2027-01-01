@@ -13,9 +13,9 @@ export const ARQUIVO_PLANNER = "organizar-planner.html";
 const TROCAS: [string, string][] = [
   ['<html lang="pt-BR"', '<html lang="pt-BR" data-busca="planner"'],
   ["<title>CORE · Sua vida inteira, num app só</title>", "<title>Planner digital 2027 no celular | CORE</title>"],
-  ['content="Dinheiro, rotina, treino, saúde e mais 12 áreas organizados num app só. App Store, Google Play e computador."', 'content="Planner digital 2027 no celular. É app, não é PDF nem papel: semana, tarefas, metas, contas e casa num lugar só."'],
+  ['content="Dinheiro, rotina, treino, saúde e mais 12 áreas organizados num app só. App Store, Google Play e computador."', 'content="Planner digital 2027 no celular. É app, não é PDF nem papel: agenda da semana, tarefas, metas, contas e casa num lugar só."'],
   ['<h1 class="lp-h1" data-so-t="a">Sua vida inteira, num app só.</h1>', '<h1 class="lp-h1" data-so-t="a">Planner digital 2027, no seu celular.</h1>'],
-  ['<p class="lp-sub" data-so-t="a">Dinheiro, rotina, treino, saúde e mais 12 áreas, organizados num lugar só.</p>', '<p class="lp-sub" data-so-t="a">É app, não é PDF nem papel. Semana, tarefas, metas, contas e casa num lugar só.</p>'],
+  ['<p class="lp-sub" data-so-t="a">Dinheiro, rotina, treino, saúde e mais 12 áreas, organizados num lugar só.</p>', '<p class="lp-sub" data-so-t="a">É app, não é PDF nem papel. Agenda da semana, tarefas, metas, contas e casa num lugar só.</p>'],
   ['id="lp-demo-kicker">Seu CORE · Finanças<', 'id="lp-demo-kicker">Seu CORE · Rotina<'],
   ['data-m="financas" aria-pressed="true">', 'data-m="financas" aria-pressed="false">'],
   ['data-m="rotina" aria-pressed="false">', 'data-m="rotina" aria-pressed="true">'],

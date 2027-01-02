@@ -7,6 +7,8 @@
 export const RE_PRECO27_BLOCO = /\n {4}<script>\n {6}\/\/ 22\/12 \(dono: "Fechou"\): R\$ 27,90 no \/organizar[\s\S]*?<\/script>\n {4}<style>\n {6}\/\* a faixa, o selo e a âncora de Ano Novo[\s\S]*?<\/style>/;
 /** 29/12, TESTE_34: o <script> que dá a página de R$ 34,90 a metade de quem chega por anúncio sem preço, logo antes do <script> do Natal */
 export const RE_TESTE34_BLOCO = /\n {4}<script>\n {6}\/\/ 29\/12, TESTE_34[\s\S]*?<\/script>/;
+/** 02/01, LINK_34: o <script> do link com &valor=34 (o anúncio que diz R$ 34,90), logo antes do TESTE_34 */
+export const RE_LINK34_BLOCO = /\n {4}<script>\n {6}\/\/ 02\/01, LINK_34[\s\S]*?<\/script>/;
 /** 29/12: quem o <head> acabou de batizar é aparelho novo (só o TESTE_34 lê) */
 export const ID_NOVO = " mem.id_novo = true;";
 /** a faixa do topo, o selo no cartão do preço e a âncora do Ano Novo (sem prazo nenhum) */
@@ -23,8 +25,8 @@ export const RE_PRAZO_TROCA = /\n {4}<script>if \(document\.documentElement\.get
 export function semPreco27(html: string): string {
   const uma = (s: string, t: string) => s.split(t).length === 2;
   if (!RE_PRECO27_BLOCO.test(html) || !uma(html, ANO_NOVO_FAIXA) || !uma(html, ANO_NOVO_SELO) || !uma(html, ANO_NOVO_ANCORA)) return html;
-  if (!RE_TESTE34_BLOCO.test(html) || !uma(html, ID_NOVO)) return html;
+  if (!RE_TESTE34_BLOCO.test(html) || !RE_LINK34_BLOCO.test(html) || !uma(html, ID_NOVO)) return html;
   if (!RE_PRAZO_TROCA.test(html) || !uma(html, PRAZO_FAIXAS) || !uma(html, PRAZO_SELO) || !uma(html, PRAZO_ANCORA)) return html;
-  return html.replace(RE_TESTE34_BLOCO, "").replace(ID_NOVO, "").replace(RE_PRECO27_BLOCO, "").replace(ANO_NOVO_FAIXA, "").replace(ANO_NOVO_SELO, "").replace(ANO_NOVO_ANCORA, "")
+  return html.replace(RE_LINK34_BLOCO, "").replace(RE_TESTE34_BLOCO, "").replace(ID_NOVO, "").replace(RE_PRECO27_BLOCO, "").replace(ANO_NOVO_FAIXA, "").replace(ANO_NOVO_SELO, "").replace(ANO_NOVO_ANCORA, "")
     .replace(RE_PRAZO_TROCA, "").replace(PRAZO_FAIXAS, "").replace(PRAZO_SELO, "").replace(PRAZO_ANCORA, "");
 }

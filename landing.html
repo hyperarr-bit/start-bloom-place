@@ -1402,6 +1402,40 @@
       .lp-bf-2 b { color: #f6b8d6; font-weight: 800; }
     </style>
     <script>
+      // 02/01, LINK_34: o anúncio que DIZ R$ 34,90 usa o link com &valor=34. Quem chega por ele vê sempre R$ 34,90 (html[data-p34], linha "org34" do
+      // servidor), com a faixa do link, e fica fora do TESTE_34 de baixo. A aba e o aparelho lembram, porque a volta (do banco, ou em outra aba) pode
+      // vir sem o parâmetro; clicar em outro anúncio, ou no link de Ano Novo ou de Natal, apaga: vale o preço do link clicado por último. Quem tem
+      // neste aparelho um Pix de R$ 27,90 ainda vivo (35 min) fica na página de 27,90: nunca dois preços na mesma tela. Com a prévia do dono ou com a
+      // Stripe desligada: a de sempre. Desligar: LINK_34 = "off", tirando do ar junto os anúncios que dizem 34,90 (o Pix de 34,90 já gerado vale).
+      (function () {
+        var LINK_34 = "on";
+        var LINK_34_FAIXA_ATE = "2027-01-31"; // a faixa de Ano Novo acaba junto com a do link de 27,90 (ANO_NOVO_ATE); o preço não
+        var L = window.__landing || {}, d = document.documentElement, q = null, g = null, p = null, sim = false, ano = false;
+        if (LINK_34 !== "on" || L.org_stripe !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        try { q = new URLSearchParams(location.search); } catch (e0) { return; }
+        if (q.get("prazo") || q.get("preco27")) return; // a prévia do dono manda
+        sim = q.get("valor") === "34"; ano = q.get("ano-novo") === "1";
+        try {
+          g = sessionStorage; p = localStorage;
+          if (g.getItem("lp-prazo") || g.getItem("lp-preco27")) return;
+          if (sim) { g.setItem("lp-link34", "1"); p.setItem("lp-link34", "1"); g.removeItem("lp-teste34"); p.setItem("lp-teste34", "0"); }
+          else if (q.get("utm_content") || ano || q.get("natal") === "1") { g.removeItem("lp-link34"); if (p.getItem("lp-link34") !== null) p.setItem("lp-link34", "0"); } // "0" = saiu; vence a marca de outra aba ainda aberta
+          else sim = p.getItem("lp-link34") !== "0" && (g.getItem("lp-link34") === "1" || p.getItem("lp-link34") === "1");
+        } catch (e1) {} // sem o guardado: vale só o que o link diz
+        if (!sim) return;
+        try {
+          var x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null");
+          if (!x) { x = JSON.parse(decodeURIComponent((/core_ln_pix_st=([^;]+)/.exec(document.cookie) || [0, "null"])[1])); x = x && { pagina: x.g, em: x.t }; } // o Instagram apagou o guardado e sobrou só o cookie
+          if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return;
+        } catch (e2) {}
+        try { if (ano) g.setItem("lp-ano-novo", "1"); else ano = g.getItem("lp-ano-novo") === "1"; } catch (e3) {}
+        if (ano && new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) <= LINK_34_FAIXA_ATE) d.setAttribute("data-ano-novo", "on"); // a mesma faixa, com R$ 34,90 (trocado no fim do body)
+        L.preco_org = "3490"; L.preco_org_termometro = false;
+        d.setAttribute("data-p34", "on"); // os três <script> de baixo saem na hora quando veem isto
+        d.removeAttribute("data-bf"); // um ?bf=1 velho: a faixa da Black dizia 19,90
+      })();
+    </script>
+    <script>
       // 29/12, TESTE_34: metade dos aparelhos NOVOS que chegam por um anúncio SEM preço e sem data (ANUNCIOS = o utm_content do link) vê a página de
       // R$ 34,90, com a mesma faixa do link dela, linha "org34" do servidor (html[data-p34]). A outra metade segue com a página do link dela, decidida nos dois
       // <script> de baixo. Novo = o id do aparelho nasceu nesta visita (window.__landing.id_novo): quem já esteve na página segue no preço que viu.
@@ -1426,6 +1460,7 @@
           "120252256782420041 120252256852270041 120252256882360041 120252256994670041 120252257023080041 120252257085980041 120252257150790041 120252257211730041").split(" ");
         var L = window.__landing || {}, d = document.documentElement;
         if (TESTE_34 !== "on" || L.org_stripe !== "on" || !/^\/organizar\/?$/.test(location.pathname || "")) return;
+        if (d.getAttribute("data-p34") === "on") return; // o LINK_34 já deu R$ 34,90 a esta visita
         var hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília = UTC−3
         if (hoje < TESTE_34_DE || hoje > TESTE_34_ATE) return;
         try {

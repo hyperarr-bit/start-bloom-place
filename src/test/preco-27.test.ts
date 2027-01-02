@@ -13,7 +13,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { semPreco27, RE_PRECO27_BLOCO, RE_TESTE34_BLOCO } from "./preco-27-2612";
+import { semPreco27, RE_LINK34_BLOCO, RE_PRECO27_BLOCO, RE_TESTE34_BLOCO } from "./preco-27-2612";
 import { semNatal, RE_NATAL_BLOCO } from "./natal-1512";
 import { OFERTAS_STRIPE } from "../../supabase/functions/_shared/stripe-ofertas";
 import { funilOferta, paginaDaRef } from "../../supabase/functions/_shared/vendas-painel";
@@ -1309,11 +1309,11 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
   const FONTE = doScript(RE_TESTE34_BLOCO), cte = (n: string) => HTML.match(new RegExp(`var ${n} = "([^"]*)";`))![1];
   const ANUNCIOS = [...FONTE.match(/var ANUNCIOS = \(([\s\S]*?)\)\.split/)![1].matchAll(/\d{15,}/g)].map((m) => m[0]);
   /** os três <script> do <head>, na ordem da página; com teste "off", a página de antes dele. novo = o aparelho nasceu nesta visita (o 1º <script> diz) */
-  const cabeca = (url: string, o: { agora?: string; id?: string | null; cookie?: string; sessao?: Guarda; aparelho?: Guarda; teste?: "on" | "off"; stripe?: string; novo?: boolean } = {}) => {
+  const cabeca = (url: string, o: { agora?: string; id?: string | null; cookie?: string; sessao?: Guarda; aparelho?: Guarda; teste?: "on" | "off"; link?: "on" | "off"; stripe?: string; novo?: boolean } = {}) => {
     const c = { ...o, agora: o.agora ?? "2027-01-05T12:00:00-03:00" };
     const fonte = FONTE.replace(/var TESTE_34 = "\w+";/, `var TESTE_34 = "${o.teste ?? "on"}";`); expect(fonte).toContain(`var TESTE_34 = "${o.teste ?? "on"}";`);
-    const t = rodar(url, { ...c, sessao: { ...o.sessao }, bf: /[?&]bf=1/.test(url), landing: { org_stripe: o.stripe ?? "on", ...(o.novo === false ? {} : { id_novo: true }) }, fonte });
-    const junta = (r: ReturnType<typeof rodar>, re: RegExp) => rodar(url, { ...c, sessao: r.ss, aparelho: r.ls, landing: r.L, attrs: r.attrs, fonte: doScript(re) });
+    const junta = (r: ReturnType<typeof rodar>, re: RegExp | string) => rodar(url, { ...c, sessao: r.ss, aparelho: r.ls, landing: r.L, attrs: r.attrs, fonte: typeof re === "string" ? re : doScript(re) });
+    const t = junta(rodar(url, { ...c, sessao: { ...o.sessao }, bf: /[?&]bf=1/.test(url), landing: { org_stripe: o.stripe ?? "on", ...(o.novo === false ? {} : { id_novo: true }) }, fonte: doScript(RE_LINK34_BLOCO).replace(/var LINK_34 = "\w+";/, `var LINK_34 = "${o.link ?? "on"}";`) }), fonte);
     const f = junta(junta(t, RE_NATAL_BLOCO), RE_PRECO27_BLOCO), { "landing-device-id": _id, ...ls } = f.ls, { id_novo: _n, ...L } = f.L!;
     return { attrs: f.attrs, L: L as Record<string, unknown>, ss: f.ss, ls };
   };
@@ -1520,5 +1520,54 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
       const depois = cabeca("/organizar", { id, novo: false, aparelho: { "lp-teste34": localStorage.getItem("lp-teste34")! } });
       expect([depois.L.teste_34, depois.attrs["data-p34"] === "on"], braco).toEqual([braco, braco === "34"]);
     }
+  });
+
+  /* ───────── 02/01, LINK_34: o link do anúncio que DIZ R$ 34,90 (&valor=34) ───────── */
+  const LINK34 = "/organizar?ano-novo=1&valor=34&utm_source=ig&utm_content=120252299999999999&fbclid=x", PRECO_34 = { org_stripe: "on", preco_org: "3490", preco_org_termometro: false };
+  const OUTROS = ["/organizar?utm_content=x", "/organizar?ano-novo=1", "/organizar?natal=1", "/organizar?ano-novo=1&utm_content=120252213974850041", "/organizar?ano-novo=1&semana=1&utm_content=120252266265350041", "/organizar?ano-novo=1&busca=planner&utm_source=google&utm_content=836504141196", `/organizar?utm_content=${ANUNCIOS[0]}`];
+  it("LINK_34: quem chega pelo link vê R$ 34,90 com a faixa, aparelho novo ou não, dos dois lados do sorteio, e fora do teste; a volta sem o parâmetro segue a 34,90", () => {
+    expect(cte("LINK_34")).toBe("on"); expect(cte("LINK_34_FAIXA_ATE")).toBe(cte("ANO_NOVO_ATE")); expect(HTML.indexOf("var LINK_34 = ")).toBeLessThan(HTML.indexOf("var TESTE_34 = "));
+    for (const id of [DO_34[0], DO_27[0], null]) for (const novo of [true, false]) {
+      const r = cabeca(LINK34, { id, novo });
+      expect([r.attrs, r.L]).toEqual([{ "data-p34": "on", "data-ano-novo": "on" }, PRECO_34]);
+      expect([r.ss["lp-link34"], r.ls["lp-link34"], r.ls["lp-teste34"]]).toEqual(["1", "1", "0"]);
+      for (const [sessao, aparelho] of [[r.ss, r.ls], [{}, r.ls], [r.ss, {}]]) { const v = cabeca("/organizar?payment_intent=pi_1", { id, novo: false, sessao: { ...sessao }, aparelho: { ...aparelho } }); expect([v.attrs["data-p34"], v.L]).toEqual(["on", PRECO_34]); }
+    }
+    expect(cabeca("/organizar/?valor=34", { id: DO_27[0] }).attrs).toEqual({ "data-p34": "on" }); // sem o ano-novo=1, sem a faixa
+    expect(cabeca(`/organizar?valor=34&bf=1&utm_content=${ANUNCIOS[0]}`, { id: DO_27[0] })).toMatchObject({ attrs: { "data-p34": "on" }, L: PRECO_34 }); // anúncio da lista com o link de 34,90: vale o link
+    expect(cabeca(`/organizar?valor=34&bf=1`, { id: DO_27[0] }).attrs).not.toHaveProperty("data-bf");
+  });
+  it("LINK_34: clicar em qualquer outro link apaga (vale o preço do link clicado por último), a aba antiga sai junto, e o link de 34,90 clicado de novo volta", () => {
+    for (const id of [DO_34[0], DO_27[0]]) for (const outro of OUTROS) {
+      const r = cabeca(LINK34, { id }), fora = cabeca(outro, { id, novo: false, sessao: { ...r.ss }, aparelho: { ...r.ls } });
+      expect(fora.attrs, outro).toMatchObject({ "data-p27": "on" }); expect(fora.attrs, outro).not.toHaveProperty("data-p34"); expect(fora.L, outro).toMatchObject({ preco_org: "2790" }); expect(fora.L, outro).not.toHaveProperty("teste_34");
+      expect([fora.ss["lp-link34"], fora.ls["lp-link34"]], outro).toEqual([undefined, "0"]);
+      expect(cabeca("/organizar", { id, novo: false, sessao: { ...r.ss }, aparelho: { ...fora.ls } }).attrs, outro).not.toHaveProperty("data-p34");
+      expect(cabeca(LINK34, { id, novo: false, sessao: { ...fora.ss }, aparelho: { ...fora.ls } }).attrs, outro).toMatchObject({ "data-p34": "on" });
+    }
+    for (const lado34 of [DO_34[0], DO_27[0]]) { // quem estava no meio a meio e clica no anúncio que diz 34,90: vê 34,90 e sai da conta do teste
+      const t = cabeca(`/organizar?utm_content=${ANUNCIOS[0]}`, { id: lado34 }), r = cabeca(LINK34, { id: lado34, novo: false, sessao: { ...t.ss }, aparelho: { ...t.ls } });
+      expect(r.L).toEqual(PRECO_34); expect([r.ss["lp-teste34"], r.ls["lp-teste34"]]).toEqual([undefined, "0"]);
+    }
+  });
+  it("LINK_34: sem o parâmetro e sem a marca, NADA muda (nem no guardado); com a prévia do dono, a Stripe desligada, outra página ou a chave off, também não", () => {
+    for (const id of [DO_34[0], DO_27[0]]) for (const novo of [true, false]) for (const url of ["/organizar", "/organizar?valor=27", "/organizar?valor=340", ...OUTROS, ...links(ANUNCIOS[1]), ...["preco27=27", "prazo=depois", "prazo=antes"].map((q) => `/organizar?${q}&valor=34`), ...["/oferta", "/simples", "/tudo"].map((p) => `${p}?valor=34`)])
+      expect(cabeca(url, { id, novo }), url).toEqual(cabeca(url, { id, novo, link: "off" }));
+    for (const o of [{ stripe: "off" }, { sessao: { "lp-prazo": "antes" } }, { sessao: { "lp-preco27": "27" } }]) expect(cabeca(LINK34, { id: DO_27[0], ...o })).toEqual(cabeca(LINK34, { id: DO_27[0], ...o, link: "off" }));
+    const r = cabeca(LINK34, { id: DO_27[0] }); expect(cabeca("/organizar", { id: DO_27[0], novo: false, sessao: { ...r.ss }, aparelho: { ...r.ls }, link: "off" }).attrs).not.toHaveProperty("data-p34"); // desligou: volta a de sempre
+  });
+  it("LINK_34: um Pix de R$ 27,90 ainda vivo neste aparelho segura a página de 27,90 (35 min); o de 34,90 não; só com o cookie, igual", () => {
+    const agora = "2027-01-05T12:00:00-03:00", ha = (min: number) => Date.parse(agora) - min * 6e4;
+    for (const [pagina, min, p34] of [["p2027", 5, false], ["p2027", 34, false], ["p2027", 36, true], ["org34", 5, true]] as const) {
+      const guardado = cabeca(LINK34, { id: DO_27[0], agora, aparelho: { "landing-pix-stripe-v1": JSON.stringify({ pagina, em: ha(min) }) } }), soCookie = cabeca(LINK34, { id: DO_27[0], agora, cookie: `core_ln_pix_st=${encodeURIComponent(JSON.stringify({ g: pagina, t: ha(min) }))}` });
+      for (const r of [guardado, soCookie]) { expect(r.attrs["data-p34"] === "on", `${pagina} ${min}`).toBe(p34); expect(r.attrs["data-ano-novo"]).toBe("on"); expect(r.L).toMatchObject({ preco_org: p34 ? "3490" : "2790" }); expect(r.L).not.toHaveProperty("teste_34"); }
+    }
+  });
+  it("LINK_34: a faixa de Ano Novo acaba em 31/01, o preço do link não; e com o guardado bloqueado vale o que o link diz", () => {
+    expect(cabeca(LINK34, { id: DO_27[0], agora: "2027-01-31T23:59:50-03:00" }).attrs).toEqual({ "data-p34": "on", "data-ano-novo": "on" });
+    expect(cabeca(LINK34, { id: DO_27[0], agora: "2027-02-01T00:00:10-03:00" })).toMatchObject({ attrs: { "data-p34": "on" }, L: PRECO_34 });
+    expect(cabeca(LINK34, { id: DO_27[0], agora: "2027-02-01T00:00:10-03:00" }).attrs).not.toHaveProperty("data-ano-novo");
+    const trava = "sessionStorage = localStorage = { getItem: function () { throw 1; }, setItem: function () { throw 1; }, removeItem: function () { throw 1; } };", r = rodar(LINK34, { agora: "2027-01-05T12:00:00-03:00", landing: { org_stripe: "on" }, fonte: trava + doScript(RE_LINK34_BLOCO) });
+    expect([r.attrs, r.L]).toEqual([{ "data-p34": "on", "data-ano-novo": "on" }, PRECO_34]);
   });
 });

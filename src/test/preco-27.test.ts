@@ -13,7 +13,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { semPreco27, RE_LINK34_BLOCO, RE_PRECO27_BLOCO, RE_TESTE34_BLOCO } from "./preco-27-2612";
+import { semPreco27, ANO_NOVO_FAIXA, FAIXA_34, RE_LINK34_BLOCO, RE_PRECO27_BLOCO, RE_TESTE34_BLOCO } from "./preco-27-2612";
 import { semNatal, RE_NATAL_BLOCO } from "./natal-1512";
 import { OFERTAS_STRIPE } from "../../supabase/functions/_shared/stripe-ofertas";
 import { funilOferta, paginaDaRef } from "../../supabase/functions/_shared/vendas-painel";
@@ -803,7 +803,7 @@ describe("PRAZO: quem vê a data, quem paga R$ 34,90 e desde quando", () => {
     expect(HTML).toContain("[data-so-prazo], [data-so-ultimo] { display: none !important; }");
   });
   it("sem esperar o landing.js: com html[data-p34] o HTML já troca 27,90 por 34,90; sem ele, não encosta em nada", () => {
-    const s = HTML.match(/<script>(if \(document\.documentElement\.getAttribute\("data-p34"\)[^\n]*?)<\/script>/)![1];
+    const s = HTML.match(/<script>(if \(document\.documentElement\.getAttribute\("data-p34"\) === "on"\) \{[^\n]*?)<\/script>/)![1]; // o do fim do body (o da faixa do topo não tem a chave)
     for (const p34 of [false, true]) {
       document.documentElement.toggleAttribute("data-p34", false);
       if (p34) document.documentElement.setAttribute("data-p34", "on");
@@ -1569,5 +1569,15 @@ describe("29/12, TESTE_34: metade dos aparelhos novos dos anúncios sem preço v
     expect(cabeca(LINK34, { id: DO_27[0], agora: "2027-02-01T00:00:10-03:00" }).attrs).not.toHaveProperty("data-ano-novo");
     const trava = "sessionStorage = localStorage = { getItem: function () { throw 1; }, setItem: function () { throw 1; }, removeItem: function () { throw 1; } };", r = rodar(LINK34, { agora: "2027-01-05T12:00:00-03:00", landing: { org_stripe: "on" }, fonte: trava + doScript(RE_LINK34_BLOCO) });
     expect([r.attrs, r.L]).toEqual([{ "data-p34": "on", "data-ano-novo": "on" }, PRECO_34]);
+  });
+  it("LINK_34: com o guardado bloqueado e um Pix de R$ 27,90 vivo só no cookie, segue a página de 27,90", () => {
+    const agora = "2027-01-05T12:00:00-03:00", trava = "sessionStorage = localStorage = null;";
+    for (const [pagina, min, p34] of [["p2027", 5, false], ["p2027", 36, true], ["org34", 5, true]] as const)
+      expect(rodar(LINK34, { agora, cookie: `core_ln_pix_st=${encodeURIComponent(JSON.stringify({ g: pagina, t: Date.parse(agora) - min * 6e4 }))}`, landing: { org_stripe: "on" }, fonte: trava + doScript(RE_LINK34_BLOCO) }).attrs["data-p34"] === "on", `${pagina} ${min}`).toBe(p34);
+  });
+  it("R$ 34,90 (link e meio a meio): a faixa do topo já nasce com o preço certo, e quem está a 27,90 não muda", () => {
+    const faixa = (p34: boolean) => { if (p34) document.documentElement.setAttribute("data-p34", "on"); document.body.innerHTML = ANO_NOVO_FAIXA; new Function(FAIXA_34.trim().slice("<script>".length, -"</script>".length))(); const t = document.body.textContent!.trim(); document.documentElement.removeAttribute("data-p34"); document.body.innerHTML = ""; return t; };
+    expect(faixa(true)).toBe("OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 34,90 · paga uma vez"); expect(faixa(false)).toBe("OFERTA DE ANO NOVO ✨Vitalício de R$ 97,90 por R$ 27,90 · paga uma vez");
+    expect(HTML.indexOf(ANO_NOVO_FAIXA)).toBeLessThan(HTML.indexOf(FAIXA_34)); expect(HTML.indexOf(FAIXA_34)).toBeLessThan(HTML.indexOf('class="lp-promo" role="note" data-so-lp="atual" data-nao-bf'));
   });
 });

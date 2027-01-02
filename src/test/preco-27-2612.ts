@@ -21,12 +21,14 @@ export const PRAZO_FAIXAS = '      <div class="lp-promo" role="note" data-so-lp=
 export const PRAZO_SELO = '<span data-so-lp="atual" data-so-prazo>Ano Novo ✨ · até <span data-prazo-ate>o último dia</span></span><span data-so-lp="atual" data-so-ultimo>Último dia ⏰</span>';
 export const PRAZO_ANCORA = '              <p class="lp-ancora" data-so-lp="atual" data-so-prazo><s>De R$ 97,90 por ano</s> Só até <span data-prazo-ate>o último dia</span></p>\n              <p class="lp-ancora" data-so-lp="atual" data-so-ultimo><s>De R$ 97,90 por ano</s> Só até meia-noite</p>\n              <script>try { if (window.__prazoAte) document.querySelectorAll("[data-prazo-ate]").forEach(function (e) { e.textContent = window.__prazoAte; }); } catch (e) {}</script>\n';
 export const RE_PRAZO_TROCA = /\n {4}<script>if \(document\.documentElement\.getAttribute\("data-p34"\) === "on"\) \{[^\n]*<\/script>/;
+/** 02/01: o preço da faixa do topo já na primeira pintura (o resto da página troca no fim do body) */
+export const FAIXA_34 = '      <script>if (document.documentElement.getAttribute("data-p34") === "on") [].forEach.call(document.querySelectorAll(".lp-promo b"), function (e) { e.textContent = e.textContent.replace("27,90", "34,90"); });</script>\n';
 /** o HTML sem nada da troca (cada trecho tem que existir 1 vez — senão devolve o HTML intacto e o teste de igualdade falha) */
 export function semPreco27(html: string): string {
   const uma = (s: string, t: string) => s.split(t).length === 2;
   if (!RE_PRECO27_BLOCO.test(html) || !uma(html, ANO_NOVO_FAIXA) || !uma(html, ANO_NOVO_SELO) || !uma(html, ANO_NOVO_ANCORA)) return html;
   if (!RE_TESTE34_BLOCO.test(html) || !RE_LINK34_BLOCO.test(html) || !uma(html, ID_NOVO)) return html;
-  if (!RE_PRAZO_TROCA.test(html) || !uma(html, PRAZO_FAIXAS) || !uma(html, PRAZO_SELO) || !uma(html, PRAZO_ANCORA)) return html;
+  if (!RE_PRAZO_TROCA.test(html) || !uma(html, FAIXA_34) || !uma(html, PRAZO_FAIXAS) || !uma(html, PRAZO_SELO) || !uma(html, PRAZO_ANCORA)) return html;
   return html.replace(RE_LINK34_BLOCO, "").replace(RE_TESTE34_BLOCO, "").replace(ID_NOVO, "").replace(RE_PRECO27_BLOCO, "").replace(ANO_NOVO_FAIXA, "").replace(ANO_NOVO_SELO, "").replace(ANO_NOVO_ANCORA, "")
-    .replace(RE_PRAZO_TROCA, "").replace(PRAZO_FAIXAS, "").replace(PRAZO_SELO, "").replace(PRAZO_ANCORA, "");
+    .replace(RE_PRAZO_TROCA, "").replace(FAIXA_34, "").replace(PRAZO_FAIXAS, "").replace(PRAZO_SELO, "").replace(PRAZO_ANCORA, "");
 }

@@ -1424,7 +1424,7 @@
         } catch (e1) {} // sem o guardado: vale só o que o link diz
         if (!sim) return;
         try {
-          var x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null");
+          var x = null; try { x = JSON.parse(localStorage.getItem("landing-pix-stripe-v1") || "null"); } catch (e4) {}
           if (!x) { x = JSON.parse(decodeURIComponent((/core_ln_pix_st=([^;]+)/.exec(document.cookie) || [0, "null"])[1])); x = x && { pagina: x.g, em: x.t }; } // o Instagram apagou o guardado e sobrou só o cookie
           if (x && x.pagina === "p2027" && Date.now() - x.em < 35 * 6e4) return;
         } catch (e2) {}
@@ -1696,6 +1696,7 @@
       <div class="lp-promo" role="note" data-so-lp="atual" data-so-ultimo><span class="lp-natal-1">PROMOÇÃO DE <i>ANO NOVO</i> ✨</span><span class="lp-natal-2">Vitalício de <s>R$ 97,90</s> por <b>R$ 27,90</b> · só até <b>01/01</b></span></div>
       <script>try { if (window.__semana) document.querySelector("[data-semana-tit]").innerHTML = "PROMOÇÃO DA <i>PRIMEIRA SEMANA</i> ✨"; } catch (e) {}</script>
       <script>try { if (window.__prazoAte) document.querySelectorAll("[data-prazo-ate]").forEach(function (e) { e.textContent = window.__prazoAte; }); } catch (e) {}</script>
+      <script>if (document.documentElement.getAttribute("data-p34") === "on") [].forEach.call(document.querySelectorAll(".lp-promo b"), function (e) { e.textContent = e.textContent.replace("27,90", "34,90"); });</script>
       <div class="lp-promo" role="note" data-so-lp="atual" data-nao-bf><b data-so-oferta="sempre">🔥 ACESSO VITALÍCIO</b><b data-so-oferta="ano">🔥 OFERTA ESPECIAL</b> <span>· só hoje<b id="lp-promo-data"></b></span></div>
       <!-- 30/10 (v2): a faixa sem "só hoje, DD/MM" (a data mudava sozinha todo dia = promoção eterna; risco CDC art. 37 e política da Meta). Só o que é verdade. -->
       <div class="lp-promo" role="note" data-so-lp="v2"><!-- 30/10 noite (dono, testando no iPhone): "o cabeçalho fica melhor como tá hoje no ar, com a copy do dia" — a mesma faixa do braço atual (🔥 ACESSO VITALÍCIO · só hoje, DD/MM), decisão dele --><b>🔥 ACESSO VITALÍCIO</b> <span>· só hoje<b id="lp2-promo-data"></b></span><script>try { document.getElementById("lp2-promo-data").textContent = ", " + new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date()); } catch (e) {}</script></div>
